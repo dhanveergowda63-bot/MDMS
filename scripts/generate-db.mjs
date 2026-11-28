@@ -620,22 +620,6 @@ const notifications = notes
     read: new Date(n.createdAt) < addDays(NOW, -7), // last week is unread
   }));
 
-// ---------- sample data from the Setup Guide ----------
-// Kept so the existing end-user Dashboard keeps working until it uses real series.
-const dailyData = [
-  { id: "1", date: "2026-11-01", units: 12.5 },
-  { id: "2", date: "2026-11-02", units: 14.2 },
-  { id: "3", date: "2026-11-03", units: 11.8 },
-];
-const weeklyData = [
-  { id: "1", week: "Week 1", units: 85.4 },
-  { id: "2", week: "Week 2", units: 92.1 },
-];
-const monthlyData = [
-  { id: "1", month: "October", units: 370.6 },
-  { id: "2", month: "November", units: 348.9 },
-];
-
 // ---------- checks for the system rules ----------
 const userById = new Map(users.map((u) => [u.id, u]));
 for (const m of meters) {
@@ -678,9 +662,6 @@ const db = {
   billDays,
   hourlyReadings,
   notifications,
-  dailyData,
-  weeklyData,
-  monthlyData,
 };
 writeFileSync(
   fileURLToPath(new URL("../db.json", import.meta.url)),

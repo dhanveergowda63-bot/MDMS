@@ -1,4 +1,4 @@
-import { eq, fetchAll, fetchOne } from "../../../services/query";
+import { eq, fetchAll, fetchOne, fetchPage } from "../../../services/query";
 import type { Meter, MeterReading, User } from "../../../shared/types/models";
 import type { HourlyReading } from "../types/endUser";
 
@@ -25,6 +25,23 @@ export const getDailyReadings = (
     },
     signal,
   );
+
+// The newest daily reading of a meter, or null if it has none yet.
+export const getLatestReading = async (
+  meterId: string,
+  signal?: AbortSignal,
+): Promise<MeterReading | null> => {
+  const page = await fetchPage<MeterReading>(
+    "/meterReadings",
+    {
+      perPage: 1,
+      sort: { field: "date", direction: "desc" },
+      where: { meterId: eq(meterId) },
+    },
+    signal,
+  );
+  return page.data[0] ?? null;
+};
 
 // Hourly usage of one meter on one day (dashboard Day view).
 export const getHourlyReadings = (

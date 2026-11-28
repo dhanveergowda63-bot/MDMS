@@ -1,0 +1,45 @@
+/* Styles used only by the end-user pages. Colours come from the theme variables,
+   so light and dark mode work without extra rules. */
+
+.welcome-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, var(--primary-soft), var(--surface));
+}
+
+.welcome-banner__title {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+}
+
+.welcome-banner__sub {
+  margin: 0;
+}
+
+.welcome-banner__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.welcome-banner__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.quick-actions .btn {
+  justify-content: center;
+  text-decoration: none;
+}

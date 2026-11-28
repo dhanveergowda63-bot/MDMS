@@ -14,7 +14,7 @@ export interface Bill {
   generatedOn: string; // YYYY-MM-DD, always the 1st of the next month
   dueDate: string; // YYYY-MM-DD
   status: BillStatus;
-  paidOn: string | null; // only set when status is "Paid"
+  paidOn: string | null; // only set when status is "Paid" 
 }
 
 // One row per day inside a bill (the Bill details table).
