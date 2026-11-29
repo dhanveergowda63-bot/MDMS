@@ -139,7 +139,7 @@ export default function Dashboard() {
           },
           { label: "View bill history", to: "/user/bills", icon: <History size={16} /> },
           { label: "View detailed usage", to: "/user/meter-data", icon: <LineChart size={16} /> },
-          { label: "Manage notifications", to: "/profile", icon: <Bell size={16} /> },
+          { label: "Manage notifications", to: "/profile?tab=notifications", icon: <Bell size={16} /> },
         ]}
       />
     </div>

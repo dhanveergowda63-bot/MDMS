@@ -1,0 +1,29 @@
+/* Shared Profile & Settings page */
+
+.profile__narrow {
+  max-width: 460px;
+}
+
+.profile__actions {
+  margin-top: 8px;
+}
+
+/* Password rules: grey until met, then green with a tick. */
+.profile-rules {
+  list-style: none;
+  margin: -4px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.profile-rules li::before {
+  content: "○ ";
+}
+.profile-rules__ok {
+  color: var(--success);
+}
+.profile-rules__ok::before {
+  content: "✓ " !important;
+}
