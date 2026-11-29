@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "../theme/theme-context";
-import { demoAccounts } from "../session/demoAccounts";
+import { demoAccounts, getZoneDemoAccount } from "../session/demoAccounts";
 import { alertsPath, menuConfig, roleLabels } from "./menuConfig";
 import type { AppRole } from "./menuConfig";
 import ProfileMenu from "./ProfileMenu";
@@ -23,6 +23,7 @@ interface HeaderProps {
 
 export default function Header({ role, onMenuClick }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
+  const account = role === "zone" ? getZoneDemoAccount() : demoAccounts[role];
   // Screen only: translations come in a later phase.
   const [language, setLanguage] = useState("en");
   const nextTheme = theme === "dark" ? "light" : "dark";
@@ -77,7 +78,7 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
           ))}
         </select>
         <ProfileMenu
-          account={demoAccounts[role]}
+          account={account}
           roleLabel={roleLabels[role]}
         />
       </div>

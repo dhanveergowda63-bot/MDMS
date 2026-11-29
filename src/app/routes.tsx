@@ -152,6 +152,14 @@ const router = createBrowserRouter([
         ],
       },
 
+      // Profile & Settings: one page for all roles. With no role prop, AppLayout
+      // shows the sidebar of the role area the user came from.
+      {
+        path: "/profile",
+        element: <AppLayout />,
+        children: [{ index: true, ...page(() => import("../features/profile/pages/ProfilePage")) }],
+      },
+
       // Unknown addresses
       { path: "*", ...page(() => import("../shared/pages/NotFound")) },
     ],
