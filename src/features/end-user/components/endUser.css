@@ -1,0 +1,135 @@
+/* Styles used only by the end-user pages. Colours come from the theme variables,
+   so light and dark mode work without extra rules. */
+
+.welcome-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, var(--primary-soft), var(--surface));
+}
+
+.welcome-banner__title {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+}
+
+.welcome-banner__sub {
+  margin: 0;
+}
+
+.welcome-banner__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.welcome-banner__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Inside a .page column, keep the back link at its own width on the left. */
+.back-link {
+  align-self: flex-start;
+}
+
+/* Date pickers of the Meter Data page sit side by side and wrap on phones. */
+.meter-data__filters {
+  align-items: flex-start;
+}
+.meter-data__filters .field {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
+/* Alerts & notifications list */
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.notification {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 8px;
+}
+.notification:last-child {
+  border-bottom: none;
+}
+
+.notification--unread {
+  background: var(--primary-soft);
+}
+.notification--unread .notification__title {
+  font-weight: 700;
+}
+
+.notification__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.notification__icon--primary {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.notification__icon--success {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.notification__icon--warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.notification__icon--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.notification__body {
+  flex: 1;
+  min-width: 0;
+}
+.notification__title {
+  margin: 0 0 2px;
+  font-weight: 500;
+}
+.notification__message {
+  margin: 0 0 4px;
+}
+.notification__meta {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.notification__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}

@@ -46,7 +46,12 @@ export default function ConsumptionChart<T>({
     <>
       <CartesianGrid vertical={false} stroke={chartColors.grid} strokeDasharray="3 3" />
       <XAxis dataKey={xDataKey} {...axisProps} minTickGap={12} />
-      <YAxis {...axisProps} width={56} tickFormatter={(v: number) => formatNumber(v, 0)} />
+      {/* Small values (e.g. hourly kWh) keep decimals so ticks don't all read "0". */}
+      <YAxis
+        {...axisProps}
+        width={56}
+        tickFormatter={(v: number) => formatNumber(v, Math.abs(v) < 10 ? 2 : 0)}
+      />
       <Tooltip
         {...tooltipProps}
         formatter={(value, name) => [`${formatNumber(Number(value), 1)} ${unit}`, name]}

@@ -39,6 +39,16 @@ export const formatNumber = (value: number, maxDigits = 1): string =>
 export const formatKwh = (value: number | null | undefined, maxDigits = 1): string =>
   value === null || value === undefined ? EMPTY : `${formatNumber(value, maxDigits)} kWh`;
 
+const currencyFormat = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+// 1319 -> "₹1,319"
+export const formatCurrency = (value: number | null | undefined): string =>
+  value === null || value === undefined ? EMPTY : currencyFormat.format(value);
+
 export const formatPercent = (value: number): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 

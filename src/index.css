@@ -236,7 +236,32 @@ a {
 @media print {
   .app-header,
   .app-sidebar,
+  .app-progress,
   .no-print {
     display: none !important;
+  }
+
+  /* Use the page width the hidden sidebar and header were taking. */
+  .app-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    min-height: 0;
+  }
+
+  /* Paper is white, so always print with the light colours, even in dark mode. */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --border: #d1d5db;
+    --text: #111827;
+    --text-muted: #4b5563;
+  }
+
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
   }
 }
