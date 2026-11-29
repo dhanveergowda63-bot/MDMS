@@ -144,6 +144,7 @@
   border-bottom: 1px solid var(--border);
   margin-bottom: 16px;
   overflow-x: auto;
+  overflow-y: hidden; /* the active tab's -1px margin would otherwise add a vertical scrollbar */
 }
 .tabs__tab {
   padding: 10px 14px;

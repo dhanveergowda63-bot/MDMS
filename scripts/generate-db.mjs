@@ -562,34 +562,44 @@ const hourlyReadings = hourWeights.map((w, h) => ({
 }));
 
 // Notifications for the demo customer, built from their own bills and readings.
-const at = (date, time = "09:00:00") => `${date}T${time}.000Z`;
+// Times are Indian time (+05:30), so "09:00" shows as 9 AM in the app.
+const at = (date, time = "09:00:00") => `${date}T${time}.000+05:30`;
+// Text for messages: 1319 -> "₹1,319", "2026-12-01" -> "01 Dec 2026".
+const rupees = (n) => `₹${n.toLocaleString("en-IN")}`;
+const longDate = (date) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 const notes = [];
 for (const b of bills.filter((x) => x.customerId === demoCustomer.id)) {
   notes.push({
     type: "Bill generated",
     title: `${b.label} bill is ready`,
-    message: `Your bill of Rs ${b.amount} for ${b.unitsKwh} kWh is due on ${b.dueDate}.`,
+    message: `Your bill of ${rupees(b.amount)} for ${b.unitsKwh} kWh is due on ${longDate(b.dueDate)}.`,
     createdAt: at(b.generatedOn),
   });
   if (b.paidOn)
     notes.push({
       type: "Payment received",
       title: "Payment received",
-      message: `We received Rs ${b.amount} for your ${b.label} bill. Thank you.`,
+      message: `We received ${rupees(b.amount)} for your ${b.label} bill. Thank you.`,
       createdAt: at(b.paidOn, "14:30:00"),
     });
   if (b.status === "Pending")
     notes.push({
       type: "Payment due soon",
       title: "Payment due soon",
-      message: `Your ${b.label} bill of Rs ${b.amount} is due on ${b.dueDate}.`,
+      message: `Your ${b.label} bill of ${rupees(b.amount)} is due on ${longDate(b.dueDate)}.`,
       createdAt: at(dateOnly(addDays(NOW, -1))),
     });
   if (b.status === "Overdue")
     notes.push({
       type: "Payment overdue",
       title: "Payment overdue",
-      message: `Your ${b.label} bill of Rs ${b.amount} was due on ${b.dueDate}.`,
+      message: `Your ${b.label} bill of ${rupees(b.amount)} was due on ${longDate(b.dueDate)}.`,
       createdAt: at(dateOnly(addDays(new Date(b.dueDate), 1))),
     });
 }
@@ -600,7 +610,7 @@ for (const r of peakDays)
   notes.push({
     type: "High consumption",
     title: "High consumption",
-    message: `You used ${r.consumptionKwh} kWh on ${r.date}, more than usual.`,
+    message: `You used ${r.consumptionKwh} kWh on ${longDate(r.date)}, more than usual.`,
     createdAt: at(dateOnly(addDays(new Date(r.date), 1)), "08:00:00"),
   });
 for (const days of [3, 40])

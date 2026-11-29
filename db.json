@@ -98304,8 +98304,8 @@
       "userId": "U-010",
       "type": "Payment due soon",
       "title": "Payment due soon",
-      "message": "Your Oct 2026 bill of Rs 1319 is due on 2026-12-01.",
-      "createdAt": "2026-11-23T09:00:00.000Z",
+      "message": "Your Oct 2026 bill of ₹1,319 is due on 01 Dec 2026.",
+      "createdAt": "2026-11-23T09:00:00.000+05:30",
       "read": false
     },
     {
@@ -98314,7 +98314,7 @@
       "type": "Maintenance",
       "title": "Planned maintenance",
       "message": "Power may be off from 10:00 to 13:00 in Mangalore for line maintenance.",
-      "createdAt": "2026-11-21T07:00:00.000Z",
+      "createdAt": "2026-11-21T07:00:00.000+05:30",
       "read": false
     },
     {
@@ -98322,8 +98322,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Oct 2026 bill is ready",
-      "message": "Your bill of Rs 1319 for 191.36 kWh is due on 2026-12-01.",
-      "createdAt": "2026-11-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,319 for 191.36 kWh is due on 01 Dec 2026.",
+      "createdAt": "2026-11-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98331,8 +98331,8 @@
       "userId": "U-010",
       "type": "High consumption",
       "title": "High consumption",
-      "message": "You used 8.68 kWh on 2026-10-17, more than usual.",
-      "createdAt": "2026-10-18T08:00:00.000Z",
+      "message": "You used 8.68 kWh on 17 Oct 2026, more than usual.",
+      "createdAt": "2026-10-18T08:00:00.000+05:30",
       "read": true
     },
     {
@@ -98340,8 +98340,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1211 for your Sep 2026 bill. Thank you.",
-      "createdAt": "2026-10-15T14:30:00.000Z",
+      "message": "We received ₹1,211 for your Sep 2026 bill. Thank you.",
+      "createdAt": "2026-10-15T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98350,7 +98350,7 @@
       "type": "Maintenance",
       "title": "Planned maintenance",
       "message": "Power may be off from 10:00 to 13:00 in Mangalore for line maintenance.",
-      "createdAt": "2026-10-15T07:00:00.000Z",
+      "createdAt": "2026-10-15T07:00:00.000+05:30",
       "read": true
     },
     {
@@ -98358,8 +98358,8 @@
       "userId": "U-010",
       "type": "High consumption",
       "title": "High consumption",
-      "message": "You used 8.81 kWh on 2026-10-04, more than usual.",
-      "createdAt": "2026-10-05T08:00:00.000Z",
+      "message": "You used 8.81 kWh on 04 Oct 2026, more than usual.",
+      "createdAt": "2026-10-05T08:00:00.000+05:30",
       "read": true
     },
     {
@@ -98367,8 +98367,8 @@
       "userId": "U-010",
       "type": "Payment overdue",
       "title": "Payment overdue",
-      "message": "Your Aug 2026 bill of Rs 1444 was due on 2026-10-01.",
-      "createdAt": "2026-10-02T09:00:00.000Z",
+      "message": "Your Aug 2026 bill of ₹1,444 was due on 01 Oct 2026.",
+      "createdAt": "2026-10-02T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98376,8 +98376,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Sep 2026 bill is ready",
-      "message": "Your bill of Rs 1211 for 174.71 kWh is due on 2026-10-31.",
-      "createdAt": "2026-10-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,211 for 174.71 kWh is due on 31 Oct 2026.",
+      "createdAt": "2026-10-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98385,8 +98385,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Aug 2026 bill is ready",
-      "message": "Your bill of Rs 1444 for 210.55 kWh is due on 2026-10-01.",
-      "createdAt": "2026-09-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,444 for 210.55 kWh is due on 01 Oct 2026.",
+      "createdAt": "2026-09-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98394,8 +98394,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1488 for your Jul 2026 bill. Thank you.",
-      "createdAt": "2026-08-26T14:30:00.000Z",
+      "message": "We received ₹1,488 for your Jul 2026 bill. Thank you.",
+      "createdAt": "2026-08-26T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98403,8 +98403,8 @@
       "userId": "U-010",
       "type": "Payment overdue",
       "title": "Payment overdue",
-      "message": "Your Jun 2026 bill of Rs 1417 was due on 2026-07-31.",
-      "createdAt": "2026-08-01T09:00:00.000Z",
+      "message": "Your Jun 2026 bill of ₹1,417 was due on 31 Jul 2026.",
+      "createdAt": "2026-08-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98412,8 +98412,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Jul 2026 bill is ready",
-      "message": "Your bill of Rs 1488 for 217.45 kWh is due on 2026-08-31.",
-      "createdAt": "2026-08-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,488 for 217.45 kWh is due on 31 Aug 2026.",
+      "createdAt": "2026-08-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98421,8 +98421,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Jun 2026 bill is ready",
-      "message": "Your bill of Rs 1417 for 206.46 kWh is due on 2026-07-31.",
-      "createdAt": "2026-07-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,417 for 206.46 kWh is due on 31 Jul 2026.",
+      "createdAt": "2026-07-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98430,8 +98430,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1584 for your May 2026 bill. Thank you.",
-      "createdAt": "2026-06-22T14:30:00.000Z",
+      "message": "We received ₹1,584 for your May 2026 bill. Thank you.",
+      "createdAt": "2026-06-22T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98439,8 +98439,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "May 2026 bill is ready",
-      "message": "Your bill of Rs 1584 for 232.16 kWh is due on 2026-07-01.",
-      "createdAt": "2026-06-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,584 for 232.16 kWh is due on 01 Jul 2026.",
+      "createdAt": "2026-06-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98448,8 +98448,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1456 for your Apr 2026 bill. Thank you.",
-      "createdAt": "2026-05-26T14:30:00.000Z",
+      "message": "We received ₹1,456 for your Apr 2026 bill. Thank you.",
+      "createdAt": "2026-05-26T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98457,8 +98457,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Apr 2026 bill is ready",
-      "message": "Your bill of Rs 1456 for 212.43 kWh is due on 2026-05-31.",
-      "createdAt": "2026-05-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,456 for 212.43 kWh is due on 31 May 2026.",
+      "createdAt": "2026-05-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98466,8 +98466,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1506 for your Mar 2026 bill. Thank you.",
-      "createdAt": "2026-04-14T14:30:00.000Z",
+      "message": "We received ₹1,506 for your Mar 2026 bill. Thank you.",
+      "createdAt": "2026-04-14T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98475,8 +98475,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Mar 2026 bill is ready",
-      "message": "Your bill of Rs 1506 for 220.08 kWh is due on 2026-05-01.",
-      "createdAt": "2026-04-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,506 for 220.08 kWh is due on 01 May 2026.",
+      "createdAt": "2026-04-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98484,8 +98484,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1335 for your Feb 2026 bill. Thank you.",
-      "createdAt": "2026-03-07T14:30:00.000Z",
+      "message": "We received ₹1,335 for your Feb 2026 bill. Thank you.",
+      "createdAt": "2026-03-07T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98493,8 +98493,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Feb 2026 bill is ready",
-      "message": "Your bill of Rs 1335 for 193.79 kWh is due on 2026-03-31.",
-      "createdAt": "2026-03-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,335 for 193.79 kWh is due on 31 Mar 2026.",
+      "createdAt": "2026-03-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98502,8 +98502,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1509 for your Jan 2026 bill. Thank you.",
-      "createdAt": "2026-02-12T14:30:00.000Z",
+      "message": "We received ₹1,509 for your Jan 2026 bill. Thank you.",
+      "createdAt": "2026-02-12T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98511,8 +98511,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Jan 2026 bill is ready",
-      "message": "Your bill of Rs 1509 for 220.66 kWh is due on 2026-03-03.",
-      "createdAt": "2026-02-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,509 for 220.66 kWh is due on 03 Mar 2026.",
+      "createdAt": "2026-02-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98520,8 +98520,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1468 for your Dec 2025 bill. Thank you.",
-      "createdAt": "2026-01-18T14:30:00.000Z",
+      "message": "We received ₹1,468 for your Dec 2025 bill. Thank you.",
+      "createdAt": "2026-01-18T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98529,8 +98529,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Dec 2025 bill is ready",
-      "message": "Your bill of Rs 1468 for 214.3 kWh is due on 2026-01-31.",
-      "createdAt": "2026-01-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,468 for 214.3 kWh is due on 31 Jan 2026.",
+      "createdAt": "2026-01-01T09:00:00.000+05:30",
       "read": true
     },
     {
@@ -98538,8 +98538,8 @@
       "userId": "U-010",
       "type": "Payment received",
       "title": "Payment received",
-      "message": "We received Rs 1411 for your Nov 2025 bill. Thank you.",
-      "createdAt": "2025-12-26T14:30:00.000Z",
+      "message": "We received ₹1,411 for your Nov 2025 bill. Thank you.",
+      "createdAt": "2025-12-26T14:30:00.000+05:30",
       "read": true
     },
     {
@@ -98547,8 +98547,8 @@
       "userId": "U-010",
       "type": "Bill generated",
       "title": "Nov 2025 bill is ready",
-      "message": "Your bill of Rs 1411 for 205.56 kWh is due on 2025-12-31.",
-      "createdAt": "2025-12-01T09:00:00.000Z",
+      "message": "Your bill of ₹1,411 for 205.56 kWh is due on 31 Dec 2025.",
+      "createdAt": "2025-12-01T09:00:00.000+05:30",
       "read": true
     }
   ]
