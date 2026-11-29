@@ -33,6 +33,11 @@
   gap: 6px;
 }
 
+/* Inside a .page column, keep the back link at its own width on the left. */
+.back-link {
+  align-self: flex-start;
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

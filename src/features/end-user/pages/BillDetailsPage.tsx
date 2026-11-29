@@ -1,8 +1,123 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, CalendarClock, CircleAlert, Download, Printer, Receipt, Wallet, Zap } from "lucide-react";
+import DataTable from "../../../shared/components/data/DataTable";
+import type { Column } from "../../../shared/components/data/DataTable";
+import StatusBadge from "../../../shared/components/data/StatusBadge";
+import EmptyState from "../../../shared/components/feedback/EmptyState";
+import Button from "../../../shared/components/ui/Button";
 import PageHeader from "../../../shared/components/ui/PageHeader";
+import StatCard from "../../../shared/components/ui/StatCard";
+import { useApi } from "../../../shared/hooks/useApi";
+import {
+  errorMessage,
+  formatCurrency,
+  formatDate,
+  formatKwh,
+  isNotFound,
+} from "../../../shared/utils/format";
+import { getBill, getBillDays } from "../services/billService";
+import "../components/endUser.css";
+import type { BillDay } from "../types/endUser";
 
-// Placeholder: the bill summary and daily table are built in Step 8.
+const columns: Column<BillDay>[] = [
+  { key: "date", header: "Date", render: (d) => formatDate(d.date) },
+  { key: "readingKwh", header: "Meter reading", align: "right", render: (d) => formatKwh(d.readingKwh, 2) },
+  { key: "consumptionKwh", header: "Consumption", align: "right", render: (d) => formatKwh(d.consumptionKwh, 2) },
+  { key: "cost", header: "Cost", align: "right", render: (d) => `₹${d.cost.toFixed(2)}` },
+];
+
 export default function BillDetailsPage() {
-  const { billId } = useParams();
-  return <PageHeader title="Bill details" subtitle={`Bill ${billId}`} />;
+  // The bill id comes from the address: /user/bills/BL-0036 -> "BL-0036".
+  const { billId = "" } = useParams();
+
+  // Summary and daily rows are loaded in parallel, as one request each.
+  const bill = useApi((signal) => getBill(billId, signal), `bill:${billId}`);
+  const days = useApi((signal) => getBillDays(billId, signal), `billDays:${billId}`);
+
+  const backLink = (
+    <Link to="/user/bills" className="btn btn--md btn--ghost back-link no-print">
+      <ArrowLeft size={16} /> Back to bills
+    </Link>
+  );
+
+  if (bill.error) {
+    return (
+      <div className="page">
+        {backLink}
+        <EmptyState
+          tone="error"
+          icon={<CircleAlert size={28} />}
+          title={isNotFound(bill.error) ? "Bill not found" : "Could not load this bill"}
+          message={isNotFound(bill.error) ? `There is no bill with the id ${billId}.` : errorMessage(bill.error)}
+        />
+      </div>
+    );
+  }
+
+  const b = bill.data;
+  const loading = bill.loading;
+  const unpaid = b && b.status !== "Paid";
+
+  return (
+    <div className="page">
+      {backLink}
+
+      <PageHeader
+        title={b ? `Bill for ${b.label}` : "Bill details"}
+        subtitle={b && `Bill ${b.id} · generated on ${formatDate(b.generatedOn)}`}
+        actions={
+          <>
+            {/* Downloading and paying come in a later phase, so they are shown but disabled. */}
+            <Button icon={<Download size={16} />} disabled title="Available in a later phase">
+              Download PDF
+            </Button>
+            <Button icon={<Printer size={16} />} onClick={() => window.print()} disabled={loading}>
+              Print
+            </Button>
+            {unpaid && (
+              <Button variant="primary" icon={<Wallet size={16} />} disabled title="Available in a later phase">
+                Pay now
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid grid--stats">
+        <StatCard label="Billing month" icon={<Receipt size={18} />} loading={loading} value={b?.label} />
+        <StatCard
+          label="Total amount"
+          icon={<Wallet size={18} />}
+          loading={loading}
+          value={formatCurrency(b?.amount)}
+          hint={b && `${formatKwh(b.unitsKwh)} used`}
+        />
+        <StatCard
+          label="Due date"
+          icon={<CalendarClock size={18} />}
+          loading={loading}
+          value={formatDate(b?.dueDate)}
+          hint={b?.paidOn && `Paid on ${formatDate(b.paidOn)}`}
+        />
+        <StatCard
+          label="Status"
+          icon={<Zap size={18} />}
+          tone={b?.status === "Overdue" ? "danger" : b?.status === "Pending" ? "warning" : "success"}
+          loading={loading}
+          value={b && <StatusBadge status={b.status} />}
+        />
+      </div>
+
+      <DataTable
+        caption={b ? `Daily readings for ${b.label}` : "Daily readings"}
+        columns={columns}
+        rows={days.data ?? []}
+        rowKey={(d) => d.id}
+        loading={days.loading}
+        error={days.error ? errorMessage(days.error) : undefined}
+        emptyTitle="No daily readings"
+        emptyMessage="Daily readings are not available for this bill."
+      />
+    </div>
+  );
 }
