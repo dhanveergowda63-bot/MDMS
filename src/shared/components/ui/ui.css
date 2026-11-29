@@ -10,6 +10,7 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none; /* links styled as buttons (<Link className="btn">) */
   transition:
     background 0.15s,
     border-color 0.15s;

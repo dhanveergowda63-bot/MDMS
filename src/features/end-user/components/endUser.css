@@ -38,8 +38,3 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
 }
-
-.quick-actions .btn {
-  justify-content: center;
-  text-decoration: none;
-}

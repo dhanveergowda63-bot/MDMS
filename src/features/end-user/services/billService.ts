@@ -1,14 +1,16 @@
 import { eq, fetchAll, fetchOne, fetchPage } from "../../../services/query";
-import type { Paginated } from "../../../shared/types/api";
+import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Bill, BillDay, BillStatus } from "../types/endUser";
 
 export interface BillListQuery {
   page: number;
   perPage: number;
+  sort?: SortState; // default: newest month first
   status?: BillStatus | ""; // "" means all statuses
 }
 
-// One page of a customer's bills, newest first (Bills & Payments table).
+// One page of a customer's bills (Bills & Payments table).
+// Filtering, sorting and paging all happen on the server.
 export const getBills = (
   customerId: string,
   query: BillListQuery,
@@ -19,7 +21,7 @@ export const getBills = (
     {
       page: query.page,
       perPage: query.perPage,
-      sort: { field: "month", direction: "desc" },
+      sort: query.sort ?? { field: "month", direction: "desc" },
       where: { customerId: eq(customerId), status: eq(query.status) },
     },
     signal,
