@@ -38,6 +38,15 @@
   align-self: flex-start;
 }
 
+/* Date pickers of the Meter Data page sit side by side and wrap on phones. */
+.meter-data__filters {
+  align-items: flex-start;
+}
+.meter-data__filters .field {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

@@ -18,5 +18,12 @@ export const monthStart = (date: string): string => `${date.slice(0, 7)}-01`;
 export const weekOfMonth = (date: string): number =>
   Math.ceil(Number(date.slice(8, 10)) / 7);
 
+// Number of days from `from` to `to`, both included: ("2026-11-01", "2026-11-07") -> 7.
+export const daysInRange = (from: string, to: string): number =>
+  Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000) + 1;
+
+// 0 = Sunday ... 6 = Saturday.
+export const weekday = (date: string): number => toDate(date).getUTCDay();
+
 // Today in the browser, as "YYYY-MM-DD".
 export const today = (): string => toText(new Date());
