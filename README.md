@@ -1,75 +1,127 @@
-# React + TypeScript + Vite
+# MDMS — Meter Data Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A web app for an electricity provider to manage smart-meter data across three levels of users:
 
-Currently, two official plugins are available:
+| Role | Who | What they can do |
+|---|---|---|
+| **End-user** | A customer | See usage, bills, meter readings and notifications |
+| **Zone admin** | Runs one zone (e.g. Mangalore) | Manage the zone's meters and customers, reports, alerts, settings |
+| **Enterprise** | Runs all zones | Manage zones, view meters, users, alerts and audit logs everywhere |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Built with:** React 19 · TypeScript · Vite · React Router · Axios · Recharts · JSON Server (mock back end)
 
-## React Compiler
+> **Phase 1:** the app is read-only. Pages load data from JSON Server; forms validate but do not save, and there is no real login yet.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## Quick start
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**You need:** [Node.js](https://nodejs.org) 20.19+ or 22.12+ (LTS recommended) and Git.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+```bash
+# 1. Get the code and install packages
+git clone https://github.com/dhanveergowda63-bot/MDMS.git
+cd MDMS
+npm install
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+# 2. Start the data server (keep this terminal open)
+npm run server
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+# 3. In a second terminal, start the app
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Open **http://localhost:5173** and use the **role links** under the login form to enter the End-user, Zone admin or Enterprise area.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Runs on | What | Started with |
+|---|---|---|
+| http://localhost:3000 | Data server (JSON Server, `db.json`) | `npm run server` |
+| http://localhost:5173 | The React app | `npm run dev` |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Both must be running at the same time. The app reads its data from port 3000 (see `src/services/http.ts`).
+
+---
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app with hot reload |
+| `npm run server` | Start JSON Server on port 3000 |
+| `npm run seed` | Rebuild `db.json` from the data script — see [scripts/README.md](scripts/README.md) |
+| `npm run build` | Type-check and build for production into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | Check the code with ESLint |
+
+---
+
+## Demo accounts
+
+There is no real login in Phase 1, so each area shows a fixed account from `db.json` (set in `src/shared/session/demoAccounts.ts`):
+
+| Area | Account | Start page |
+|---|---|---|
+| End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |
+| Zone admin | Chatur Acharya (`U-002`), zone Mangalore | `/zone/dashboard` |
+| Enterprise | Divya Kapoor (`U-001`) | `/enterprise/dashboard` |
+
+---
+
+## Pages
+
+| Area | Routes |
+|---|---|
+| **Auth** | `/login` · `/forgot-password` · `/reset-password/:token` |
+| **End-user** | `/user/dashboard` · `/user/bills` · `/user/bills/:billId` · `/user/meter-data` · `/user/alerts` |
+| **Zone admin** | `/zone/dashboard` · `/zone/meters` · `/zone/meters/:meterId` · `/zone/users` · `/zone/reports` · `/zone/alerts` · `/zone/settings` |
+| **Enterprise** | `/enterprise/dashboard` · `/enterprise/zones` · `/enterprise/zones/:zoneId` · `/enterprise/meters` · `/enterprise/users` · `/enterprise/reports` · `/enterprise/alerts` · `/enterprise/audit-logs` · `/enterprise/settings` |
+| **Shared** | `/profile` (Profile & Settings, all roles) |
+| **Utility** | Any unknown address shows the 404 page; a crash shows the 500 page |
+
+---
+
+## Project structure
 
 ```
+MDMS/
+├── db.json                 # data served by JSON Server (generated — don't edit by hand)
+├── scripts/
+│   └── generate-db.mjs     # builds db.json  →  see scripts/README.md
+└── src/
+    ├── app/routes.tsx      # every route in one place (lazy-loaded pages)
+    ├── services/           # http.ts (one Axios instance) and query.ts (server-side filter/sort/paging)
+    ├── features/           # one folder per area, each with pages/, components/, services/, types/
+    │   ├── auth/
+    │   ├── end-user/
+    │   ├── zone/
+    │   ├── enterprise/
+    │   └── profile/
+    └── shared/             # used by every area
+        ├── components/     # DataTable, StatCard, ChartCard, StatusBadge, form fields, Modal, Toast…
+        ├── layout/         # AppLayout, Header, Sidebar, menuConfig (sidebar items per role)
+        ├── hooks/          # useApi, useTableState, useForm
+        ├── theme/          # light / dark theme
+        └── utils/          # formatting (dates, kWh, ₹)
+```
+
+**How a page gets its data:** page → `useApi(...)` → a typed function in `features/<area>/services/` → `services/query.ts` → JSON Server. Filtering, sorting and pagination are done by the server, not in the browser.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `EADDRINUSE: address already in use :::3000` | The data server is already running — use it, or close the other terminal and run `npm run server` again |
+| Pages show *"Cannot reach the data server"* | Start `npm run server` in a second terminal |
+| `npm` or `node` is not recognised | Install Node.js, then open a new terminal |
+| Data looks old after pulling changes | Run `npm run seed`, then restart `npm run server` |
+
+---
+
+## Working on the code
+
+1. `git checkout main && git pull` before you start.
+2. Create a branch per task, e.g. `git checkout -b feature/zone-meter-table`.
+3. Commit small and often, push, and open a pull request — a teammate reviews it before it is merged.
+4. Before pushing, run `npm run lint` and `npm run build`.
