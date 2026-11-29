@@ -90,6 +90,36 @@
   gap: 16px;
   flex-wrap: wrap;
 }
+.role-switcher__zone-links {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  text-align: left;
+}
+.role-switcher__zone-link {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #4f46e5;
+  font-size: 13px;
+  text-decoration: none;
+}
+.role-switcher__zone-link:hover {
+  background: #f9fafb;
+}
+.role-switcher__status,
+.role-switcher__error {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.role-switcher__status {
+  color: #6b7280;
+}
+.role-switcher__error {
+  color: #b91c1c;
+}
 
 .auth-rules {
   list-style: none;

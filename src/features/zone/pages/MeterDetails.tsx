@@ -15,7 +15,7 @@ import { useApi } from "../../../shared/hooks/useApi";
 import type { SortState } from "../../../shared/types/api";
 import type { Meter, MeterReading } from "../../../shared/types/models";
 import { errorMessage, formatDate, formatDateTime, formatKwh, isNotFound } from "../../../shared/utils/format";
-import { CURRENT_ZONE_ID } from "../constants";
+import { getCurrentZoneId } from "../constants";
 import { getLatestMeterReadings, getMeter, getMeterReadingsPage } from "../services/meterService";
 import { toDailyPoints } from "../utils/consumption";
 
@@ -151,7 +151,7 @@ export default function MeterDetails() {
   if (meter.loading) return <Loader label="Loading meter…" />;
 
   // A zone admin only sees meters of their own zone.
-  const notInZone = meter.data && meter.data.zoneId !== CURRENT_ZONE_ID;
+  const notInZone = meter.data && meter.data.zoneId !== getCurrentZoneId();
   if (isNotFound(meter.error) || notInZone || !meter.data) {
     return (
       <div className="page">
