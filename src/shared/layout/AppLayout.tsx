@@ -4,6 +4,7 @@ import Header from "./Header";
 import Sidebar from "./Sidebar";
 import { menuConfig } from "./menuConfig";
 import type { AppRole } from "./menuConfig";
+import type { LayoutContext } from "./layout-context";
 import "./layout.css";
 
 const ROLE_KEY = "mdms.lastRole";
@@ -66,7 +67,8 @@ export default function AppLayout({ role }: AppLayoutProps) {
         onClose={() => setMobileOpen(false)}
       />
       <main className="app-main">
-        <Outlet />
+        {/* Pages read the role with useLayoutContext() (see layout-context.ts). */}
+        <Outlet context={{ role: activeRole } satisfies LayoutContext} />
       </main>
     </div>
   );
