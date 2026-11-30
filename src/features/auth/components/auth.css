@@ -4,7 +4,11 @@
   flex-direction: column;
   padding: 0 24px 24px;
   background:
-    radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 42%),
+    radial-gradient(
+      ellipse at 12% 8%,
+      color-mix(in srgb, var(--primary) 14%, transparent),
+      transparent 42%
+    ),
     var(--bg);
   color: var(--text);
 }
@@ -32,7 +36,6 @@
 }
 .auth-card::before {
   content: "";
-  display: block;
   width: 40px;
   height: 4px;
   margin: 0 auto 18px;
@@ -78,7 +81,9 @@
   border: none;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.15s, transform 0.15s;
+  transition:
+    background 0.15s,
+    transform 0.15s;
 }
 .auth-btn:hover {
   background: var(--primary-hover);
@@ -121,14 +126,14 @@
 }
 .role-switcher__zone-link {
   padding: 8px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #4f46e5;
+  color: var(--primary);
   font-size: 13px;
   text-decoration: none;
 }
 .role-switcher__zone-link:hover {
-  background: #f9fafb;
+  background: var(--surface-hover);
 }
 .role-switcher__status,
 .role-switcher__error {
@@ -136,10 +141,10 @@
   font-size: 13px;
 }
 .role-switcher__status {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .role-switcher__error {
-  color: #b91c1c;
+  color: var(--danger);
 }
 
 .auth-rules {

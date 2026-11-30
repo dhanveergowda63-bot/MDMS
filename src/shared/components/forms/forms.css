@@ -24,7 +24,7 @@
   font-family: inherit;
 }
 .field__input:focus {
-  outline: 2px solid var(--primary, #4f46e5);
+  outline: 2px solid var(--primary, #1b5e20);
   outline-offset: 1px;
 }
 .field__input:disabled,
@@ -32,17 +32,17 @@
   background: var(--surface-2, #f8f9fb);
 }
 .field__input--error {
-  border-color: var(--danger, #dc2626);
+  border-color: var(--danger, #c94c4c);
 }
 .field__error {
   margin: 0;
   font-size: 13px;
-  color: var(--danger, #dc2626);
+  color: var(--danger, #c94c4c);
 }
 .field__hint {
   margin: 0;
   font-size: 13px;
-  color: var(--text-muted, #6b7280);
+  color: var(--text-muted, #66806a);
 }
 .field__adornment {
   position: absolute;
@@ -51,7 +51,7 @@
   border: none;
   cursor: pointer;
   font-size: 13px;
-  color: var(--primary, #4f46e5);
+  color: var(--primary, #1b5e20);
 }
 .checkbox {
   display: flex;
@@ -131,23 +131,23 @@ select.field__input {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   transition: transform 0.15s;
 }
 .toggle__input:checked + .toggle__track {
-  background: var(--primary, #4f46e5);
+  background: var(--primary, #1b5e20);
 }
 .toggle__input:checked + .toggle__track::after {
   transform: translateX(18px);
 }
 .toggle__input:focus-visible + .toggle__track {
-  outline: 2px solid var(--primary, #4f46e5);
+  outline: 2px solid var(--primary, #1b5e20);
   outline-offset: 2px;
 }
 
 /* Unit shown inside a numeric input, e.g. "kWh" */
 .field__unit {
-  color: var(--text-muted, #6b7280);
+  color: var(--text-muted, #66806a);
   cursor: default;
   pointer-events: none;
 }
