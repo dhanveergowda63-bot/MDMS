@@ -20,16 +20,16 @@ const subtitles: Record<ComparePeriod, string> = {
   "12w": "Total kWh per week, last 12 weeks (week starting on the date shown)",
 };
 
-// Fixed colours that stay readable in both the light and dark theme.
+// CSS variables keep the series aligned with the shared palette in both themes.
 const zoneColors = [
-  "#6366f1",
-  "#14b8a6",
-  "#f59e0b",
-  "#ef4444",
-  "#8b5cf6",
-  "#0ea5e9",
-  "#84cc16",
-  "#ec4899",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--primary)",
+  "var(--success)",
+  "var(--warning)",
+  "var(--info)",
+  "var(--neutral)",
+  "var(--primary-soft)",
 ];
 
 export default function ReportsPage() {
