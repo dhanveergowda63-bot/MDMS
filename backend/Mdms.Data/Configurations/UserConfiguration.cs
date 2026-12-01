@@ -19,6 +19,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasFilter("role = 'zone_admin'")
             .HasDatabaseName("ux_users_one_admin_per_zone");
 
+        // Zone user lists; the filtered index above only covers admins.
+        b.HasIndex(u => new { u.ZoneId, u.Role });
+
         b.Property(u => u.Status).HasDefaultValue(ActiveStatus.Active);
         b.Property(u => u.FailedLogins).HasDefaultValue(0);
         b.Property(u => u.PasswordChangedAt).HasDefaultValueSql("now()");
