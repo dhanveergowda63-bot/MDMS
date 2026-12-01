@@ -1,0 +1,65 @@
+namespace Mdms.Data.Entities;
+
+// Allowed values of the text columns; the CHECK constraints in the configurations use the same lists.
+
+public static class RoleValues
+{
+    public const string Enterprise = "enterprise";
+    public const string ZoneAdmin = "zone_admin";
+    public const string Customer = "customer";
+    public static readonly string[] All = [Enterprise, ZoneAdmin, Customer];
+}
+
+public static class ActiveStatus
+{
+    public const string Active = "Active";
+    public const string Deactivated = "Deactivated";
+    public static readonly string[] All = [Active, Deactivated];
+}
+
+public static class MeterStatus
+{
+    public const string Active = "Active";
+    public const string Pending = "Pending";
+    public const string Deactivated = "Deactivated";
+    public static readonly string[] All = [Active, Pending, Deactivated];
+}
+
+public static class TariffCategory
+{
+    public const string Domestic = "Domestic";
+    public const string Commercial = "Commercial";
+    public const string Industrial = "Industrial";
+    public static readonly string[] All = [Domestic, Commercial, Industrial];
+}
+
+public static class AlertSeverity
+{
+    public const string Critical = "Critical";
+    public const string Warning = "Warning";
+    public const string Info = "Info";
+    public static readonly string[] All = [Critical, Warning, Info];
+}
+
+public static class AlertStatus
+{
+    public const string Open = "Open";
+    public const string Acknowledged = "Acknowledged";
+    public const string Resolved = "Resolved";
+    public static readonly string[] All = [Open, Acknowledged, Resolved];
+}
+
+public static class BillStatus
+{
+    public const string Pending = "Pending";
+    public const string Paid = "Paid";
+    public const string Overdue = "Overdue";
+    public static readonly string[] All = [Pending, Paid, Overdue];
+}
+
+public static class AuditStatus
+{
+    public const string Success = "Success";
+    public const string Failed = "Failed";
+    public static readonly string[] All = [Success, Failed];
+}
