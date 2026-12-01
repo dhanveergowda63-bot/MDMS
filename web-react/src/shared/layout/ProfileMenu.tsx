@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ChevronDown, LogOut, User } from "lucide-react";
-import type { DemoAccount } from "../session/demoAccounts";
+import { useAuth } from "../auth/auth-context";
 
 interface ProfileMenuProps {
-  account: DemoAccount;
+  account: { name: string; email: string };
   roleLabel: string;
 }
 
@@ -19,7 +19,13 @@ const initials = (name: string) =>
 export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  // RequireAuth sends the signed-out user to Login.
+  const handleLogout = () => {
+    setOpen(false);
+    logout();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +70,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
             type="button"
             role="menuitem"
             className="menu__item menu__item--danger"
-            onClick={() => navigate("/login")}
+            onClick={handleLogout}
           >
             <LogOut size={16} /> Logout
           </button>
