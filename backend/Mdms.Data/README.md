@@ -32,6 +32,8 @@ CREATE ROLE mdms LOGIN PASSWORD '<choose a dev password>';
 CREATE DATABASE mdms OWNER mdms;
 ```
 
+If your local server uses `trust` authentication (no passwords), create the role without `PASSWORD` and leave `Password=` out of the connection string.
+
 **Option B: Docker.** Fill in `POSTGRES_PASSWORD` in `/.env` (copy of `/.env.example`), then `docker compose up -d db`.
 
 ## Apply the migrations
