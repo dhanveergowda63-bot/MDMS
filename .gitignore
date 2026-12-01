@@ -1,5 +1,42 @@
+# ===== Secrets and local config (never commit) =====
+.env
+.env.*
+!.env.example
+*.local
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+*.jks
+id_rsa*
+id_ed25519*
+.aws/
+.claude/settings.local.json
+
+# ===== Node / Vite (web-react) =====
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+.cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+coverage/
+.nyc_output/
+*.lcov
+.npm/
+.pnpm-store/
+.yarn/
+
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,18 +44,59 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# ===== .NET (backend, web-csharp) =====
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+[Ll]og/
+publish/
+out/
+artifacts/
+TestResults/
+[Tt]est[Rr]esult*/
+*.nupkg
+*.snupkg
+.nuget/
+*.user
+*.userosscache
+*.userprefs
+*.rsuser
+*.suo
+*.sln.docstates
+*.pdb
+*.cache
+project.lock.json
+project.fragment.lock.json
+ScaffoldingReadMe.txt
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
 
-# Editor directories and files
+# ===== Database / Docker =====
+.pgdata/
+pgdata/
+postgres-data/
+*.dump
+*.backup
+*.bak
+docker-compose.override.yml
+
+# ===== Editors and IDEs =====
+.vs/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
+.idea/
+*.sw?
 *.ntvs*
 *.njsproj
-*.sln
-*.sw?
+*~
+
+# ===== OS files =====
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
