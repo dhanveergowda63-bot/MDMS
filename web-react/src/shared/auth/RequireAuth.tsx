@@ -1,0 +1,29 @@
+import type { ReactNode } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "./auth-context";
+import { loginPathFor } from "./redirect";
+import type { ApiRole } from "./types";
+
+interface RequireAuthProps {
+  // Omit to allow every signed-in role.
+  roles?: ApiRole[];
+  children: ReactNode;
+}
+
+/**
+ * Route guard: signed-out users go to Login (and come back afterwards),
+ * signed-in users with the wrong role go to Access denied.
+ * The API enforces the same rules; this only keeps the UI consistent.
+ */
+export default function RequireAuth({ roles, children }: RequireAuthProps) {
+  const { user } = useAuth();
+  const location = useLocation();
+
+  if (!user) {
+    return <Navigate to={loginPathFor(location.pathname + location.search)} replace />;
+  }
+  if (roles && !roles.includes(user.role)) {
+    return <Navigate to="/access-denied" replace />;
+  }
+  return children;
+}
