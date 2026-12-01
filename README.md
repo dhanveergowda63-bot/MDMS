@@ -21,7 +21,7 @@ A web app for an electricity provider to manage smart-meter data across three le
 ```bash
 # 1. Get the code and install packages
 git clone https://github.com/dhanveergowda63-bot/MDMS.git
-cd MDMS
+cd MDMS/web-react
 npm install
 
 # 2. Start the data server (keep this terminal open)
@@ -38,17 +38,19 @@ Open **http://localhost:5173** and use the **role links** under the login form t
 | http://localhost:3000 | Data server (JSON Server, `db.json`) | `npm run server` |
 | http://localhost:5173 | The React app | `npm run dev` |
 
-Both must be running at the same time. The app reads its data from port 3000 (see `src/services/http.ts`).
+Both must be running at the same time. The app reads its data from port 3000 (see `web-react/src/services/http.ts`).
 
 ---
 
 ## Scripts
 
+Run these from `web-react/`.
+
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the app with hot reload |
 | `npm run server` | Start JSON Server on port 3000 |
-| `npm run seed` | Rebuild `db.json` from the data script — see [scripts/README.md](scripts/README.md) |
+| `npm run seed` | Rebuild `db.json` from the data script — see [web-react/scripts/README.md](web-react/scripts/README.md) |
 | `npm run build` | Type-check and build for production into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Check the code with ESLint |
@@ -57,7 +59,7 @@ Both must be running at the same time. The app reads its data from port 3000 (se
 
 ## Demo accounts
 
-There is no real login in Phase 1, so each area shows a fixed account from `db.json` (set in `src/shared/session/demoAccounts.ts`):
+There is no real login in Phase 1, so each area shows a fixed account from `db.json` (set in `web-react/src/shared/session/demoAccounts.ts`):
 
 | Area | Account | Start page |
 |---|---|---|
@@ -84,6 +86,13 @@ There is no real login in Phase 1, so each area shows a fixed account from `db.j
 
 ```
 MDMS/
+├── backend/                # ASP.NET Core Web API (Phase 2), shared by both frontends
+├── web-csharp/             # C# server-rendered web app (Phase 2)
+└── web-react/              # the React app below
+```
+
+```
+web-react/
 ├── db.json                 # data served by JSON Server (generated — don't edit by hand)
 ├── scripts/
 │   └── generate-db.mjs     # builds db.json  →  see scripts/README.md
@@ -124,4 +133,4 @@ MDMS/
 1. `git checkout main && git pull` before you start.
 2. Create a branch per task, e.g. `git checkout -b feature/zone-meter-table`.
 3. Commit small and often, push, and open a pull request — a teammate reviews it before it is merged.
-4. Before pushing, run `npm run lint` and `npm run build`.
+4. Before pushing, run `npm run lint` and `npm run build` in `web-react/`.
