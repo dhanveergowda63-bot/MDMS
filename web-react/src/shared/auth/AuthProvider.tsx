@@ -13,11 +13,18 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [signedOutByUser, setSignedOutByUser] = useState(false);
 
-  const logout = useCallback(() => {
+  // Expired or rejected token: RequireAuth sends the user to Login and back afterwards.
+  const endSession = useCallback(() => {
     clearSession();
     setSession(null);
   }, []);
+
+  const logout = useCallback(() => {
+    setSignedOutByUser(true);
+    endSession();
+  }, [endSession]);
 
   const login = useCallback(async (email: string, password: string, remember: boolean) => {
     const next = await loginRequest(email, password);
@@ -31,6 +38,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         zoneId: next.user.zoneId,
       });
     }
+    setSignedOutByUser(false);
     setSession(next);
     return next;
   }, []);
@@ -39,15 +47,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session) return;
     const ms = Math.min(Math.max(Date.parse(session.expiresAt) - Date.now(), 0), MAX_TIMEOUT_MS);
-    const id = window.setTimeout(logout, ms);
+    const id = window.setTimeout(endSession, ms);
     return () => window.clearTimeout(id);
-  }, [session, logout]);
+  }, [session, endSession]);
 
   // Any 401 from the API signs the user out.
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(endSession);
     return () => setUnauthorizedHandler(null);
-  }, [logout]);
+  }, [endSession]);
 
   // A remembered (localStorage) session signed out or changed in another tab is picked up here.
   useEffect(() => {
@@ -57,8 +65,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user: session?.user ?? null, login, logout }),
-    [session, login, logout],
+    () => ({ user: session?.user ?? null, signedOutByUser, login, logout }),
+    [session, signedOutByUser, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

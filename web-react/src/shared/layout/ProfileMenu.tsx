@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ChevronDown, LogOut, User } from "lucide-react";
 import { useAuth } from "../auth/auth-context";
 
@@ -19,13 +19,11 @@ const initials = (name: string) =>
 export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const { logout } = useAuth();
 
+  // RequireAuth sends the signed-out user to Login.
   const handleLogout = () => {
     setOpen(false);
-    // Leave the protected page first, so the guard does not add a returnTo.
-    navigate("/login", { replace: true });
     logout();
   };
 

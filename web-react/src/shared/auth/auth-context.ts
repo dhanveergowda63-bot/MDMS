@@ -3,6 +3,8 @@ import type { AuthSession, AuthUser } from "./types";
 
 export interface AuthContextValue {
   user: AuthUser | null;
+  // True after the user pressed Logout (vs. an expired or rejected token).
+  signedOutByUser: boolean;
   login: (email: string, password: string, remember: boolean) => Promise<AuthSession>;
   logout: () => void;
 }
