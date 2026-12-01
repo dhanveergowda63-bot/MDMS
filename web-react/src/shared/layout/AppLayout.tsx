@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet, useNavigation } from "react-router-dom";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import { menuConfig } from "./menuConfig";
 import type { AppRole } from "./menuConfig";
 import type { LayoutContext } from "./layout-context";
+import { useCurrentUser } from "../auth/auth-context";
+import { appRoleOf } from "../auth/types";
 import "./layout.css";
 
-const ROLE_KEY = "mdms.lastRole";
 const COLLAPSED_KEY = "mdms.sidebarCollapsed";
 const MOBILE_QUERY = "(max-width: 900px)";
 
@@ -26,25 +27,17 @@ function writeStorage(key: string, value: string) {
   }
 }
 
-function lastRole(): AppRole {
-  const saved = readStorage(ROLE_KEY);
-  return saved === "zone" || saved === "enterprise" ? saved : "user";
-}
-
 interface AppLayoutProps {
-  // Omit for pages shared by all roles (e.g. /profile): the last visited role area is used.
+  // Omit for pages shared by all roles (e.g. /profile): the signed-in user's role area is used.
   role?: AppRole;
 }
 
 export default function AppLayout({ role }: AppLayoutProps) {
-  const activeRole = role ?? lastRole();
+  const user = useCurrentUser();
+  const activeRole = role ?? appRoleOf[user.role];
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readStorage(COLLAPSED_KEY) === "true");
   const navigation = useNavigation();
-
-  useEffect(() => {
-    if (role) writeStorage(ROLE_KEY, role);
-  }, [role]);
 
   const toggleMenu = () => {
     if (window.matchMedia(MOBILE_QUERY).matches) {
