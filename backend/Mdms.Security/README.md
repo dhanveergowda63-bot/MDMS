@@ -57,6 +57,12 @@ The app refuses to start when `Jwt` or `Cors` is missing or invalid.
 | `ICurrentUser` | `UserId`, `Role`, `ZoneId` of the caller; `RequireZoneId()` for every zone-scoped query |
 | `Policies.*` | `[Authorize(Policy = Policies.ZoneAdmin)]` and friends |
 | `Roles.*` | role strings, same values as `users.role` |
+| `PasswordPolicy.Validate(password, email)` | every place a password is set: create user, change, reset. Same rules as the React forms plus a common-password list |
+| `LoginLockoutPolicy` | `IsLocked`, `RegisterFailure`, `RegisterSuccess` on `users.failed_logins` / `users.locked_until` (5 failures lock for 15 minutes) |
+| `RateLimitPolicies.Auth` | `[EnableRateLimiting(RateLimitPolicies.Auth)]` on login, forgot and reset password (10 per minute per IP) |
+| `CsvEscaper` | every CSV export: blocks formula injection and quotes cells |
+
+`UseMdmsSecurity()` also adds security headers (`nosniff`, `X-Frame-Options: DENY`, a block-all CSP except on `/swagger`, `/scalar` and `/openapi`, `Cache-Control: no-store`), HSTS outside Development, and a 300 requests per minute per IP limit on every endpoint.
 
 Rules:
 
@@ -65,3 +71,5 @@ Rules:
 - **Passwords:** PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt, 32-byte hash, compared in constant time. Store `Hash`, `Salt` and `Iterations` in `users.password_hash`, `users.salt` and `users.kdf_iterations`.
 - **Token claims:** `sub` (user id), `role`, `zoneId` (not set for enterprise), `jti`. Signed with HS256.
 - `ICurrentUser` throws `UnauthorizedAccessException` when the claims are missing or invalid; the API's exception handler should map it to 401.
+- **Login order:** rate limit, then find the user (unknown email: `VerifyAgainstDummy` and the same error), then `IsLocked` (locked: same error, no password check), then `Verify`, then `RegisterFailure` or `RegisterSuccess` and save.
+- **Behind a reverse proxy** the rate limits see the proxy's IP; add `UseForwardedHeaders` before `UseMdmsSecurity` if the API is deployed behind one.

@@ -1,6 +1,8 @@
 using Mdms.Security.Authorization;
 using Mdms.Security.Cors;
 using Mdms.Security.CurrentUser;
+using Mdms.Security.Http;
+using Mdms.Security.Login;
 using Mdms.Security.Passwords;
 using Mdms.Security.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -9,6 +11,7 @@ using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -39,6 +42,8 @@ public static class SecurityServiceCollectionExtensions
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddSingleton<LoginLockoutPolicy>();
+        services.AddRateLimiter(RateLimitPolicies.Configure);
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -79,11 +84,20 @@ public static class SecurityServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Adds CORS, authentication and authorization in the right order. Call after UseRouting, before mapping endpoints.</summary>
+    /// <summary>
+    /// Adds HSTS (outside Development), security headers, CORS, authentication, rate limiting and
+    /// authorization in the right order. Call after UseRouting, before mapping endpoints.
+    /// </summary>
     public static IApplicationBuilder UseMdmsSecurity(this IApplicationBuilder app)
     {
+        if (!app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+        {
+            app.UseHsts();
+        }
+        app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseCors(CorsSettings.PolicyName);
         app.UseAuthentication();
+        app.UseRateLimiter();
         app.UseAuthorization();
         return app;
     }
