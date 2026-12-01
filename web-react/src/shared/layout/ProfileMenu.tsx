@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, LogOut, User } from "lucide-react";
-import type { DemoAccount } from "../session/demoAccounts";
+import { useAuth } from "../auth/auth-context";
 
 interface ProfileMenuProps {
-  account: DemoAccount;
+  account: { name: string; email: string };
   roleLabel: string;
 }
 
@@ -20,6 +20,14 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    setOpen(false);
+    // Leave the protected page first, so the guard does not add a returnTo.
+    navigate("/login", { replace: true });
+    logout();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +72,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
             type="button"
             role="menuitem"
             className="menu__item menu__item--danger"
-            onClick={() => navigate("/login")}
+            onClick={handleLogout}
           >
             <LogOut size={16} /> Logout
           </button>
