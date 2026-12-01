@@ -157,7 +157,21 @@ const router = createBrowserRouter([
       {
         path: "/profile",
         element: <AppLayout />,
-        children: [{ index: true, ...page(() => import("../features/profile/pages/ProfilePage")) }],
+        children: [
+          {
+            index: true,
+            ...page(() => import("../features/profile/pages/ProfilePage")),
+          },
+        ],
+      },
+      // Utility pages
+      {
+        path: "/maintenance",
+        ...page(() => import("../shared/pages/MaintenancePage")),
+      },
+      {
+        path: "/access-denied",
+        ...page(() => import("../shared/pages/AccessDeniedPage")),
       },
 
       // Unknown addresses
