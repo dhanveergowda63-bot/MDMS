@@ -147,6 +147,18 @@
   font-size: 13px;
   text-decoration: none;
 }
+.role-switcher__button {
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.auth-link.role-switcher__button {
+  border: none;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
 .role-switcher__zone-link:hover {
   background: var(--surface-hover);
 }
