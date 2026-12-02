@@ -1,6 +1,7 @@
 using Mdms.Api.Features.Alerts;
 using Mdms.Api.Features.Bills;
 using Mdms.Api.Features.Meters;
+using Mdms.Api.Features.Notifications;
 using Mdms.Api.Features.Users;
 using Mdms.Api.Features.Zones;
 using Mdms.Data;
@@ -19,6 +20,7 @@ builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
 builder.Services.AddScoped<AlertQueries>();
+builder.Services.AddScoped<NotificationQueries>();
 
 var app = builder.Build();
 if(args.Contains("--seed"))
