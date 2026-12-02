@@ -1,3 +1,4 @@
+using Mdms.Api.Features.Zones;
 using Mdms.Data;
 using Mdms.Security;
 using Scalar.AspNetCore;
@@ -9,6 +10,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
+builder.Services.AddScoped<ZoneQueries>();
 
 var app = builder.Build();
 if(args.Contains("--seed"))
