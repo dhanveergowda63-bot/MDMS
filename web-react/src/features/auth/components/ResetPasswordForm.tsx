@@ -1,20 +1,36 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import PasswordField from "../../../shared/components/forms/PasswordField";
+import {
+  ResetLinkError,
+  resetPassword,
+} from "../services/passwordResetService";
 import { passwordRules, validateReset } from "../utils/validation";
-import type { ResetPasswordErrors, ResetPasswordValues } from "../types/auth";
+import type {
+  ResetLinkProblem,
+  ResetPasswordErrors,
+  ResetPasswordValues,
+} from "../types/auth";
 import "./auth.css";
 
 interface ResetPasswordFormProps {
+  token: string;
   onDone: () => void;
+  onLinkProblem: (problem: ResetLinkProblem) => void;
 }
 
-export default function ResetPasswordForm({ onDone }: ResetPasswordFormProps) {
+export default function ResetPasswordForm({
+  token,
+  onDone,
+  onLinkProblem,
+}: ResetPasswordFormProps) {
   const [values, setValues] = useState<ResetPasswordValues>({
     password: "",
     confirm: "",
   });
   const [errors, setErrors] = useState<ResetPasswordErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -22,11 +38,23 @@ export default function ResetPasswordForm({ onDone }: ResetPasswordFormProps) {
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const found = validateReset(values);
     setErrors(found);
-    if (Object.keys(found).length === 0) onDone();
+    if (Object.keys(found).length > 0) return;
+
+    setSaving(true);
+    setFailed(false);
+    try {
+      await resetPassword(token, values.password);
+      onDone();
+    } catch (err) {
+      setSaving(false);
+      // The link expired or was used while the form was open.
+      if (err instanceof ResetLinkError) onLinkProblem(err.problem);
+      else setFailed(true);
+    }
   };
 
   return (
@@ -60,9 +88,14 @@ export default function ResetPasswordForm({ onDone }: ResetPasswordFormProps) {
         error={errors.confirm}
       />
 
-      <button type="submit" className="auth-btn">
-        Reset password
+      <button type="submit" className="auth-btn" disabled={saving}>
+        {saving ? "Saving…" : "Reset password"}
       </button>
+      {failed && (
+        <p className="auth-error" role="alert">
+          We couldn't save your new password. Please try again.
+        </p>
+      )}
     </form>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import Input from "../../../shared/components/forms/Input";
+import { requestPasswordReset } from "../services/passwordResetService";
 import { validateEmail } from "../utils/validation";
 import "./auth.css";
 
@@ -14,12 +15,24 @@ export default function ForgotPasswordForm({
 }: ForgotPasswordFormProps) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const found = validateEmail(email);
     setError(found);
-    if (!found) onSent(email.trim());
+    if (found) return;
+
+    setSending(true);
+    setFailed(false);
+    try {
+      await requestPasswordReset(email.trim());
+      onSent(email.trim());
+    } catch {
+      setFailed(true);
+      setSending(false);
+    }
   };
 
   return (
@@ -37,9 +50,14 @@ export default function ForgotPasswordForm({
         }}
         error={error}
       />
-      <button type="submit" className="auth-btn">
-        Send reset link
+      <button type="submit" className="auth-btn" disabled={sending}>
+        {sending ? "Sending…" : "Send reset link"}
       </button>
+      {failed && (
+        <p className="auth-error" role="alert">
+          We couldn't send the link right now. Please try again.
+        </p>
+      )}
       <div className="auth-center">
         <Link to="/login" className="auth-link">
           Back to Login

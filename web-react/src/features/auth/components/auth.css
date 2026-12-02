@@ -226,3 +226,36 @@
     border-radius: 16px;
   }
 }
+
+
+/* Reset flow: disabled buttons, link buttons, error and note text */
+.auth-btn:disabled,
+.auth-btn:disabled:hover {
+  background: var(--primary);
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+.auth-btn--secondary:disabled,
+.auth-btn--secondary:disabled:hover {
+  background: var(--surface);
+}
+.auth-btn--link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+.auth-error {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: 8px;
+}
+.auth-note {
+  margin: -16px 0 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
