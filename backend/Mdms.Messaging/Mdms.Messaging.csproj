@@ -16,4 +16,9 @@
     <PackageReference Include="MailKit" Version="5.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Mdms.Data\Mdms.Data.csproj" />
+    <ProjectReference Include="..\Mdms.Security\Mdms.Security.csproj" />
+  </ItemGroup>
+
 </Project>
