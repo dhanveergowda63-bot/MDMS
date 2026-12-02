@@ -11,6 +11,11 @@ builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
 
 var app = builder.Build();
+if(args.Contains("--seed"))
+{
+    await SeedDatabase.RunAsync(app);
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
