@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,9 @@ namespace Mdms.Data.Seed;
 
 public sealed record SeedPassword(byte[] Hash, byte[] Salt, int Iterations);
 
-// Fail on a missing or null field instead of silently passing null on to the database.
-
-
 public static class DbJsonSeeder
 {
+    // Fail on a missing or null field instead of silently passing null on to the database.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Web)
     {
         RespectNullableAnnotations = true,
@@ -90,6 +89,91 @@ public static class DbJsonSeeder
         dbContext.Users.AddRange(users.Values);
         await dbContext.SaveChangesAsync(cancellationToken);
         var userIds = users.ToDictionary(u => u.Key, u => u.Value.UserId);
+
+        // Settings
+        dbContext.ZoneSettings.AddRange(json.ZoneSettings.Select(s => new ZoneSettings
+        {
+            ZoneId = zoneIds[s.ZoneId],
+            HighConsumptionKwh = s.Thresholds.HighConsumptionKwh,
+            LowConsumptionKwh = s.Thresholds.LowConsumptionKwh,
+            AbnormalReadingsPerDay = s.Thresholds.AbnormalReadingsPerDay,
+            InactiveMeterHours = s.Thresholds.InactiveMeterHours,
+            NotifyEmail = s.Channels.Email,
+            NotifySms = s.Channels.Sms,
+            NotifyInApp = s.Channels.InApp,
+        }));
+        dbContext.EnterpriseSettings.Add(new EnterpriseSettings { Settings = json.EnterpriseSettings.GetRawText() });
+
+        // Bills
+        var bills = json.Bills.ToDictionary(b => b.Id, b => new Bill
+        {
+            CustomerId = userIds[b.CustomerId],
+            BillingMonth = DateOnly.ParseExact(b.Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture),
+            UnitsKwh = b.UnitsKwh,
+            Amount = b.Amount,
+            GeneratedOn = b.GeneratedOn,
+            DueDate = b.DueDate,
+            Status = b.Status,
+            PaidOn = b.PaidOn,
+        });
+        dbContext.Bills.AddRange(bills.Values);
+
+        var meters = json.Meters.ToDictionary(m => m.Id, m => new Meter
+        {
+            MeterNumber = m.Id,
+            OwnerId = userIds[m.OwnerId],
+            ZoneId = zoneIds[m.ZoneId],
+            Address = m.Address,
+            Status = m.Status,
+            TariffCategory = m.TariffCategory,
+            InstalledOn = m.InstalledDate,
+        });
+        dbContext.Meters.AddRange(meters.Values);
+
+        // Meter ids are needed by alerts; bill and meter ids by readings and bill days (part 3).
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var meterIds = meters.ToDictionary(m => m.Key, m => m.Value.MeterId);
+        var billIds = bills.ToDictionary(b => b.Key, b => b.Value.BillId);
+
+        // Alerts. db.json has no resolve time; the CHECK needs one for Resolved alerts.
+        dbContext.Alerts.AddRange(json.Alerts.Select(a => new Alert
+        {
+            MeterId = meterIds[a.MeterId],
+            Type = a.Type,
+            Severity = a.Severity,
+            Status = a.Status,
+            Message = a.Message,
+            CreatedAt = a.CreatedAt.ToUniversalTime(),
+            ResolvedAt = a.Status == AlertStatus.Resolved ? a.CreatedAt.ToUniversalTime().AddHours(2) : null,
+        }));
+
+        // Notifications. db.json only has a read flag, so read ones get a read time an hour later.
+        dbContext.Notifications.AddRange(json.Notifications.Select(n => new Notification
+        {
+            UserId = userIds[n.UserId],
+            Type = n.Type,
+            Title = n.Title,
+            Message = n.Message,
+            CreatedAt = n.CreatedAt.ToUniversalTime(),
+            ReadAt = n.Read ? n.CreatedAt.ToUniversalTime().AddHours(1) : null,
+        }));
+
+        dbContext.AuditLogs.AddRange(json.AuditLogs.Select(l =>
+        {
+            // "User U-049" -> ("User", "U-049"); "Report" -> ("Report", null)
+            var parts = l.Resource.Split(' ', 2);
+            return new AuditLog
+            {
+                UserId = userIds[l.UserId],
+                ZoneId = users[l.UserId].ZoneId,
+                LoggedAt = l.Timestamp.ToUniversalTime(),
+                ActionType = l.Action,
+                ResourceType = parts[0],
+                ResourceId = parts.Length > 1 ? parts[1] : null,
+                Status = l.Status,
+            };
+        }));
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
         return true;
