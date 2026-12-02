@@ -7,7 +7,7 @@ namespace Mdms.Contracts.Common;
 public class PageQuery
 {
     [Range(1, 10_000)]
-    public int Page {get;set;} = 1;
+    public int Page {get;init;} = 1;
     [Range(1, 100)]
-    public int PageSize {get;set;} = 20;
+    public int PageSize {get;init;} = 20;
 }
