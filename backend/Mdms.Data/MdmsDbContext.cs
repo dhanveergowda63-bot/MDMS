@@ -7,6 +7,7 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
 {
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<BillDay> BillDays => Set<BillDay>();
     public DbSet<PasswordHistory> PasswordHistory => Set<PasswordHistory>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<Meter> Meters => Set<Meter>();
@@ -31,6 +32,11 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
         // Password history has no meaning without its user.
         modelBuilder.Entity<PasswordHistory>()
             .HasOne(p => p.User).WithMany(u => u.PasswordHistory)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Daily lines are part of their bill.
+        modelBuilder.Entity<BillDay>()
+            .HasOne(d => d.Bill).WithMany(bill => bill.Days)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -16,4 +16,6 @@ public class Bill
     public DateOnly? PaidOn { get; set; }
 
     public User Customer { get; set; } = null!;
+
+    public ICollection<BillDay> Days { get; set; } = [];
 }

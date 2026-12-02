@@ -222,6 +222,58 @@ namespace Mdms.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.BillDay", b =>
+                {
+                    b.Property<long>("BillDayId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("bill_day_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("BillDayId"));
+
+                    b.Property<int>("BillId")
+                        .HasColumnType("integer")
+                        .HasColumnName("bill_id");
+
+                    b.Property<decimal>("ConsumptionKwh")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("consumption_kwh");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meter_id");
+
+                    b.Property<decimal>("ReadingKwh")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("reading_kwh");
+
+                    b.HasKey("BillDayId")
+                        .HasName("pk_bill_days");
+
+                    b.HasIndex("MeterId")
+                        .HasDatabaseName("ix_bill_days_meter_id");
+
+                    b.HasIndex("BillId", "MeterId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bill_days_bill_id_meter_id_day");
+
+                    b.ToTable("bill_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bill_days_values", "reading_kwh >= 0 AND consumption_kwh >= 0 AND cost >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.EnterpriseSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -328,6 +380,11 @@ namespace Mdms.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("meter_id");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
                     b.Property<DateTimeOffset>("ReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at");
@@ -336,6 +393,14 @@ namespace Mdms.Data.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("register_kwh");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("SmartMeter")
+                        .HasColumnName("source");
 
                     b.HasKey("ReadingId")
                         .HasName("pk_meter_readings");
@@ -349,6 +414,8 @@ namespace Mdms.Data.Migrations
 
                     b.ToTable("meter_readings", null, t =>
                         {
+                            t.HasCheckConstraint("ck_meter_readings_source", "source IN ('SmartMeter', 'Manual', 'Estimated')");
+
                             t.HasCheckConstraint("ck_meter_readings_values", "register_kwh >= 0 AND consumption_kwh >= 0");
                         });
                 });
@@ -779,6 +846,27 @@ namespace Mdms.Data.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.BillDay", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.Bill", "Bill")
+                        .WithMany("Days")
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bill_days_bills_bill_id");
+
+                    b.HasOne("Mdms.Data.Entities.Meter", "Meter")
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bill_days_meters_meter_id");
+
+                    b.Navigation("Bill");
+
+                    b.Navigation("Meter");
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.Meter", b =>
                 {
                     b.HasOne("Mdms.Data.Entities.User", "Owner")
@@ -869,6 +957,11 @@ namespace Mdms.Data.Migrations
                         .HasConstraintName("fk_zone_settings_zones_zone_id");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.Bill", b =>
+                {
+                    b.Navigation("Days");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Meter", b =>
