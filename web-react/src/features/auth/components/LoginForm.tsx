@@ -1,9 +1,14 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Input from "../../../shared/components/forms/Input";
 import PasswordField from "../../../shared/components/forms/PasswordField";
 import Checkbox from "../../../shared/components/forms/Checkbox";
+import { useAuth } from "../../../shared/auth/auth-context";
+import { safeReturnTo } from "../../../shared/auth/redirect";
+import { homePath } from "../../../shared/auth/types";
+import { authMode, LoginError } from "../services/authService";
+import type { LoginErrorKind } from "../services/authService";
 import { validateLogin } from "../utils/validation";
 import type { LoginFormErrors, LoginFormValues } from "../types/auth";
 import "./auth.css";
@@ -14,10 +19,23 @@ const initialValues: LoginFormValues = {
   remember: false,
 };
 
+// One message for wrong password, unknown email and locked account, so the form
+// does not reveal which emails are registered.
+const loginMessages: Record<LoginErrorKind, string> = {
+  invalid: "Email or password is incorrect. After 5 failed attempts the account is locked for 15 minutes.",
+  rate_limited: "Too many attempts. Wait a minute and try again.",
+  network: "Cannot reach the server. Check your connection and try again.",
+  server: "Something went wrong on the server. Please try again.",
+};
+
 export default function LoginForm() {
   const [values, setValues] = useState<LoginFormValues>(initialValues);
   const [errors, setErrors] = useState<LoginFormErrors>({});
-  const [valid, setValid] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -26,14 +44,25 @@ export default function LoginForm() {
       [name]: type === "checkbox" ? checked : value,
     }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
-    setValid(false);
+    setFormError(null);
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const found = validateLogin(values);
     setErrors(found);
-    setValid(Object.keys(found).length === 0);
+    if (Object.keys(found).length > 0 || submitting) return;
+
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const session = await login(values.email, values.password, values.remember);
+      navigate(safeReturnTo(params.get("returnTo")) ?? homePath(session.user.role), { replace: true });
+    } catch (error) {
+      setFormError(loginMessages[error instanceof LoginError ? error.kind : "server"]);
+      setValues((prev) => ({ ...prev, password: "" }));
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -69,14 +98,19 @@ export default function LoginForm() {
         </Link>
       </div>
 
-      <button type="submit" className="auth-btn">
-        Login
+      <button type="submit" className="auth-btn" disabled={submitting}>
+        {submitting ? "Signing in…" : "Login"}
       </button>
 
-      {valid && (
+      {formError && (
+        <p className="auth-error" role="alert">
+          {formError}
+        </p>
+      )}
+
+      {authMode === "mock" && (
         <p className="auth-info">
-          Form is valid. Real login comes in a later phase, so use the role
-          links below.
+          Dev login without the backend: any password works for an email from db.json.
         </p>
       )}
     </form>

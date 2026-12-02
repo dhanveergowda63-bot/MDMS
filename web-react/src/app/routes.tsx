@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import ServerError from "../shared/pages/ServerError";
 import AppLayout from "../shared/layout/AppLayout";
 import Loader from "../shared/components/feedback/Loader";
+import RequireAuth from "../shared/auth/RequireAuth";
 
 // Turns a dynamic import into a lazy-loaded route
 const page = (load: () => Promise<{ default: ComponentType }>) => ({
@@ -33,7 +34,11 @@ const router = createBrowserRouter([
       // End-user
       {
         path: "/user",
-        element: <AppLayout role="user" />,
+        element: (
+          <RequireAuth roles={["customer"]}>
+            <AppLayout role="user" />
+          </RequireAuth>
+        ),
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           {
@@ -62,7 +67,11 @@ const router = createBrowserRouter([
       // Zone admin
       {
         path: "/zone",
-        element: <AppLayout role="zone" />,
+        element: (
+          <RequireAuth roles={["zone_admin"]}>
+            <AppLayout role="zone" />
+          </RequireAuth>
+        ),
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           {
@@ -99,7 +108,11 @@ const router = createBrowserRouter([
       // Enterprise
       {
         path: "/enterprise",
-        element: <AppLayout role="enterprise" />,
+        element: (
+          <RequireAuth roles={["enterprise"]}>
+            <AppLayout role="enterprise" />
+          </RequireAuth>
+        ),
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           {
@@ -153,10 +166,14 @@ const router = createBrowserRouter([
       },
 
       // Profile & Settings: one page for all roles. With no role prop, AppLayout
-      // shows the sidebar of the role area the user came from.
+      // shows the sidebar of the signed-in user's role.
       {
         path: "/profile",
-        element: <AppLayout />,
+        element: (
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        ),
         children: [{ index: true, ...page(() => import("../features/profile/pages/ProfilePage")) }],
       },
 

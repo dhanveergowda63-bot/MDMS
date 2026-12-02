@@ -1,0 +1,36 @@
+using Mdms.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdms.Data;
+
+public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(options)
+{
+    public DbSet<Zone> Zones => Set<Zone>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<PasswordHistory> PasswordHistory => Set<PasswordHistory>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<Meter> Meters => Set<Meter>();
+    public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
+    public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ZoneSettings> ZoneSettings => Set<ZoneSettings>();
+    public DbSet<EnterpriseSettings> EnterpriseSettings => Set<EnterpriseSettings>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.UseIdentityAlwaysColumns();
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(MdmsDbContext).Assembly);
+
+        // Rows are deactivated, not deleted, so a delete that would orphan rows must fail.
+        foreach (var fk in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        {
+            fk.DeleteBehavior = DeleteBehavior.Restrict;
+        }
+        // Password history has no meaning without its user.
+        modelBuilder.Entity<PasswordHistory>()
+            .HasOne(p => p.User).WithMany(u => u.PasswordHistory)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

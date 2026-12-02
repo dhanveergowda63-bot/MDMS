@@ -1,37 +1,43 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
 import { useApi } from "../../../shared/hooks/useApi";
+import { useAuth } from "../../../shared/auth/auth-context";
 import { errorMessage } from "../../../shared/utils/format";
-import { demoAccounts, setZoneDemoAccount } from "../../../shared/session/demoAccounts";
+import { demoAccounts } from "../../../shared/session/demoAccounts";
 import { getZoneDemoAccounts } from "../services/demoAccountService";
 import "./auth.css";
 
-const roles = [
-  { label: "End-user", to: "/user/dashboard" },
-  { label: "Zone admin", to: "/zone/dashboard" },
-  { label: "Enterprise", to: "/enterprise/dashboard" },
+const quickAccounts = [
+  { label: "End-user", email: demoAccounts.user.email },
+  { label: "Zone admin", email: demoAccounts.zone.email },
+  { label: "Enterprise", email: demoAccounts.enterprise.email },
 ];
 
-// TEMPORARY: remove when real login and role checks are added
+// TEMPORARY: dev-only quick sign-in through the mock login. Shown only while
+// authMode is "mock"; remove together with the mock when the API login is ready.
 export default function RoleSwitcher() {
   const zoneAccounts = useApi(getZoneDemoAccounts, "demo-zone-accounts");
+  const { login } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+
+  // LoginPage redirects as soon as the user is signed in.
+  const signIn = (email: string) => {
+    setError(null);
+    login(email, "dev-mock", false).catch(() => setError(`Could not sign in as ${email}.`));
+  };
 
   return (
     <div className="role-switcher">
-      <p className="role-switcher__title">
-        Temporary role links (Phase 1 only)
-      </p>
+      <p className="role-switcher__title">Dev quick sign-in (no backend yet)</p>
       <div className="role-switcher__links">
-        {roles.map((role) => (
-          <Link
-            key={role.to}
-            to={role.to}
-            className="auth-link"
-            onClick={() => {
-              if (role.to === "/zone/dashboard") setZoneDemoAccount(demoAccounts.zone);
-            }}
+        {quickAccounts.map((account) => (
+          <button
+            key={account.label}
+            type="button"
+            className="auth-link role-switcher__button"
+            onClick={() => signIn(account.email)}
           >
-            {role.label}
-          </Link>
+            {account.label}
+          </button>
         ))}
       </div>
       <p className="role-switcher__title">Choose a zone admin account</p>
@@ -41,17 +47,22 @@ export default function RoleSwitcher() {
           Could not load zone accounts: {errorMessage(zoneAccounts.error)}
         </p>
       )}
+      {error && (
+        <p className="role-switcher__error" role="alert">
+          {error}
+        </p>
+      )}
       {zoneAccounts.data && (
         <div className="role-switcher__zone-links">
           {zoneAccounts.data.map((account) => (
-            <Link
+            <button
               key={account.zoneId}
-              to="/zone/dashboard"
-              className="role-switcher__zone-link"
-              onClick={() => setZoneDemoAccount(account)}
+              type="button"
+              className="role-switcher__zone-link role-switcher__button"
+              onClick={() => signIn(account.email)}
             >
               {account.zoneName} — {account.name}
-            </Link>
+            </button>
           ))}
         </div>
       )}
