@@ -1,0 +1,61 @@
+using Mdms.Contracts.Common;
+using Mdms.Contracts.Zones;
+using Mdms.Data;
+using Mdms.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdms.Api.Features.Zones;
+
+public sealed class ZoneQueries(MdmsDbContext db)
+{
+    private IQueryable<ZoneDto> Project() =>
+        db.Zones.AsNoTracking().Select(z => new ZoneDto
+        {
+            Id = z.ZoneId,
+            Name = z.Name,
+            Location = z.Location,
+            Pincode = z.Pincode,
+            Description = z.Description,
+            AdminId = z.Users.Where(u => u.Role == RoleValues.ZoneAdmin).Select(u => (int?)u.UserId).FirstOrDefault(),
+            AdminName = z.Users.Where(u => u.Role == RoleValues.ZoneAdmin).Select(u => u.Name).FirstOrDefault(),
+            Status = z.Status,
+            TotalMeters = z.Meters.Count(),
+            TotalUsers = z.Users.Count(u => u.Role == RoleValues.Customer)
+        });
+
+        public async Task<PagedResult<ZoneDto>> ListAsync(ZoneListQuery q, CancellationToken ct)
+    {
+        var query = Project();
+
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            string search = q.Search.Trim().ToLower();
+            query = query.Where(z => z.Name.ToLower().Contains(search) || z.Location.ToLower().Contains(search));
+        }
+        if (q.Status is not null)
+        {
+            query = query.Where(z => z.Status == q.Status);
+        }
+
+        int total = await query.CountAsync(ct);
+
+        IOrderedQueryable<ZoneDto> ordered = q.Sort switch
+        {
+            "-name" => query.OrderByDescending(z => z.Name),
+            "totalMeters" => query.OrderBy(z => z.TotalMeters),
+            "-totalMeters" => query.OrderByDescending(z => z.TotalMeters),
+            _ => query.OrderBy(z => z.Name)
+        };
+
+        var items = await ordered
+            .ThenBy(z => z.Id)
+            .Skip((q.Page -1) * q.PageSize)
+            .Take(q.PageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<ZoneDto>(items, q.Page, q.PageSize, total);
+    }
+
+    public Task<ZoneDto?> GetAsync(int id, CancellationToken ct) => 
+        Project().FirstOrDefaultAsync(z => z.Id == id, ct);
+}
