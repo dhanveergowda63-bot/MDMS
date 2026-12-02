@@ -1,0 +1,80 @@
+using Mdms.Contracts.Common;
+using Mdms.Contracts.Bills;
+using Mdms.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdms.Api.Features.Bills;
+
+public sealed class BillQueries(MdmsDbContext db)
+{
+    private IQueryable<BillDto> Project() =>
+        db.Bills.AsNoTracking().Select(b => new BillDto
+        {
+           Id = b.BillId,
+           CustomerId = b.CustomerId,
+           CustomerName = b.Customer.Name,
+           Month = b.BillingMonth,
+           UnitsKwh = b.UnitsKwh,
+           Amount = b.Amount,
+           GeneratedOn = b.GeneratedOn,
+           DueDate = b.DueDate,
+           Status = b.Status,
+           PaidOn = b.PaidOn
+        });
+
+    public async Task<PagedResult<BillDto>> ListAsync(BillListQuery q, CancellationToken ct)
+    {
+        var query = Project();
+
+        if(q.CustomerId is not null)
+        {
+            query = query.Where(b => b.CustomerId == q.CustomerId);
+        }
+        if(q.Status is not null)
+        {
+            query = query.Where(b => b.Status == q.Status);
+        }
+
+        int total = await query.CountAsync(ct);
+
+        IOrderedQueryable<BillDto> ordered = q.Sort switch
+        {
+            "month" => query.OrderBy(b => b.Month),
+            "-paidOn" => query.OrderBy(b => b.PaidOn == null).ThenByDescending(b => b.PaidOn),
+            _ => query.OrderByDescending(b => b.Month)
+        };
+
+        var items = await ordered
+            .ThenBy(b => b.Id)
+            .Skip((q.Page - 1) * q.PageSize)
+            .Take(q.PageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<BillDto>(items, q.Page, q.PageSize, total);
+    }
+
+    public async Task<BillDetailsDto?> GetAsync(int id, CancellationToken ct)
+    {
+        var bill = await Project().FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (bill is null)
+        {
+            return null;
+        }
+
+        var days = await db.BillDays
+            .AsNoTracking()
+            .Where(d => d.BillId == id)
+            .OrderBy(d => d.Day)
+            .Select(d => new BillDayDto
+            {
+                Day = d.Day,
+                MeterNumber = d.Meter.MeterNumber,
+                ReadingKwh = d.ReadingKwh,
+                ConsumptionKwh = d.ConsumptionKwh,
+                Cost = d.Cost
+            })
+            .ToListAsync(ct);
+        
+        return new BillDetailsDto {Bill = bill, Days = days};
+    }
+}
