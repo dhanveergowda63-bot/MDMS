@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Users;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Mdms.Api.Features.Users;
 
@@ -20,4 +22,8 @@ public sealed class UsersController(UserQueries queries) : ControllerBase
         var user = await queries.GetAsync(id, ct);
         return user is null ? NotFound() : user;
     }
+
+    [HttpGet("stats")]
+    public async Task<ActionResult<UserStatsDto>> GetStats([FromQuery, BindRequired, Range(2000, 2100)] int year, CancellationToken ct) =>
+        await queries.StatsAsync(year, ct);
 }

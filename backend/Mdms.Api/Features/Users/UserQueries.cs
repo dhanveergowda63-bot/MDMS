@@ -1,6 +1,7 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Users;
 using Mdms.Data;
+using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Users;
@@ -64,4 +65,21 @@ public sealed class UserQueries(MdmsDbContext db)
 
     public Task<UserDto?> GetAsync(int id, CancellationToken ct) =>
         Project().FirstOrDefaultAsync(u => u.Id == id, ct);
+
+    public async Task<UserStatsDto> StatsAsync(int year, CancellationToken ct)
+    {
+        var cutoff = new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.FromHours(5.5)).ToUniversalTime();
+        var counts = await db.Users
+            .Where(u => u.CreatedAt < cutoff)
+            .GroupBy(u => u.Status)
+            .Select(g => new{Status = g.Key, Count = g.Count()})
+            .ToListAsync(ct);
+
+        return new UserStatsDto
+        {
+            Active = counts.FirstOrDefault(c => c.Status == ActiveStatus.Active)?.Count ?? 0,
+            Deactivated = counts.FirstOrDefault(c => c.Status == ActiveStatus.Deactivated)?.Count ?? 0
+        };
+    }
+        
 }
