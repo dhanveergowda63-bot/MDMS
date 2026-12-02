@@ -1,0 +1,29 @@
+using Mdms.Data;
+using Mdms.Security;
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+builder.Services.AddMdmsData(builder.Configuration);
+builder.Services.AddMdmsSecurity(builder.Configuration);
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+if(app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+}
+
+app.UseHttpsRedirection();
+app.UseRouting();
+app.UseMdmsSecurity();
+app.MapControllers();
+
+app.Run();
