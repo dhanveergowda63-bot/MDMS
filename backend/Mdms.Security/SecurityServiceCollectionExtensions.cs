@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -19,18 +20,24 @@ namespace Mdms.Security;
 
 public static class SecurityServiceCollectionExtensions
 {
+    public const string RequireAuthenticationKey = "Security:RequireAuthentication";
     /// <summary>
     /// Registers password hashing, JWT issuing and validation, ICurrentUser, role policies and CORS.
     /// Fails at startup when the Jwt or Cors config is missing or invalid.
     /// </summary>
+    
     public static IServiceCollection AddMdmsSecurity(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        bool requireAuth = configuration.GetValue(RequireAuthenticationKey, true);
 
-        services.AddOptions<JwtOptions>()
-            .Bind(configuration.GetSection(JwtOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+        // Without authentication there is no signing key yet, so only validate when it is on.
+        var jwtOptions = services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName));
+        if (requireAuth)
+        {
+            jwtOptions.ValidateDataAnnotations().ValidateOnStart();
+        }
 
         services.AddOptions<CorsSettings>()
             .Bind(configuration.GetSection(CorsSettings.SectionName))
@@ -45,32 +52,39 @@ public static class SecurityServiceCollectionExtensions
         services.AddSingleton<LoginLockoutPolicy>();
         services.AddRateLimiter(RateLimitPolicies.Configure);
 
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
-        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
-            {
-                JwtOptions o = jwt.Value;
-                // Keep "sub", "role" and "zoneId" as is instead of the long XML claim URIs.
-                bearer.MapInboundClaims = false;
-                bearer.TokenValidationParameters = new TokenValidationParameters
+        if(requireAuth)
+        {
+            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
                 {
-                    ValidateIssuer = true,
-                    ValidIssuer = o.Issuer,
-                    ValidateAudience = true,
-                    ValidAudience = o.Audience,
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = o.CreateSigningKey(),
-                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-                    RequireSignedTokens = true,
-                    ValidateLifetime = true,
-                    RequireExpirationTime = true,
-                    ClockSkew = TimeSpan.FromSeconds(30),
-                    NameClaimType = SecurityClaims.UserId,
-                    RoleClaimType = SecurityClaims.Role,
-                };
-            });
+                    JwtOptions o = jwt.Value;
+                    // Keep "sub", "role" and "zoneId" as is instead of the long XML claim URIs.
+                    bearer.MapInboundClaims = false;
+                    bearer.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidIssuer = o.Issuer,
+                        ValidateAudience = true,
+                        ValidAudience = o.Audience,
+                        ValidateIssuerSigningKey = true,
+                        IssuerSigningKey = o.CreateSigningKey(),
+                        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                        RequireSignedTokens = true,
+                        ValidateLifetime = true,
+                        RequireExpirationTime = true,
+                        ClockSkew = TimeSpan.FromSeconds(30),
+                        NameClaimType = SecurityClaims.UserId,
+                        RoleClaimType = SecurityClaims.Role,
+                    };
+                });
+        }
+        else
+        {
+            services.AddAuthentication();
+        }
 
-        services.AddAuthorization(Policies.Configure);
+        services.AddAuthorization(options => Policies.Configure(options, requireAuth));
 
         services.AddCors();
         services.AddOptions<CorsOptions>()
@@ -90,10 +104,26 @@ public static class SecurityServiceCollectionExtensions
     /// </summary>
     public static IApplicationBuilder UseMdmsSecurity(this IApplicationBuilder app)
     {
-        if (!app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+        var env = app.ApplicationServices.GetRequiredService<IHostEnvironment>();
+        var configuration = app.ApplicationServices.GetRequiredService<IConfiguration>();
+
+        if (!configuration.GetValue(RequireAuthenticationKey, true))
+        {
+            if(!env.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                $"{RequireAuthenticationKey}=false is only allowed in Development.");
+            }
+            app.ApplicationServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Mdms.Security")
+                .LogWarning("Authentication is OFF (Phase 1 preview). Every endpoint is public.");
+        }
+        
+        if(!env.IsDevelopment())
         {
             app.UseHsts();
         }
+        
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseCors(CorsSettings.PolicyName);
         app.UseAuthentication();

@@ -8,6 +8,8 @@ public class MeterReading
     public DateTimeOffset ReadAt { get; set; }
     public decimal RegisterKwh { get; set; }
     public decimal ConsumptionKwh { get; set; }
+    public string Source { get; set; } = ReadingSource.SmartMeter;
+    public string? Notes { get; set; }
 
     public Meter Meter { get; set; } = null!;
 }

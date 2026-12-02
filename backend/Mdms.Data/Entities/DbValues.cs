@@ -63,3 +63,11 @@ public static class AuditStatus
     public const string Failed = "Failed";
     public static readonly string[] All = [Success, Failed];
 }
+
+public static class ReadingSource
+{
+    public const string SmartMeter = "SmartMeter";
+    public const string Manual = "Manual";
+    public const string Estimated = "Estimated";
+    public static readonly string[] All = [SmartMeter, Manual, Estimated];
+}

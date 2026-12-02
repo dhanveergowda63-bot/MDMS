@@ -13,12 +13,15 @@ public static class Policies
     /// <summary>Audit logs: enterprise sees all, zone admin only their zone.</summary>
     public const string EnterpriseOrZoneAdmin = "EnterpriseOrZoneAdmin";
 
-    internal static void Configure(AuthorizationOptions options)
+    internal static void Configure(AuthorizationOptions options, bool requireAuthentication)
     {
         // Secure by default: every endpoint needs a valid token unless marked [AllowAnonymous].
-        options.FallbackPolicy = new AuthorizationPolicyBuilder()
-            .RequireAuthenticatedUser()
-            .Build();
+        if (requireAuthentication)
+        {
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .Build();
+        }
 
         options.AddPolicy(Enterprise, p => p
             .RequireAuthenticatedUser()

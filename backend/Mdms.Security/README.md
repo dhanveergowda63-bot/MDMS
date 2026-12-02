@@ -48,6 +48,26 @@ dotnet user-secrets set "Jwt:SigningKey" "<at least 32 random characters>"
 
 The app refuses to start when `Jwt` or `Cors` is missing or invalid.
 
+### Phase 1 preview: authentication off
+
+Phase 1 has no real login (the frontends use a dev role switcher), so the API must answer without a token. In `appsettings.Development.json` only:
+
+```json
+"Security": {
+  "RequireAuthentication": false
+}
+```
+
+With the flag off:
+
+- no fallback policy: endpoints without `[Authorize]` are public;
+- no JWT bearer scheme and no `Jwt` validation, so no signing key is needed;
+- `[Authorize(Policy = ...)]` endpoints still return 401 (nobody is signed in), so don't put them on Phase 1 endpoints;
+- `ICurrentUser` throws (there is no user), so Phase 1 queries take the zone or customer from the route or query instead;
+- a warning is logged at startup.
+
+The app refuses to start with the flag off outside Development. Leave the flag out (default `true`) from Phase 2 on.
+
 ## What you get
 
 | Service | Use it for |
@@ -66,7 +86,7 @@ The app refuses to start when `Jwt` or `Cors` is missing or invalid.
 
 Rules:
 
-- **Every endpoint needs a token by default.** Mark public ones (login, forgot/reset password) with `[AllowAnonymous]`.
+- **Every endpoint needs a token by default** (unless the Phase 1 flag above is off). Mark public ones (login, forgot/reset password) with `[AllowAnonymous]`.
 - **Zone scope comes from the token.** Use `currentUser.RequireZoneId()`, never a `zoneId` from the route, query or body.
 - **Passwords:** PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte random salt, 32-byte hash, compared in constant time. Store `Hash`, `Salt` and `Iterations` in `users.password_hash`, `users.salt` and `users.kdf_iterations`.
 - **Token claims:** `sub` (user id), `role`, `zoneId` (not set for enterprise), `jti`. Signed with HS256.
