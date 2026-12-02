@@ -11,6 +11,9 @@ internal sealed record DbJson(
     List<JsonAlert> Alerts, 
     List<JsonNotification> Notifications, 
     List<JsonAuditLog> AuditLogs,
+    List<JsonMeterReading> MeterReadings,
+    List<JsonHourlyReading> HourlyReadings, 
+    List<JsonBillDay> BillDays,
     JsonElement EnterpriseSettings);
 
 internal sealed record JsonZone(
@@ -99,4 +102,27 @@ internal sealed record JsonAuditLog(
     string Action, 
     string Resource, 
     string Status
+);
+
+internal sealed record JsonMeterReading(
+    string MeterId, 
+    DateOnly Date, 
+    decimal ReadingKwh, 
+    decimal ConsumptionKwh
+);
+
+internal sealed record JsonHourlyReading(
+    string MeterId, 
+    DateOnly Date, 
+    string Hour,
+    decimal ConsumptionKwh
+);
+
+internal sealed record JsonBillDay(
+    string BillId, 
+    string MeterId, 
+    DateOnly Date, 
+    decimal ReadingKwh, 
+    decimal ConsumptionKwh, 
+    decimal Cost
 );

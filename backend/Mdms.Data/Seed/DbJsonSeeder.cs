@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Mdms.Data.Seed;
 
@@ -11,6 +13,8 @@ public sealed record SeedPassword(byte[] Hash, byte[] Salt, int Iterations);
 
 public static class DbJsonSeeder
 {
+    private sealed record ReadingRow(int MeterId, DateTimeOffset ReadAt, decimal RegisterKwh, decimal ConsumptionKwh);
+
     // Fail on a missing or null field instead of silently passing null on to the database.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Web)
     {
@@ -174,6 +178,96 @@ public static class DbJsonSeeder
             };
         }));
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        List<ReadingRow> readings = new();
+        var hourlyDays = json.HourlyReadings
+            .Select(h => (h.MeterId, h.Date))
+            .ToHashSet();
+        foreach (var r in json.MeterReadings)
+        {
+            if (hourlyDays.Contains((r.MeterId, r.Date)))
+            {
+                continue;
+            }
+
+            readings.Add(new ReadingRow(
+                meterIds[r.MeterId],
+                IstMidnightUtc(r.Date),
+                r.ReadingKwh,
+                r.ConsumptionKwh));
+        }
+        var firstDaily = json.MeterReadings
+            .GroupBy(r => r.MeterId)
+            .ToDictionary(g => g.Key, g => g.Min(r => r.Date));
+
+        foreach(var r in json.BillDays)
+        {
+            if (firstDaily.TryGetValue(r.MeterId, out var first) && r.Date >= first)
+            {
+                continue;
+            }
+
+            readings.Add(new ReadingRow(
+                meterIds[r.MeterId],
+                IstMidnightUtc(r.Date),
+                r.ReadingKwh,
+                r.ConsumptionKwh));
+        }
+        
+        var dailyRegister = json.MeterReadings.ToDictionary(r => (r.MeterId, r.Date), r => r.ReadingKwh);
+
+        foreach (var day in json.HourlyReadings.GroupBy(h => (h.MeterId, h.Date)))
+        {
+            var previousDay = (day.Key.MeterId, day.Key.Date.AddDays(-1));
+            if (!dailyRegister.TryGetValue(previousDay, out decimal register))
+            {
+                throw new InvalidOperationException(
+                    $"No daily reading for {day.Key.MeterId} on {previousDay.Item2} to start the hourly register from.");
+            }
+
+            foreach (var h in day.OrderBy(h => h.Hour))
+            {
+                register += h.ConsumptionKwh;
+                int hour = int.Parse(h.Hour[..2], CultureInfo.InvariantCulture);
+                readings.Add(new ReadingRow(
+                    meterIds[h.MeterId], IstMidnightUtc(h.Date).AddHours(hour), register, h.ConsumptionKwh));
+            }
+        }
+
+        // Bulk insert: one COPY per table instead of thousands of INSERTs (Prisma counts statements).
+        var conn = (NpgsqlConnection)dbContext.Database.GetDbConnection();
+
+        await using (var writer = await conn.BeginBinaryImportAsync(
+            "COPY meter_readings (meter_id, read_at, register_kwh, consumption_kwh) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            foreach (var r in readings)
+            {
+                await writer.StartRowAsync(cancellationToken);
+                await writer.WriteAsync(r.MeterId, NpgsqlDbType.Integer, cancellationToken);
+                await writer.WriteAsync(r.ReadAt, NpgsqlDbType.TimestampTz, cancellationToken);
+                await writer.WriteAsync(r.RegisterKwh, NpgsqlDbType.Numeric, cancellationToken);
+                await writer.WriteAsync(r.ConsumptionKwh, NpgsqlDbType.Numeric, cancellationToken);
+            }
+            await writer.CompleteAsync(cancellationToken);
+        }
+
+        await using(var writer = await conn.BeginBinaryImportAsync(
+            "COPY bill_days (bill_id, meter_id, day, reading_kwh, consumption_kwh, cost) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            foreach (var d in json.BillDays)
+            {
+                await writer.StartRowAsync(cancellationToken);
+                await writer.WriteAsync(billIds[d.BillId], NpgsqlDbType.Integer, cancellationToken);
+                await writer.WriteAsync(meterIds[d.MeterId], NpgsqlDbType.Integer, cancellationToken);
+                await writer.WriteAsync(d.Date, NpgsqlDbType.Date, cancellationToken);
+                await writer.WriteAsync(d.ReadingKwh, NpgsqlDbType.Numeric, cancellationToken);
+                await writer.WriteAsync(d.ConsumptionKwh, NpgsqlDbType.Numeric, cancellationToken);
+                await writer.WriteAsync(d.Cost, NpgsqlDbType.Numeric, cancellationToken);
+            }
+            await writer.CompleteAsync(cancellationToken);
+        }
 
         await tx.CommitAsync(cancellationToken);
         return true;
