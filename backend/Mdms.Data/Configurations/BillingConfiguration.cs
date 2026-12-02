@@ -35,3 +35,23 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         b.HasIndex(n => new { n.UserId, n.CreatedAt }).IsDescending(false, true);
     }
 }
+
+internal sealed class BillDayConfiguration : IEntityTypeConfiguration<BillDay>
+{
+    public void Configure(EntityTypeBuilder<BillDay> b)
+    {
+        b.HasKey(x => x.BillDayId);
+        b.Property(x => x.ReadingKwh).HasPrecision(12, 3);
+        b.Property(x => x.ConsumptionKwh).HasPrecision(10, 3);
+        b.Property(x => x.Cost).HasPrecision(10, 2);
+        b.HasOne(x => x.Bill).WithMany(bill => bill.Days).HasForeignKey(x => x.BillId);
+        b.HasOne(x => x.Meter).WithMany().HasForeignKey(x => x.MeterId);
+        b.HasIndex(x => new { x.BillId, x.MeterId, x.Day }).IsUnique();
+        
+
+        b.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_bill_days_values", "reading_kwh >= 0 AND consumption_kwh >= 0 AND cost >= 0");
+        });
+    }
+}

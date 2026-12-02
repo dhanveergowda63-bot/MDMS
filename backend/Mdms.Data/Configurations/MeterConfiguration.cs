@@ -34,6 +34,8 @@ internal sealed class MeterReadingConfiguration : IEntityTypeConfiguration<Meter
         b.Property(r => r.RegisterKwh).HasPrecision(12, 3);
         b.Property(r => r.ConsumptionKwh).HasPrecision(10, 3);
         b.HasOne(r => r.Meter).WithMany(m => m.Readings).HasForeignKey(r => r.MeterId);
+        b.Property(r => r.Source).HasMaxLength(20).HasDefaultValue(ReadingSource.SmartMeter);
+        b.Property(r => r.Notes).HasMaxLength(500);
 
         // Also serves "readings of a meter in a time range".
         b.HasIndex(r => new { r.MeterId, r.ReadAt }).IsUnique();
@@ -42,6 +44,7 @@ internal sealed class MeterReadingConfiguration : IEntityTypeConfiguration<Meter
         b.ToTable(t =>
         {
             t.HasCheckConstraint("ck_meter_readings_values", "register_kwh >= 0 AND consumption_kwh >= 0");
+            t.HasCheckConstraint("ck_meter_readings_source", Sql.In("source", ReadingSource.All));
         });
     }
 }
