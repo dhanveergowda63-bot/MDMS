@@ -1,0 +1,67 @@
+using Mdms.Contracts.Common;
+using Mdms.Contracts.Users;
+using Mdms.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdms.Api.Features.Users;
+
+public sealed class UserQueries(MdmsDbContext db)
+{
+    private IQueryable<UserDto> Project() =>
+        db.Users.AsNoTracking().Select(u => new UserDto
+        {
+            Id = u.UserId,
+            Name = u.Name,
+            Email = u.Email,
+            Phone = u.Phone,
+            Role = u.Role,
+            ZoneId = u.ZoneId,
+            ZoneName = u.Zone != null ? u.Zone.Name : null,
+            Status = u.Status,
+            CreatedAt = u.CreatedAt,
+            MeterCount = u.Meters.Count
+        });
+
+    public async Task<PagedResult<UserDto>> ListAsync(UserListQuery q, CancellationToken ct)
+    {
+        var query = Project();
+
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            string search = q.Search.Trim().ToLower();
+            query = query.Where(u => u.Name.ToLower().Contains(search) || u.Email.ToLower().Contains(search));
+        }
+        if(q.Status is not null)
+        {
+            query = query.Where(u => u.Status == q.Status);
+        }
+        if(q.ZoneId is not null)
+        {
+            query = query.Where(u => u.ZoneId == q.ZoneId);
+        }
+        if(q.Role is not null)
+        {
+            query = query.Where(u => u.Role == q.Role);
+        }
+        
+
+        int total = await query.CountAsync(ct);
+
+        IOrderedQueryable<UserDto> ordered = q.Sort switch
+        {
+            "-createdAt" => query.OrderByDescending(u => u.CreatedAt),
+            _ => query.OrderBy(u => u.Name)
+        };
+
+        var items = await ordered
+            .ThenBy(u => u.Id)
+            .Skip((q.Page - 1) * q.PageSize)
+            .Take(q.PageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<UserDto>(items, q.Page, q.PageSize, total);
+    } 
+
+    public Task<UserDto?> GetAsync(int id, CancellationToken ct) =>
+        Project().FirstOrDefaultAsync(u => u.Id == id, ct);
+}

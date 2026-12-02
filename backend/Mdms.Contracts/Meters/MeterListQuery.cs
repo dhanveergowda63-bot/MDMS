@@ -17,6 +17,6 @@ public sealed class MeterListQuery : PageQuery
     [MaxLength(100)]
     public string? Search {get;set;}
 
-    [AllowedValues(null, "meternumber", "-lastReadingAt", "status")]
+    [AllowedValues(null, "meterNumber", "-lastReadingAt", "status")]
     public string? Sort {get;set;}
 }
