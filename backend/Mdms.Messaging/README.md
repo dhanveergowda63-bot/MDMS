@@ -53,6 +53,7 @@ For development we use [Ethereal](https://ethereal.email), a fake SMTP service: 
 |---|---|
 | `IEmailSender.SendCredentialsAsync(email, name, password)` | Right after creating a zone admin or a customer |
 | `IEmailSender.SendPasswordResetAsync(email, name, rawToken, validFor)` | Forgot password: sends the link `{AppBaseUrl}/reset-password/{rawToken}` |
+| `PasswordResetService` | Forgot password (`RequestResetAsync`), opening the reset page (`CheckLinkAsync`) and saving the new password (`ResetPasswordAsync`). Links last 30 minutes, work once, and only their SHA-256 hash is stored |
 
 Rules:
 
