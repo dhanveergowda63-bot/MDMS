@@ -11,7 +11,7 @@ internal static class SeedDatabase
             throw new InvalidOperationException("--seed is only allowed in Development.");
         }
         string password = app.Configuration["Seed:DevPassword"]
-    ?? throw new InvalidOperationException("Set Seed:DevPassword in user-secrets.");
+        ?? throw new InvalidOperationException("Set Seed:DevPassword in user-secrets.");
         string path = app.Configuration["Seed:DbJsonPath"]?? "../../web-react/db.json";
 
         using var scope = app.Services.CreateScope();

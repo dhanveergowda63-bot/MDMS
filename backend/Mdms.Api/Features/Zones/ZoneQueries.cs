@@ -23,7 +23,7 @@ public sealed class ZoneQueries(MdmsDbContext db)
             TotalUsers = z.Users.Count(u => u.Role == RoleValues.Customer)
         });
 
-        public async Task<PagedResult<ZoneDto>> ListAsync(ZoneListQuery q, CancellationToken ct)
+    public async Task<PagedResult<ZoneDto>> ListAsync(ZoneListQuery q, CancellationToken ct)
     {
         var query = Project();
 
