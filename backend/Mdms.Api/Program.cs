@@ -1,3 +1,4 @@
+using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Zones;
 using Mdms.Data;
 using Mdms.Security;
@@ -11,6 +12,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
+builder.Services.AddScoped<MeterQueries>();
 
 var app = builder.Build();
 if(args.Contains("--seed"))
