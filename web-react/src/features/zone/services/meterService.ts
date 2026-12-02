@@ -23,6 +23,22 @@ export const getZoneMeters = (zoneId: string, p: MeterListParams, signal?: Abort
     signal,
   );
 
+// Every meter that matches the table's search and status filter (no paging), for Export CSV.
+export const getAllZoneMeters = (
+  zoneId: string,
+  p: Pick<MeterListParams, "sort" | "search" | "status">,
+  signal?: AbortSignal,
+) =>
+  fetchAll<Meter>(
+    "/meters",
+    {
+      sort: p.sort,
+      where: { zoneId: eq(zoneId), status: eq(p.status) },
+      search: { term: p.search, fields: ["id", "ownerName"] },
+    },
+    signal,
+  );
+
 export const countZoneMeters = (zoneId: string, status?: MeterStatus, signal?: AbortSignal) =>
   fetchCount("/meters", { zoneId: eq(zoneId), status: eq(status) }, signal);
 
