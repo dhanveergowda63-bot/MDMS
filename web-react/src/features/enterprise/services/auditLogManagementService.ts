@@ -56,6 +56,28 @@ export const getAuditLogs = (p: AuditLogParams, signal?: AbortSignal) =>
     signal,
   );
 
+// Every entry matching the filters (no paging), for Export CSV and PDF.
+export const getAllAuditLogs = (
+  p: Omit<AuditLogParams, "page" | "pageSize">,
+  signal?: AbortSignal,
+) =>
+  fetchAll<AuditLog>(
+    "/auditLogs",
+    {
+      sort: p.sort,
+      where: {
+        userId: eq(p.userId),
+        status: eq(p.status),
+        timestamp: timestampRange(p.from, p.to),
+      },
+      search: {
+        term: p.search,
+        fields: ["id", "userName", "action", "resource"],
+      },
+    },
+    signal,
+  );
+
 // People who can appear in the log (admins), for the user filter.
 export const getAuditUsers = (signal?: AbortSignal) =>
   fetchAll<User>(

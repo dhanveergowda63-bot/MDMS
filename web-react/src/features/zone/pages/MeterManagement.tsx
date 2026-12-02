@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { FileSpreadsheet, FileText, Plus } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Select from "../../../shared/components/forms/Select";
@@ -10,8 +10,10 @@ import { useApi } from "../../../shared/hooks/useApi";
 import { useTableState } from "../../../shared/hooks/useTableState";
 import { errorMessage } from "../../../shared/utils/format";
 import type { Meter, MeterStatus } from "../../../shared/types/models";
+import { useToast } from "../../../shared/components/feedback/toast-context";
+import { downloadTextFile, toCsv } from "../../../shared/utils/download";
 import { useCurrentZone } from "../hooks/useCurrentZone";
-import { getZoneMeters } from "../services/meterService";
+import { getAllZoneMeters, getZoneMeters } from "../services/meterService";
 import MeterFormModal from "../components/MeterFormModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
@@ -54,6 +56,41 @@ export default function MeterManagement() {
     status: table.filters.status,
   };
   const meters = useApi((s) => getZoneMeters(zoneId, params, s), `meters:${zoneId}:${JSON.stringify(params)}`);
+  
+  const { showToast } = useToast();
+  const [exporting, setExporting] = useState(false);
+
+  // Exports every meter matching the current search and filter, not just this page.
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const rows = await getAllZoneMeters(zoneId, params);
+      if (rows.length === 0) {
+        showToast("No meters match these filters, so there is nothing to export.", "error");
+        return;
+      }
+      const csv = toCsv(
+        ["Meter ID", "Owner", "Address", "Status", "Tariff", "Installed", "Last reading (kWh)", "Last reading at"],
+        rows.map((m) => [
+          m.id,
+          m.ownerName,
+          m.address,
+          m.status,
+          m.tariffCategory,
+          m.installedDate,
+          m.lastReadingKwh,
+          m.lastReadingAt,
+        ]),
+      );
+      const today = new Date().toISOString().slice(0, 10);
+      downloadTextFile(csv, `MDMS-meters-${zoneId}-${today}.csv`, "text/csv;charset=utf-8");
+      showToast(`Exported ${rows.length} meters.`, "success");
+    } catch {
+      showToast("Could not export the meters. Please try again.", "error");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const rowActions: RowAction<Meter>[] = [
     { label: "View details", onClick: (m) => navigate(`/zone/meters/${m.id}`) },
@@ -79,6 +116,9 @@ export default function MeterManagement() {
               onClick={() => setSearchParams({ add: "1" }, { replace: true })}
             >
               Add meter
+            </Button>
+            <Button icon={<FileSpreadsheet size={16} />} onClick={exportCsv} disabled={exporting}>
+              {exporting ? "Exporting…" : "Export CSV"}
             </Button>
             <Button icon={<FileText size={16} />} onClick={() => navigate("/zone/reports")}>
               Generate report

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CircleAlert, FileText } from "lucide-react";
+import { CircleAlert, FileSpreadsheet, FileText } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import StatCard from "../../../shared/components/ui/StatCard";
@@ -20,6 +20,7 @@ import { getZoneActiveMeters, getMeterReadingsInRange } from "../services/meterS
 import { getLatestZoneConsumption, getZoneConsumptionInRange } from "../services/zoneService";
 import { addDays, summarise, toDailyPoints, weeklyBreakdown } from "../utils/consumption";
 import type { DailyValue, WeekRow } from "../utils/consumption";
+import { downloadReportCsv, downloadReportPdf } from "../utils/reportExport";
 import { validateDateRange } from "../utils/validation";
 
 const DEFAULT_DAYS = 30;
@@ -86,16 +87,33 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
   const scopeLabel = meterId ? `meter ${meterId}` : "all meters";
   const loading = series.loading && !series.data;
 
-  const generate = () => {
+  // Which file is being made right now, so its button can say "Preparing…".
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
+
+  const generate = async (format: "csv" | "pdf") => {
     if (!rangeValid) {
       showToast("Fix the date range before generating the report.", "error");
       return;
     }
-    showToast(
-      `Report for ${zoneName}, ${scopeLabel}, ${formatDate(from)} – ${formatDate(to)} is ready. PDF/CSV export comes in a later phase.`,
-      "info",
-    );
+    if (days.length === 0) {
+      showToast("There are no readings in this period, so there is nothing to export.", "error");
+      return;
+    }
+    const report = { zoneName, scopeLabel, from, to, days, summary, weeks };
+    setExporting(format);
+    try {
+      if (format === "csv") downloadReportCsv(report);
+      else await downloadReportPdf(report);
+      showToast(`Report for ${zoneName}, ${scopeLabel}, ${formatDate(from)} – ${formatDate(to)} downloaded.`, "success");
+    } catch {
+      showToast("Could not create the report. Please try again.", "error");
+    } finally {
+      setExporting(null);
+    }
   };
+
+  // Wait for the data, so the file always matches what is on screen.
+  const exportDisabled = loading || series.loading || exporting !== null;
 
   return (
     <div className="page">
@@ -103,9 +121,14 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
         title="Reports & analytics"
         subtitle={`Energy usage in zone ${zoneName}`}
         actions={
-          <Button variant="primary" icon={<FileText size={16} />} onClick={generate}>
-            Generate report
-          </Button>
+          <>
+            <Button icon={<FileSpreadsheet size={16} />} onClick={() => generate("csv")} disabled={exportDisabled}>
+              {exporting === "csv" ? "Preparing…" : "Download CSV"}
+            </Button>
+            <Button variant="primary" icon={<FileText size={16} />} onClick={() => generate("pdf")} disabled={exportDisabled}>
+              {exporting === "pdf" ? "Preparing…" : "Download PDF"}
+            </Button>
+          </>
         }
       />
 

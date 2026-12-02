@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { FileSpreadsheet, FileText } from "lucide-react";
+import Button from "../../../shared/components/ui/Button";
+import { useToast } from "../../../shared/components/feedback/toast-context";
+import { downloadAuditCsv, downloadAuditPdf } from "../utils/auditExport";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Select from "../../../shared/components/forms/Select";
 import DataTable from "../../../shared/components/data/DataTable";
@@ -8,7 +13,7 @@ import { useTableState } from "../../../shared/hooks/useTableState";
 import { errorMessage, formatDateTime } from "../../../shared/utils/format";
 import { roleLabels } from "../utils/userLabels";
 import type { UserRole } from "../../../shared/types/models";
-import { getAuditLogs, getAuditUsers } from "../services/auditLogManagementService";
+import { getAllAuditLogs, getAuditLogs, getAuditUsers } from "../services/auditLogManagementService";
 import type { AuditLog, AuditStatus } from "../services/auditLogManagementService";
 
 const statusOptions = [
@@ -52,10 +57,65 @@ export default function AuditLogsPage() {
   };
   const logs = useApi((s) => getAuditLogs(params, s), `ent-audit:${JSON.stringify(params)}`);
   const users = useApi(getAuditUsers, "ent-audit-users");
+  
+  const { showToast } = useToast();
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
+
+  // Exports every entry matching the current filters and search, not just this page.
+  const exportLogs = async (format: "csv" | "pdf") => {
+    setExporting(format);
+    try {
+      const all = await getAllAuditLogs(params);
+      if (all.length === 0) {
+        showToast("No entries match these filters, so there is nothing to export.", "error");
+        return;
+      }
+      if (format === "csv") {
+        downloadAuditCsv(all);
+      } else {
+        const userName = users.data?.find((u) => u.id === params.userId)?.name;
+        const parts = [
+          userName && `User: ${userName}`,
+          params.status && `Status: ${params.status}`,
+          params.from && `From ${params.from}`,
+          params.to && `To ${params.to}`,
+          params.search && `Search: "${params.search}"`,
+        ].filter(Boolean);
+        await downloadAuditPdf(all, parts.length > 0 ? parts.join(", ") : "none (all entries)");
+      }
+      showToast(`Exported ${all.length} log entries as ${format.toUpperCase()}.`, "success");
+    } catch {
+      showToast("Could not export the audit logs. Please try again.", "error");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <div className="page">
-      <PageHeader title="Audit logs" subtitle="Who did what, across all zones" />
+      <PageHeader
+        title="Audit logs"
+        subtitle="Who did what, across all zones"
+        actions={
+          <>
+            <Button
+              icon={<FileSpreadsheet size={16} />}
+              onClick={() => exportLogs("csv")}
+              disabled={exporting !== null}
+            >
+              {exporting === "csv" ? "Exporting…" : "Export CSV"}
+            </Button>
+            <Button
+              variant="primary"
+              icon={<FileText size={16} />}
+              onClick={() => exportLogs("pdf")}
+              disabled={exporting !== null}
+            >
+              {exporting === "pdf" ? "Exporting…" : "Export PDF"}
+            </Button>
+          </>
+        }
+      />
       <DataTable
         caption="Audit logs"
         columns={columns}
