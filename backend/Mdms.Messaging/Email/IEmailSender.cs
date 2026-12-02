@@ -1,0 +1,25 @@
+namespace Mdms.Messaging.Email;
+
+//Sends the emails MDMS needs. Other projects depend on this, not on MailKit
+
+public interface IEmailSender
+{
+    // Tells a new user their login email and first password.
+    // Called right after the account is created.
+
+    Task SendCredentialsAsync(
+        string toEmail,
+        string toName,
+        string password,
+        CancellationToken cancellationToken = default);
+    
+    // Sends the link /reset-password/{rawToken}. Only the hash of the token is
+    // stored in the database, the raw token exists only in this email.
+
+     Task SendPasswordResetAsync(
+        string toEmail,
+        string toName,
+        string rawToken,
+        TimeSpan validFor,
+        CancellationToken cancellationToken = default);
+}
