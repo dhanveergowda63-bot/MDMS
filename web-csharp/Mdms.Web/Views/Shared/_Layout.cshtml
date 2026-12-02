@@ -1,0 +1,67 @@
+@model Mdms.Web.Models.PortalViewModel
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.PageTitle · MDMS</title>
+    <script>
+        try { document.documentElement.dataset.theme = localStorage.getItem('mdms.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}
+    </script>
+    <link rel="stylesheet" href="~/css/mdms.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="topbar">
+        <button class="icon-button mobile-toggle" aria-label="Open navigation" onclick="document.body.classList.toggle('nav-open')">☰</button>
+        <a class="brand" href="/@Model.Role/dashboard"><span class="brand-mark">ϟ</span> MDMS</a>
+        <span class="role-chip">@Model.RoleLabel</span>
+        <div class="top-actions">
+            <label class="language-select"><span class="sr-only">Language</span><select aria-label="Language"><option>English</option><option>ಕನ್ನಡ</option><option>हिन्दी</option></select></label>
+            <a class="icon-button notification" aria-label="Notifications" href="/@Model.Role/alerts">♧<span class="notification-count">3</span></a>
+            <button class="icon-button" id="theme-toggle" aria-label="Toggle theme">◐</button>
+            <details class="profile-menu"><summary><span class="avatar">@Model.RoleLabel[..1]</span><span class="profile-name">Demo User</span><span class="chevron">⌄</span></summary><div class="profile-dropdown"><strong>Demo User</strong><small>Phase 1 preview</small><a href="/profile?role=@Model.Role">Profile &amp; Settings</a><a href="/login">Switch role</a></div></details>
+        </div>
+    </header>
+    <div class="nav-backdrop" onclick="document.body.classList.remove('nav-open')"></div>
+    <aside class="sidebar">
+        <div class="sidebar-caption">WORKSPACE</div>
+        <nav aria-label="Main navigation">
+            @foreach (var item in Model.Navigation)
+            {
+                <a class="nav-link @(Model.CurrentPath.StartsWith(item.Url, StringComparison.OrdinalIgnoreCase) ? "active" : "")" href="@item.Url"><span class="nav-icon">@item.Icon</span><span>@item.Label</span></a>
+            }
+        </nav>
+        <div class="sidebar-footer"><span class="status-dot"></span> Development preview <span class="version">Phase 1</span></div>
+    </aside>
+    <main class="main-content">
+        @RenderBody()
+        <div class="page-heading"><div><div class="breadcrumb">@Model.RoleLabel <span>/</span> @Model.PageTitle</div><h1>@Model.PageTitle</h1><p>@Model.Subtitle</p></div><div class="heading-actions"><button class="button button-secondary" type="button" onclick="location.reload()">↻ Refresh</button></div></div>
+        @if (Model.PageTitle == "Dashboard")
+        {
+            <section class="stats-grid">
+                <article class="stat-card"><div class="stat-label">@(Model.Role == "enterprise" ? "Total zones" : Model.Role == "zone" ? "Active meters" : "Current consumption")</div><div class="stat-value">—</div><div class="stat-hint">Waiting for dashboard data</div><span class="stat-symbol">⌂</span></article>
+                <article class="stat-card"><div class="stat-label">@(Model.Role == "enterprise" ? "Total meters" : Model.Role == "zone" ? "Average usage" : "This month's bill")</div><div class="stat-value">—</div><div class="stat-hint">Supplied by the shared API</div><span class="stat-symbol">◉</span></article>
+                <article class="stat-card"><div class="stat-label">@(Model.Role == "enterprise" ? "Critical alerts" : Model.Role == "zone" ? "Pending alerts" : "Outstanding balance")</div><div class="stat-value">—</div><div class="stat-hint">Supplied by the shared API</div><span class="stat-symbol">♧</span></article>
+            </section>
+        }
+        <section class="content-card">
+            <div class="card-heading"><div><h2>@(Model.PageTitle == "Dashboard" ? "Workspace overview" : Model.PageTitle)</h2><p>Live content is loaded through the configured MDMS backend.</p></div><span class="badge badge-neutral">READ ONLY</span></div>
+            @if (!string.IsNullOrEmpty(Model.ApiError))
+            {
+                <div class="api-state api-error"><span class="state-icon">!</span><div><strong>Backend data is unavailable</strong><p>@Model.ApiError</p><small>Request: <code>@Model.ApiEndpoint</code></small></div><button class="button button-secondary" onclick="location.reload()">Retry</button></div>
+            }
+            else if (Model.ApiData is not null)
+            {
+                <div class="api-state"><span class="state-icon">✓</span><div><strong>Connected to the MDMS API</strong><p>Received response for <code>@Model.ApiEndpoint</code>.</p></div></div>
+                <pre class="api-preview">@Model.ApiData.Value.ToString()</pre>
+            }
+            else
+            {
+                <div class="api-state"><span class="state-icon">◌</span><div><strong>Connect a read endpoint to show this page</strong><p>This page is ready for the corresponding API backed view model. Business data will not be stored or edited by the frontend.</p></div></div>
+            }
+        </section>
+        <div class="phase-note"><span>ⓘ</span> Phase 1 preview: role switching is for navigation only. Changes to business data, payments, email and authentication are not active.</div>
+    </main>
+    <script src="~/js/mdms.js" asp-append-version="true"></script>
+</body>
+</html>

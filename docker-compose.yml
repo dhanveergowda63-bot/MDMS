@@ -5,16 +5,16 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-mdms}
-      POSTGRES_USER: ${POSTGRES_USER:-mdms}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: mdms
+      POSTGRES_USER: mdms
+      POSTGRES_PASSWORD: GoPhishing
     ports:
       # Bound to localhost only, not exposed to the network.
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U mdms -d mdms"]
       interval: 5s
       timeout: 3s
       retries: 10

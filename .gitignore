@@ -71,6 +71,7 @@ project.fragment.lock.json
 ScaffoldingReadMe.txt
 *.coverage
 *.coveragexml
+web-csharp/Mdms.Web/.keys/
 coverage*.json
 coverage*.xml
 
