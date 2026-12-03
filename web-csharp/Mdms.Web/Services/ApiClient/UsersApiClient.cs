@@ -15,6 +15,17 @@ public sealed class UsersApiClient(HttpClient http, ILogger<UsersApiClient> logg
     public Task<UserDto> GetAsync(int id, CancellationToken ct = default) =>
         GetAsync<UserDto>($"api/v1/users/{id}", null, ct);
 
+    /// <summary>Saves name, email and phone. Throws ApiConflictException when the email is taken.</summary>
+    public Task<UserDto> SaveProfileAsync(int id, UpdateProfileRequest request, CancellationToken ct = default) =>
+        PutAsync<UserDto>($"api/v1/users/{id}/profile", request, ct);
+
+    /// <summary>The user's saved Email/SMS choices, or the Enterprise defaults.</summary>
+    public Task<NotificationPreferencesDto> PreferencesAsync(int id, CancellationToken ct = default) =>
+        GetAsync<NotificationPreferencesDto>($"api/v1/users/{id}/notification-preferences", null, ct);
+
+    public Task<NotificationPreferencesDto> SavePreferencesAsync(int id, NotificationPreferencesDto prefs, CancellationToken ct = default) =>
+        PutAsync<NotificationPreferencesDto>($"api/v1/users/{id}/notification-preferences", prefs, ct);
+
     /// <summary>Active and deactivated users at the end of a year.</summary>
     public Task<UserStatsDto> StatsAsync(int year, CancellationToken ct = default) =>
         GetAsync<UserStatsDto>("api/v1/users/stats", new QueryParams().Add("year", year), ct);

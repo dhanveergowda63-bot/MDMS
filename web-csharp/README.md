@@ -70,8 +70,21 @@ Example: `/zone/meters?status=Active&sort=-lastReadingAt&page=2` → `ZoneContro
 | Any other API error | 500 page |
 | Wrong role | Access denied (403) |
 
+## Saving
+
+These forms save through the API (PUT). Field errors from the API (400) show under the matching field, and a taken email (409) shows under Email:
+
+| Form | API call |
+|---|---|
+| Zone admin → Settings | `PUT /api/v1/zones/{zoneId}/settings` (always the admin's own zone) |
+| Enterprise → Settings & Configuration | `PUT /api/v1/enterprise-settings` |
+| Profile → Profile | `PUT /api/v1/users/{id}/profile` (the header updates straight away) |
+| Profile → Notifications | `GET` / `PUT /api/v1/users/{id}/notification-preferences` |
+
+Every save also writes an "Edit" entry to the audit log.
+
 ## Not done yet (waiting for the API)
 
-- **Saving forms** (settings, profile, password): the forms validate on the server and say that saving needs the API's save endpoints, which are GET-only so far.
+- **Changing the password**: needs the API's login endpoints. The form validates and says so.
 - **Consumption charts from readings**: there is no readings endpoint yet. The customer pages use the daily rows of each bill; zone and enterprise reports use counts.
 - **Forgot/reset password emails**: the screens are ready; sending needs the API endpoints that use `Mdms.Messaging`.

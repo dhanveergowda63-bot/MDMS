@@ -30,6 +30,8 @@ builder.Services.AddScoped<AlertQueries>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();
 builder.Services.AddScoped<SettingsQueries>();
+builder.Services.AddScoped<SettingsCommands>();
+builder.Services.AddScoped<UserCommands>();
 builder.Services.AddScoped<ReadingQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
