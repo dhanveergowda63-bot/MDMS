@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Menu, Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "../theme/theme-context";
 import { useCurrentUser } from "../auth/auth-context";
 import { alertsPath, menuConfig, roleLabels } from "./menuConfig";
 import type { AppRole } from "./menuConfig";
 import ProfileMenu from "./ProfileMenu";
+import NotificationBell from "./NotificationBell";
 
-// Static until notifications are loaded from the server (later phase).
-const UNREAD_COUNT = 3;
+
 
 const languages = [
   { value: "en", label: "EN" },
@@ -45,14 +45,7 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
       <span className="app-header__role">{roleLabels[role]}</span>
 
       <div className="app-header__right">
-        <Link
-          to={alertsPath[role]}
-          className="icon-btn"
-          aria-label={`Notifications, ${UNREAD_COUNT} unread`}
-        >
-          <Bell size={20} />
-          <span className="count-badge">{UNREAD_COUNT}</span>
-        </Link>
+        <NotificationBell userId={account.id} alertsPath={alertsPath[role]} />
         <button
           type="button"
           className="icon-btn"

@@ -13,6 +13,7 @@ export interface User {
   zoneId: string | null;
   status: UserStatus;
   joinedOn: string;
+  deactivatedAt?: string | null; 
   meterCount?: number; // customers only
 }
 
@@ -27,6 +28,8 @@ export interface Zone {
   status: "Active" | "Deactivated";
   totalMeters: number;
   totalUsers: number;
+  latitude?: number;
+  longitude?: number;
 }
 
 export type MeterStatus = "Active" | "Pending" | "Deactivated";

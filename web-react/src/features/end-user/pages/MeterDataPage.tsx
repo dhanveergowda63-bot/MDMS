@@ -10,7 +10,7 @@ import Input from "../../../shared/components/forms/Input";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import StatCard from "../../../shared/components/ui/StatCard";
 import { useApi } from "../../../shared/hooks/useApi";
-import { demoAccounts } from "../../../shared/session/demoAccounts";
+import { useCurrentUser } from "../../../shared/auth/auth-context";
 import {
   errorMessage,
   formatDate,
@@ -55,7 +55,7 @@ function validateRange(range: DateRange, firstDate: string, lastDate: string) {
 }
 
 export default function MeterDataPage() {
-  const customerId = demoAccounts.user.userId;
+  const customerId = useCurrentUser().id; // the logged-in customer
   const [granularity, setGranularity] = useState<Granularity>("day");
   const [chosenRange, setChosenRange] = useState<DateRange | null>(null);
   const [page, setPage] = useState(1);

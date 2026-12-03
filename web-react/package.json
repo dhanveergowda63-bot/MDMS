@@ -12,6 +12,7 @@
     "seed": "node scripts/generate-db.mjs"
   },
   "dependencies": {
+    "@vis.gl/react-google-maps": "^1.10.2",
     "axios": "^1.21.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",

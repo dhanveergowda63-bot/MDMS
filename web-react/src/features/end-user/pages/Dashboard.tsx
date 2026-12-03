@@ -6,7 +6,7 @@ import type { TimeRange } from "../../../shared/components/charts/TimeRangeToggl
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import StatCard from "../../../shared/components/ui/StatCard";
 import { useApi } from "../../../shared/hooks/useApi";
-import { demoAccounts } from "../../../shared/session/demoAccounts";
+import { useCurrentUser } from "../../../shared/auth/auth-context";
 import {
   errorMessage,
   formatCurrency,
@@ -21,7 +21,7 @@ import { monthStart } from "../utils/dates";
 
 export default function Dashboard() {
   // No real login in Phase 1: the end-user area always shows the demo customer.
-  const customerId = demoAccounts.user.userId;
+  const customerId = useCurrentUser().id; // the logged-in customer
   const [range, setRange] = useState<TimeRange>("week");
 
   const summary = useApi((signal) => getDashboardSummary(customerId, signal), customerId);

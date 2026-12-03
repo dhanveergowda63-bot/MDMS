@@ -35,19 +35,16 @@ export interface UserSplit {
   deactivated: number;
 }
 
-// Active and deactivated users that joined up to the end of `year`.
+// Users at the end of `year`: joined by then, and whether they had been deactivated by then 
 export async function getUserSplit(
   year: number,
   signal?: AbortSignal,
 ): Promise<UserSplit> {
-  const joined = { lte: `${year}-12-31` };
-  const [active, deactivated] = await Promise.all([
-    fetchCount("/users", { joinedOn: joined, status: eq("Active") }, signal),
-    fetchCount(
-      "/users",
-      { joinedOn: joined, status: eq("Deactivated") },
-      signal,
-    ),
+  const end = `${year}-12-31`;
+  const [joined, deactivated] = await Promise.all([
+    fetchCount("/users", { joinedOn: { lte: end } }, signal),
+    // Active users have deactivatedAt = null, which never matches "on or before".
+    fetchCount("/users", { deactivatedAt: { lte: end } }, signal),
   ]);
-  return { active, deactivated };
+  return { active: joined - deactivated, deactivated };
 }
