@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
@@ -6,6 +7,8 @@ import type { SelectOption } from "../../../shared/components/forms/Select";
 import Toggle from "../../../shared/components/forms/Toggle";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useForm } from "../../../shared/hooks/useForm";
+import { errorMessage } from "../../../shared/utils/format";
+import { updateEnterpriseSettings } from "../services/settingsService";
 import type { EnterpriseSettings } from "../types/enterprise";
 import { validateSettings } from "../utils/settingsValidation";
 import type { SettingsFormValues } from "../utils/settingsValidation";
@@ -53,22 +56,43 @@ const unit = (text: string) => (
   <span className="field__adornment field__unit">{text}</span>
 );
 
-// Phase 1 is read-only: the form validates but nothing is saved yet.
-const NOT_SAVED_NOTE = "Saving to the server comes in Phase 2.";
-
 export default function SettingsForm({
   settings,
 }: {
   settings: EnterpriseSettings;
 }) {
   const { showToast } = useToast();
-  const initial = toFormValues(settings);
+  const [initial, setInitial] = useState(() => toFormValues(settings));
+  const [saving, setSaving] = useState(false);
   const { values, errors, setField, handleSubmit, reset } =
     useForm<SettingsFormValues>(initial, validateSettings);
 
-  const submit = handleSubmit(() =>
-    showToast(`Settings are valid. ${NOT_SAVED_NOTE}`, "info"),
-  );
+  // PUT /enterprise-settings; the form then shows what the server saved.
+  const submit = handleSubmit(async (v) => {
+    setSaving(true);
+    try {
+      const saved = await updateEnterpriseSettings({
+        dataRetention: {
+          meterReadingsMonths: Number(v.meterReadingsMonths),
+          alertsMonths: Number(v.alertsMonths),
+        },
+        policies: {
+          autoLogoutMinutes: Number(v.autoLogoutMinutes),
+          auditLogRetentionDays: Number(v.auditLogRetentionDays),
+        },
+        localisation: { timeZone: v.timeZone, defaultLanguage: v.defaultLanguage, currency: v.currency },
+        notificationDefaults: { email: v.email, sms: v.sms, inApp: v.inApp },
+      });
+      const next = toFormValues(saved);
+      setInitial(next); // Reset now goes back to the saved values
+      reset(next);
+      showToast("Settings saved.", "success");
+    } catch (error) {
+      showToast(errorMessage(error), "error");
+    } finally {
+      setSaving(false);
+    }
+  });
 
   return (
     <form className="page" onSubmit={submit} noValidate>
@@ -182,10 +206,10 @@ export default function SettingsForm({
       </section>
 
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)}>
+        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)} disabled={saving}>
           Reset changes
         </Button>
-        <Button variant="primary" type="submit" icon={<Save size={16} />}>
+        <Button variant="primary" type="submit" icon={<Save size={16} />} disabled={saving}>
           Save settings
         </Button>
       </div>
