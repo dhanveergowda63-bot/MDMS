@@ -2,38 +2,47 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Mdms.Contracts.Settings;
 
-/// <summary>
-/// PUT /api/v1/enterprise-settings (enterprise only): the organisation-wide settings.
-/// 200 with the EnterpriseSettingsDto; 400 with field errors.
-/// Same limits as the React form. "Known time zone" and "at least one channel" are checked in the endpoint.
-/// </summary>
-public sealed class UpdateEnterpriseSettingsRequest
+/// <summary>Body of PUT /api/v1/enterprise-settings. Flat, so every field is validated.</summary>
+public sealed class UpdateEnterpriseSettingsRequest : IValidatableObject
 {
-    [Required, Range(1, 120)]
-    public int? MeterReadingsMonths { get; set; }
+    [Range(1, 120, ErrorMessage = "Enter a number of months between 1 and 120.")]
+    public int MeterReadingsMonths { get; init; }
 
-    [Required, Range(1, 120)]
-    public int? AlertsMonths { get; set; }
+    [Range(1, 120, ErrorMessage = "Enter a number of months between 1 and 120.")]
+    public int AlertsMonths { get; init; }
 
-    [Required, Range(5, 480)]
-    public int? AutoLogoutMinutes { get; set; }
+    [Range(5, 240, ErrorMessage = "Enter a number of minutes between 5 and 240.")]
+    public int AutoLogoutMinutes { get; init; }
 
-    [Required, Range(30, 3650)]
-    public int? AuditLogRetentionDays { get; set; }
+    [Range(30, 3650, ErrorMessage = "Enter a number of days between 30 and 3,650.")]
+    public int AuditLogRetentionDays { get; init; }
 
-    // IANA id, e.g. "Asia/Kolkata".
     [Required, MaxLength(64)]
-    public string TimeZone { get; set; } = "";
+    public string TimeZone { get; init; } = string.Empty;
 
-    // ISO 639-1, e.g. "en".
-    [Required, RegularExpression("^[a-z]{2}$", ErrorMessage = "Use a two-letter language code, e.g. en.")]
-    public string DefaultLanguage { get; set; } = "";
+    [Required, MaxLength(8)]
+    public string DefaultLanguage { get; init; } = string.Empty;
 
-    // ISO 4217, e.g. "INR".
-    [Required, RegularExpression("^[A-Z]{3}$", ErrorMessage = "Use a three-letter currency code, e.g. INR.")]
-    public string Currency { get; set; } = "";
+    [Required, StringLength(3, MinimumLength = 3, ErrorMessage = "Use a 3-letter currency code, e.g. INR.")]
+    public string Currency { get; init; } = string.Empty;
 
-    public bool Email { get; set; }
-    public bool Sms { get; set; }
-    public bool InApp { get; set; }
+    public bool Email { get; init; }
+    public bool Sms { get; init; }
+    public bool InApp { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Email && !Sms && !InApp)
+            yield return new ValidationResult("Choose at least one default channel.", [nameof(InApp)]);
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out _))
+            yield return new ValidationResult("Unknown time zone.", [nameof(TimeZone)]);
+    }
+
+    public EnterpriseSettingsDto ToDto() => new()
+    {
+        DataRetention = new DataRetentionDto { MeterReadingsMonths = MeterReadingsMonths, AlertsMonths = AlertsMonths },
+        Policies = new PoliciesDto { AutoLogoutMinutes = AutoLogoutMinutes, AuditLogRetentionDays = AuditLogRetentionDays },
+        Localisation = new LocalisationDto { TimeZone = TimeZone, DefaultLanguage = DefaultLanguage, Currency = Currency.ToUpperInvariant() },
+        NotificationDefaults = new ChannelsDto { Email = Email, Sms = Sms, InApp = InApp },
+    };
 }

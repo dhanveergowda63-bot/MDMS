@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CircleAlert, RotateCcw, Save } from "lucide-react";
+import { apiFieldErrors } from "../../../services/api";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
@@ -11,7 +12,7 @@ import { useApi } from "../../../shared/hooks/useApi";
 import { useForm } from "../../../shared/hooks/useForm";
 import { errorMessage } from "../../../shared/utils/format";
 import { useCurrentZone } from "../hooks/useCurrentZone";
-import { getZoneSettings, updateZoneSettings } from "../services/zoneService";
+import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import { validateSettingsForm } from "../utils/validation";
 import type { SettingsFormValues, ZoneSettings } from "../types/zone";
 import "./zone.css";
@@ -30,28 +31,26 @@ const unit = (text: string) => <span className="field__adornment field__unit">{t
 
 function SettingsForm({ settings }: { settings: ZoneSettings }) {
   const { showToast } = useToast();
+  // The last saved values: "Reset changes" goes back to these.
   const [initial, setInitial] = useState(() => toFormValues(settings));
   const [saving, setSaving] = useState(false);
-  const { values, errors, setField, handleSubmit, reset } = useForm<SettingsFormValues>(initial, validateSettingsForm);
+  const { values, errors, setField, handleSubmit, reset, setServerErrors } = useForm<SettingsFormValues>(
+    initial,
+    validateSettingsForm,
+  );
 
+  // PUT /api/v1/zones/{zoneId}/settings; the API checks the same rules again.
   const submit = handleSubmit(async (v) => {
     setSaving(true);
     try {
-      const saved = await updateZoneSettings(settings.zoneId, {
-        thresholds: {
-          highConsumptionKwh: Number(v.highConsumptionKwh),
-          lowConsumptionKwh: Number(v.lowConsumptionKwh),
-          abnormalReadingsPerDay: Number(v.abnormalReadingsPerDay),
-          inactiveMeterHours: Number(v.inactiveMeterHours),
-        },
-        channels: { email: v.email, sms: v.sms, inApp: v.inApp },
-      });
-      const next = toFormValues(saved);
-      setInitial(next); // Reset now goes back to the saved values
+      const next = toFormValues(await saveZoneSettings(settings.zoneId, v));
+      setInitial(next);
       reset(next);
-      showToast("Settings saved.", "success");
+      showToast("Zone settings saved.", "success");
     } catch (error) {
-      showToast(errorMessage(error), "error");
+      const fieldErrors = apiFieldErrors(error);
+      if (fieldErrors) setServerErrors(fieldErrors);
+      else showToast("Could not save the settings. Please try again.", "error");
     } finally {
       setSaving(false);
     }
@@ -137,7 +136,7 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
           Reset changes
         </Button>
         <Button variant="primary" type="submit" icon={<Save size={16} />} disabled={saving}>
-          Save settings
+          {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
     </form>

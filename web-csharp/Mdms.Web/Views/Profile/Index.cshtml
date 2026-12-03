@@ -25,9 +25,8 @@
                     <span class="field__error" asp-validation-for="Profile.Name"></span>
                 </label>
                 <label class="field">
-                    <span class="field__label">Email</span>
-                    <input class="field__input" asp-for="Profile.Email" type="email" autocomplete="email" />
-                    <span class="field__error" asp-validation-for="Profile.Email"></span>
+                    <span class="field__label">Email (your login, cannot be changed here)</span>
+                    <input class="field__input" type="email" value="@Model.Account.Email" readonly disabled />
                 </label>
                 <label class="field">
                     <span class="field__label">Phone</span>

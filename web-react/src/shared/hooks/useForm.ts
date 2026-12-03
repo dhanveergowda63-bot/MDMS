@@ -32,5 +32,16 @@ export function useForm<V extends object>(initial: V, validate: (values: V) => F
     setSubmitted(false);
   };
 
-  return { values, errors, setField, handleSubmit, reset };
+  // Shows errors only the server can know (e.g. "email already used") under their fields.
+  // Keys that are not fields of this form are ignored.
+  const setServerErrors = (serverErrors: Record<string, string>) =>
+    setErrors((prev) => {
+      const next: FormErrors<V> = { ...prev };
+      for (const [key, message] of Object.entries(serverErrors)) {
+        if (key in values) next[key as keyof V] = message;
+      }
+      return next;
+    });
+
+  return { values, errors, setField, handleSubmit, reset, setServerErrors };
 }

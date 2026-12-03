@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
+import { apiFieldErrors } from "../../../services/api";
+import { saveEnterpriseSettings } from "../services/settingsService";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
 import Select from "../../../shared/components/forms/Select";
@@ -7,8 +9,6 @@ import type { SelectOption } from "../../../shared/components/forms/Select";
 import Toggle from "../../../shared/components/forms/Toggle";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useForm } from "../../../shared/hooks/useForm";
-import { errorMessage } from "../../../shared/utils/format";
-import { updateEnterpriseSettings } from "../services/settingsService";
 import type { EnterpriseSettings } from "../types/enterprise";
 import { validateSettings } from "../utils/settingsValidation";
 import type { SettingsFormValues } from "../utils/settingsValidation";
@@ -62,33 +62,24 @@ export default function SettingsForm({
   settings: EnterpriseSettings;
 }) {
   const { showToast } = useToast();
+  // The last saved values: "Reset changes" goes back to these.
   const [initial, setInitial] = useState(() => toFormValues(settings));
   const [saving, setSaving] = useState(false);
-  const { values, errors, setField, handleSubmit, reset } =
+  const { values, errors, setField, handleSubmit, reset, setServerErrors } =
     useForm<SettingsFormValues>(initial, validateSettings);
 
-  // PUT /enterprise-settings; the form then shows what the server saved.
+  // PUT /api/v1/enterprise-settings; the API checks the same rules again.
   const submit = handleSubmit(async (v) => {
     setSaving(true);
     try {
-      const saved = await updateEnterpriseSettings({
-        dataRetention: {
-          meterReadingsMonths: Number(v.meterReadingsMonths),
-          alertsMonths: Number(v.alertsMonths),
-        },
-        policies: {
-          autoLogoutMinutes: Number(v.autoLogoutMinutes),
-          auditLogRetentionDays: Number(v.auditLogRetentionDays),
-        },
-        localisation: { timeZone: v.timeZone, defaultLanguage: v.defaultLanguage, currency: v.currency },
-        notificationDefaults: { email: v.email, sms: v.sms, inApp: v.inApp },
-      });
-      const next = toFormValues(saved);
-      setInitial(next); // Reset now goes back to the saved values
+      const next = toFormValues(await saveEnterpriseSettings(v));
+      setInitial(next);
       reset(next);
-      showToast("Settings saved.", "success");
+      showToast("Enterprise settings saved.", "success");
     } catch (error) {
-      showToast(errorMessage(error), "error");
+      const fieldErrors = apiFieldErrors(error);
+      if (fieldErrors) setServerErrors(fieldErrors);
+      else showToast("Could not save the settings. Please try again.", "error");
     } finally {
       setSaving(false);
     }
@@ -210,7 +201,7 @@ export default function SettingsForm({
           Reset changes
         </Button>
         <Button variant="primary" type="submit" icon={<Save size={16} />} disabled={saving}>
-          Save settings
+          {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
     </form>

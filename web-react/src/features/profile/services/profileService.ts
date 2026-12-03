@@ -1,13 +1,9 @@
 import API from "../../../services/http";
-import { getJson, V1 } from "../../../services/api";
+import { getJson, putJson, V1 } from "../../../services/api";
 import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
 import type { User } from "../../../shared/types/models";
 import type { NotificationPrefs } from "../types/profile";
-
-interface EnterpriseNotificationDefaults {
-  notificationDefaults: NotificationPrefs & { inApp: boolean };
-}
 
 // The signed-in user's own account (the API takes the id from the token).
 export const getProfile = async (signal?: AbortSignal): Promise<User> =>
@@ -22,9 +18,10 @@ export const changePassword = async (currentPassword: string, newPassword: strin
 export const updateProfile = async (changes: { name: string; phone: string }): Promise<User> =>
   mapUser((await API.put<UserDto>(`${V1}/me`, changes)).data);
 
-// Users have no saved preferences yet (Phase 1), so the toggles start from the
-// organisation-wide defaults that the Enterprise sets.
-export const getNotificationDefaults = async (signal?: AbortSignal): Promise<NotificationPrefs> => {
-  const settings = await getJson<EnterpriseNotificationDefaults>("/enterprise-settings", undefined, signal);
-  return { email: settings.notificationDefaults.email, sms: settings.notificationDefaults.sms };
-};
+// The signed-in user's saved Email/SMS choices; the Enterprise defaults until they save.
+export const getNotificationPrefs = (signal?: AbortSignal) =>
+  getJson<NotificationPrefs>("/me/notification-preferences", undefined, signal);
+
+// PUT /api/v1/me/notification-preferences
+export const saveNotificationPrefs = (prefs: NotificationPrefs) =>
+  putJson<NotificationPrefs>("/me/notification-preferences", prefs);

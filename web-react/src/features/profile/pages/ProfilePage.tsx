@@ -13,7 +13,7 @@ import { errorMessage } from "../../../shared/utils/format";
 import NotificationsForm from "../components/NotificationsForm";
 import ProfileForm from "../components/ProfileForm";
 import SecurityForm from "../components/SecurityForm";
-import { getNotificationDefaults, getProfile } from "../services/profileService";
+import { getNotificationPrefs, getProfile } from "../services/profileService";
 import type { ProfileTab } from "../types/profile";
 import "../components/profile.css";
 
@@ -38,7 +38,7 @@ export default function ProfilePage() {
 
   const data = useApi(
     async (signal) => {
-      const [user, prefs] = await Promise.all([getProfile(signal), getNotificationDefaults(signal)]);
+      const [user, prefs] = await Promise.all([getProfile(signal), getNotificationPrefs(signal)]);
       return { user, prefs };
     },
     `profile:${account.id}:${version}`,
