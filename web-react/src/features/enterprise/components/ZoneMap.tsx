@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { APIProvider, AdvancedMarker, InfoWindow, Map, Pin } from "@vis.gl/react-google-maps";
+import Map, { Marker, NavigationControl, Popup } from "react-map-gl/maplibre";
+import { setWorkerUrl } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { MapPin } from "lucide-react";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
@@ -8,8 +11,15 @@ import { errorMessage, formatKwh } from "../../../shared/utils/format";
 import { getZoneMapStats } from "../services/zoneMapService";
 import type { ZoneMapStat } from "../services/zoneMapService";
 
-// From web-react/.env.local (never committed).
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+// OpenFreeMap: free map tiles, no API key or sign-up needed.
+// Another style can be set with VITE_MAP_STYLE_URL in web-react/.env.local.
+const MAP_STYLE =
+  (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || "https://tiles.openfreemap.org/styles/liberty";
+
+// MapLibre finds its tile worker next to its own file. Vite pre-bundles MapLibre into
+// node_modules/.vite/deps, where that worker file does not exist, so the tiles never load.
+// Point MapLibre at the worker file directly (works in dev and in production builds).
+setWorkerUrl(maplibreWorkerUrl);
 
 // "2026-11" -> "Nov 2026"
 const monthName = (month: string) =>
@@ -25,10 +35,10 @@ export default function ZoneMap() {
   const center =
     zones.length > 0
       ? {
-          lat: zones.reduce((s, z) => s + z.latitude, 0) / zones.length,
-          lng: zones.reduce((s, z) => s + z.longitude, 0) / zones.length,
+          latitude: zones.reduce((s, z) => s + z.latitude, 0) / zones.length,
+          longitude: zones.reduce((s, z) => s + z.longitude, 0) / zones.length,
         }
-      : { lat: 12.95, lng: 74.83 };
+      : { latitude: 12.95, longitude: 74.83 };
 
   return (
     <section className="card">
@@ -38,60 +48,61 @@ export default function ZoneMap() {
         open critical alerts.
       </p>
 
-      {!API_KEY ? (
-        <EmptyState
-          icon={<MapPin size={28} />}
-          title="Map not configured"
-          message="Add VITE_GOOGLE_MAPS_API_KEY to web-react/.env.local, then restart npm run dev."
-        />
-      ) : stats.loading ? (
+      {stats.loading ? (
         <Skeleton height={380} radius={8} />
       ) : stats.error ? (
         <EmptyState tone="error" title="Could not load the zones" message={errorMessage(stats.error)} />
       ) : (
         <div className="zone-map">
-          <APIProvider apiKey={API_KEY}>
-            <Map
-              mapId="DEMO_MAP_ID"
-              defaultCenter={center}
-              defaultZoom={10}
-              gestureHandling="cooperative"
-              style={{ width: "100%", height: "100%" }}
-            >
-              {zones.map((z) => (
-                <AdvancedMarker
-                  key={z.id}
-                  position={{ lat: z.latitude, lng: z.longitude }}
-                  title={z.name}
-                  onMouseEnter={() => setSelected(z)}
-                  onClick={() => setSelected(z)}
-                >
-                  <Pin background="#d93025" borderColor="#a50e0e" glyphColor="#ffffff" />
-                </AdvancedMarker>
-              ))}
+          <Map
+            initialViewState={{ ...center, zoom: 9 }}
+            mapStyle={MAP_STYLE}
+            cooperativeGestures
+            style={{ width: "100%", height: "100%" }}
+          >
+            <NavigationControl position="top-right" showCompass={false} />
 
-              {selected && (
-                <InfoWindow
-                  position={{ lat: selected.latitude, lng: selected.longitude }}
-                  pixelOffset={[0, -40]}
-                  onCloseClick={() => setSelected(null)}
-                >
-                  <div className="zone-map__info">
-                    <strong>{selected.name}</strong>
-                    <span>
-                      Users: <strong>{selected.users}</strong>
-                    </span>
-                    <span>
-                      {month} consumption: <strong>{formatKwh(selected.monthKwh, 0)}</strong>
-                    </span>
-                    <span>
-                      Critical alerts: <strong>{selected.criticalAlerts}</strong>
-                    </span>
-                  </div>
-                </InfoWindow>
-              )}
-            </Map>
-          </APIProvider>
+            {zones.map((z) => (
+              <Marker
+                key={z.id}
+                longitude={z.longitude}
+                latitude={z.latitude}
+                anchor="bottom"
+                onClick={(e) => {
+                  e.originalEvent.stopPropagation(); // keep the map's own click from closing the popup
+                  setSelected(z);
+                }}
+              >
+                <span className="zone-map__pin" title={z.name} onMouseEnter={() => setSelected(z)}>
+                  <MapPin size={32} fill="#d93025" color="#a50e0e" />
+                </span>
+              </Marker>
+            ))}
+
+            {selected && (
+              <Popup
+                longitude={selected.longitude}
+                latitude={selected.latitude}
+                anchor="bottom"
+                offset={36}
+                closeOnClick={false}
+                onClose={() => setSelected(null)}
+              >
+                <div className="zone-map__info">
+                  <strong>{selected.name}</strong>
+                  <span>
+                    Users: <strong>{selected.users}</strong>
+                  </span>
+                  <span>
+                    {month} consumption: <strong>{formatKwh(selected.monthKwh, 0)}</strong>
+                  </span>
+                  <span>
+                    Critical alerts: <strong>{selected.criticalAlerts}</strong>
+                  </span>
+                </div>
+              </Popup>
+            )}
+          </Map>
         </div>
       )}
     </section>
