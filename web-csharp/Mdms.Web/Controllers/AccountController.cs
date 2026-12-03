@@ -1,4 +1,4 @@
-using Mdms.Contracts.Users;
+using Mdms.Contracts.Auth;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
 using Mdms.Web.ViewModels.Account;
@@ -11,12 +11,11 @@ namespace Mdms.Web.Controllers;
 
 /// <summary>
 /// Login, logout and the password screens.
-/// The API has no login endpoint yet, so sign-in finds the account by email through
-/// GET /api/v1/users and does NOT check the password (temporary, like the React demo login).
-/// When POST /api/v1/auth/login exists, only <see cref="FindAccountAsync"/> changes.
+/// Login checks the email and password with POST /api/v1/auth/login and keeps the
+/// returned token in the encrypted sign-in cookie; every API call then sends it.
 /// </summary>
 [AllowAnonymous]
-public sealed class AccountController(UsersApiClient users, IConfiguration config, ILogger<AccountController> logger) : Controller
+public sealed class AccountController(AuthApiClient auth, ILogger<AccountController> logger) : Controller
 {
     [HttpGet("/")]
     public IActionResult Home() =>
@@ -35,39 +34,33 @@ public sealed class AccountController(UsersApiClient users, IConfiguration confi
     {
         if (!ModelState.IsValid) return View(model);
 
-        UserDto? user = await FindAccountAsync(model.Email, ct);
-        if (user is null)
+        LoginResponse? login;
+        try
         {
-            // Same message for an unknown email and a wrong password: never reveal which emails exist.
-            ModelState.AddModelError(string.Empty, "Email or password is incorrect.");
-            return View(model);
+            login = await auth.LoginAsync(model.Email.Trim(), model.Password, ct);
         }
-        if (user.Status != "Active")
+        catch (ApiRateLimitedException ex)
         {
-            ModelState.AddModelError(string.Empty, "This account has been deactivated. Contact your administrator.");
+            ModelState.AddModelError(string.Empty, ex.Message);
             return View(model);
         }
 
-        await SignInAsync(user);
+        if (login is null)
+        {
+            // The API gives one answer for unknown email, wrong password, locked or deactivated
+            // account, so we never reveal which emails exist.
+            logger.LogInformation("Sign-in refused by the API");
+            ModelState.AddModelError(string.Empty, "Email or password is incorrect, or the account is locked or deactivated.");
+            return View(model);
+        }
+
+        LoginUserDto user = login.User;
+        // The cookie ends when the token does, so the site never holds an expired token for long.
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            CurrentUser.Create(user.Id, user.Name, user.Email, user.Role, user.ZoneId, login.Token),
+            new AuthenticationProperties { ExpiresUtc = login.ExpiresAt, AllowRefresh = false });
         return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
-    }
-
-    /// <summary>Phase 1 role switcher: one click signs in as the demo account of a role.</summary>
-    [HttpPost("/login/demo/{role}")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DemoLogin(string role, CancellationToken ct)
-    {
-        string key = role switch { Roles.Enterprise => "Enterprise", Roles.ZoneAdmin => "ZoneAdmin", _ => "Customer" };
-        string? email = config[$"DemoAccounts:{key}"];
-        UserDto? user = email is null ? null : await FindAccountAsync(email, ct);
-        if (user is null)
-        {
-            TempData["Toast"] = "The demo account was not found. Is the database seeded?";
-            TempData["ToastTone"] = "error";
-            return RedirectToAction(nameof(Login));
-        }
-        await SignInAsync(user);
-        return Redirect(Roles.HomePath(user.Role));
     }
 
     [HttpGet("/logout")]
@@ -107,16 +100,4 @@ public sealed class AccountController(UsersApiClient users, IConfiguration confi
 
     [HttpGet("/password-updated")]
     public IActionResult PasswordUpdated() => View();
-
-    private async Task<UserDto?> FindAccountAsync(string email, CancellationToken ct)
-    {
-        UserDto? user = await users.FindByEmailAsync(email, ct);
-        if (user is null) logger.LogInformation("Sign-in attempt for an unknown email");
-        return user;
-    }
-
-    private Task SignInAsync(UserDto user) =>
-        HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            CurrentUser.Create(user.Id, user.Name, user.Email, user.Role, user.ZoneId));
 }

@@ -86,7 +86,7 @@ Sign in with any seeded user. You land on that role's dashboard, and every page 
 
 The password is the seed password from the team's password manager (the same for every seeded user). `VITE_AUTH_MODE=mock` (any password) only works while the API runs with `Security:RequireAuthentication=false`: the mock login has no token, so with auth on every request gets 401.
 
-The API checks the token and scopes data by role: a zone admin sees only their zone, a customer only their own meters, bills and notifications, the enterprise dashboard and audit logs are enterprise-only. The C# MVC frontend does not send the token yet; to run it, put `Security__RequireAuthentication=false` in the repo-root `.env` and restart the API.
+The API checks the token and scopes data by role: a zone admin sees only their zone, a customer only their own meters, bills and notifications, the enterprise dashboard and audit logs are enterprise-only. The C# MVC frontend logs in the same way and sends the token with every API call.
 
 ---|---|---|
 | End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |

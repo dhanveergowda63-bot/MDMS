@@ -1,8 +1,8 @@
-import { getJson, shiftDate } from "../../../services/api";
+import { getJson, putJson, shiftDate } from "../../../services/api";
 import { getLatestDataDate, getZoneDaily, mapZone } from "../../../services/mdms";
 import type { ZoneDto } from "../../../services/mdms";
 import type { Zone } from "../../../shared/types/models";
-import type { ZoneDailyConsumption, ZoneSettings } from "../types/zone";
+import type { SettingsFormValues, ZoneDailyConsumption, ZoneSettings } from "../types/zone";
 
 export const getZone = async (zoneId: string, signal?: AbortSignal): Promise<Zone> =>
   mapZone(await getJson<ZoneDto>(`/zones/${encodeURIComponent(zoneId)}`, undefined, signal));
@@ -13,6 +13,20 @@ export const getZoneSettings = async (zoneId: string, signal?: AbortSignal): Pro
     undefined,
     signal,
   );
+  return { ...s, id: zoneId, zoneId };
+};
+
+// PUT /api/v1/zones/{zoneId}/settings. The form keeps numbers as text, so they are converted here.
+export const saveZoneSettings = async (zoneId: string, v: SettingsFormValues): Promise<ZoneSettings> => {
+  const s = await putJson<Omit<ZoneSettings, "id" | "zoneId">>(`/zones/${encodeURIComponent(zoneId)}/settings`, {
+    highConsumptionKwh: Number(v.highConsumptionKwh),
+    lowConsumptionKwh: Number(v.lowConsumptionKwh),
+    abnormalReadingsPerDay: Number(v.abnormalReadingsPerDay),
+    inactiveMeterHours: Number(v.inactiveMeterHours),
+    email: v.email,
+    sms: v.sms,
+    inApp: v.inApp,
+  });
   return { ...s, id: zoneId, zoneId };
 };
 

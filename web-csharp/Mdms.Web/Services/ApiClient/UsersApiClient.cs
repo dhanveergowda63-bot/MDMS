@@ -21,12 +21,4 @@ public sealed class UsersApiClient(HttpClient http, ILogger<UsersApiClient> logg
 
     public async Task<int> CountAsync(int? zoneId = null, string? role = null, string? status = null, CancellationToken ct = default) =>
         (await ListAsync(new UserListQuery { PageSize = 1, ZoneId = zoneId, Role = role, Status = status }, ct)).TotalCount;
-
-    /// <summary>The user with exactly this email, or null.</summary>
-    public async Task<UserDto?> FindByEmailAsync(string email, CancellationToken ct = default)
-    {
-        string wanted = email.Trim();
-        var page = await ListAsync(new UserListQuery { Search = wanted, PageSize = 10 }, ct);
-        return page.Items.FirstOrDefault(u => string.Equals(u.Email, wanted, StringComparison.OrdinalIgnoreCase));
-    }
 }

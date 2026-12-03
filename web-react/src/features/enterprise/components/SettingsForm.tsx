@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
+import { apiFieldErrors } from "../../../services/api";
+import { saveEnterpriseSettings } from "../services/settingsService";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
 import Select from "../../../shared/components/forms/Select";
@@ -53,22 +56,34 @@ const unit = (text: string) => (
   <span className="field__adornment field__unit">{text}</span>
 );
 
-// Phase 1 is read-only: the form validates but nothing is saved yet.
-const NOT_SAVED_NOTE = "Saving to the server comes in Phase 2.";
-
 export default function SettingsForm({
   settings,
 }: {
   settings: EnterpriseSettings;
 }) {
   const { showToast } = useToast();
-  const initial = toFormValues(settings);
-  const { values, errors, setField, handleSubmit, reset } =
+  // The last saved values: "Reset changes" goes back to these.
+  const [initial, setInitial] = useState(() => toFormValues(settings));
+  const [saving, setSaving] = useState(false);
+  const { values, errors, setField, handleSubmit, reset, setServerErrors } =
     useForm<SettingsFormValues>(initial, validateSettings);
 
-  const submit = handleSubmit(() =>
-    showToast(`Settings are valid. ${NOT_SAVED_NOTE}`, "info"),
-  );
+  // PUT /api/v1/enterprise-settings; the API checks the same rules again.
+  const submit = handleSubmit(async (v) => {
+    setSaving(true);
+    try {
+      const next = toFormValues(await saveEnterpriseSettings(v));
+      setInitial(next);
+      reset(next);
+      showToast("Enterprise settings saved.", "success");
+    } catch (error) {
+      const fieldErrors = apiFieldErrors(error);
+      if (fieldErrors) setServerErrors(fieldErrors);
+      else showToast("Could not save the settings. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
+  });
 
   return (
     <form className="page" onSubmit={submit} noValidate>
@@ -182,11 +197,11 @@ export default function SettingsForm({
       </section>
 
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)}>
+        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)} disabled={saving}>
           Reset changes
         </Button>
-        <Button variant="primary" type="submit" icon={<Save size={16} />}>
-          Save settings
+        <Button variant="primary" type="submit" icon={<Save size={16} />} disabled={saving}>
+          {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
     </form>

@@ -3,6 +3,7 @@ using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Users;
 using Mdms.Contracts.Zones;
+using Mdms.Web.Infrastructure;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
 using Mdms.Web.Ui;
@@ -210,13 +211,32 @@ public sealed class EnterpriseController(
 
     [HttpPost("settings")]
     [ValidateAntiForgeryToken]
-    public IActionResult Settings(EnterpriseSettingsForm form)
+    public async Task<IActionResult> Settings(EnterpriseSettingsForm form, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(form);
-        // The API has no save endpoint for settings yet (GET only).
-        TempData["Toast"] = "Settings are valid. Saving will work once the API's save endpoint is added.";
-        TempData["ToastTone"] = "info";
-        return RedirectToAction(nameof(Settings));
+        try
+        {
+            await settings.SaveEnterpriseAsync(new Mdms.Contracts.Settings.UpdateEnterpriseSettingsRequest
+            {
+                MeterReadingsMonths = form.MeterReadingsMonths!.Value,
+                AlertsMonths = form.AlertsMonths!.Value,
+                AutoLogoutMinutes = form.AutoLogoutMinutes!.Value,
+                AuditLogRetentionDays = form.AuditLogRetentionDays!.Value,
+                TimeZone = form.TimeZone,
+                DefaultLanguage = form.DefaultLanguage,
+                Currency = form.Currency,
+                Email = form.Email,
+                Sms = form.Sms,
+                InApp = form.InApp,
+            }, ct);
+            TempData["Toast"] = "Enterprise settings saved.";
+            return RedirectToAction(nameof(Settings));
+        }
+        catch (ApiValidationException ex)
+        {
+            ModelState.AddApiErrors(ex);
+            return View(form);
+        }
     }
 
     private async Task<IReadOnlyList<SelectOption>> ZoneOptionsAsync(CancellationToken ct) =>

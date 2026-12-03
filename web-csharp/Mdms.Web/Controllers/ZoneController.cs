@@ -1,6 +1,8 @@
 using Mdms.Contracts.Alerts;
 using Mdms.Contracts.Meters;
+using Mdms.Contracts.Settings;
 using Mdms.Contracts.Users;
+using Mdms.Web.Infrastructure;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
 using Mdms.Web.Ui;
@@ -181,16 +183,31 @@ public sealed class ZoneController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Settings([Bind(Prefix = "Form")] ZoneSettingsForm form, CancellationToken ct)
     {
-        if (!ModelState.IsValid)
+        if (ModelState.IsValid)
         {
-            var zone = await zones.GetAsync(MyZone, ct);
-            return View(new ZoneSettingsViewModel(zone.Name, form));
+            try
+            {
+                // Always the signed-in admin's own zone, never one from the form.
+                await settings.SaveZoneAsync(MyZone, new UpdateZoneSettingsRequest
+                {
+                    HighConsumptionKwh = form.HighConsumptionKwh!.Value,
+                    LowConsumptionKwh = form.LowConsumptionKwh!.Value,
+                    AbnormalReadingsPerDay = form.AbnormalReadingsPerDay!.Value,
+                    InactiveMeterHours = form.InactiveMeterHours!.Value,
+                    Email = form.Email,
+                    Sms = form.Sms,
+                    InApp = form.InApp,
+                }, ct);
+                TempData["Toast"] = "Zone settings saved.";
+                return RedirectToAction(nameof(Settings));
+            }
+            catch (ApiValidationException ex)
+            {
+                ModelState.AddApiErrors(ex, "Form");
+            }
         }
-        // The API has no save endpoint for settings yet (GET only). The form is validated
-        // here, and saving is one call to the API client once PUT exists.
-        TempData["Toast"] = "Settings are valid. Saving will work once the API's save endpoint is added.";
-        TempData["ToastTone"] = "info";
-        return RedirectToAction(nameof(Settings));
+        var zone = await zones.GetAsync(MyZone, ct);
+        return View(new ZoneSettingsViewModel(zone.Name, form));
     }
 
     private async Task<int> CountByTariffAsync(int zone, string tariff, CancellationToken ct) =>

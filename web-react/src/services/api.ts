@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import API from "./http";
 import type { Paginated, SortState } from "../shared/types/api";
 
@@ -26,6 +27,29 @@ export async function getJson<T>(path: string, params?: Params, signal?: AbortSi
   const res = await API.get<T>(`${V1}${path}`, { params: clean(params), signal });
   return res.data;
 }
+
+// Saves with PUT and returns what the API saved.
+export async function putJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await API.put<T>(`${V1}${path}`, body);
+  return res.data;
+}
+
+// A 400 from a save lists the bad fields ({ errors: { HighConsumptionKwh: ["..."] } }).
+// Returns them as { highConsumptionKwh: "..." } so forms can show each under its field,
+// or null when the error is something else.
+export function apiFieldErrors(error: unknown): Record<string, string> | null {
+  if (!isAxiosError(error) || error.response?.status !== 400) return null;
+  const errors = (error.response.data as { errors?: Record<string, string[]> } | undefined)?.errors ?? {};
+  return Object.fromEntries(
+    Object.entries(errors).map(([key, messages]) => {
+      const field = key.replace(/^\$\./, "");
+      return [field.charAt(0).toLowerCase() + field.slice(1), messages[0] ?? "Invalid value"];
+    }),
+  );
+}
+
+// 409 from a save: the change clashes with existing data (e.g. an email already in use).
+export const isConflict = (error: unknown): boolean => isAxiosError(error) && error.response?.status === 409;
 
 export function toPaginated<D, T>(page: PagedResult<D>, map: (d: D) => T): Paginated<T> {
   const pages = Math.max(1, Math.ceil(page.totalCount / page.pageSize));
