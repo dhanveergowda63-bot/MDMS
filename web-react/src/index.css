@@ -279,3 +279,9 @@ a {
   color: #1f1f1f; /* the map's popup is always white, also in dark theme */
   font-size: 13px;
 }
+
+.zone-map__pin {
+  display: block;
+  cursor: pointer;
+  line-height: 0;
+}
