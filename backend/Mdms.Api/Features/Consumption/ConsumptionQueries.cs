@@ -1,11 +1,11 @@
+using Mdms.Api.Features.Zones;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Consumption;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
-
 namespace Mdms.Api.Features.Consumption;
 
-public sealed class ConsumptionQueries(MdmsDbContext db)
+public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
 {
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
 
@@ -13,7 +13,7 @@ public sealed class ConsumptionQueries(MdmsDbContext db)
         new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime();
     public async Task<IReadOnlyList<ZoneDailyConsumptionDto>?> GetZoneDailyAsync(int zoneId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        if (!await db.Zones.AnyAsync(z => z.ZoneId == zoneId, ct))
+        if (!await zones.Project().AnyAsync(z => z.Id == zoneId, ct))
         {
             return null;
         }

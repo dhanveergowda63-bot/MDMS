@@ -1,10 +1,13 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.AuditLogs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Mdms.Security.Authorization;
 
 namespace Mdms.Api.Features.AuditLogs;
 
 [ApiController]
+[Authorize(Policy = Policies.Enterprise)]
 [Produces("application/json")]
 [Route("api/v1/audit-logs")]
 public sealed class AuditLogsController(AuditLogQueries queries) : ControllerBase

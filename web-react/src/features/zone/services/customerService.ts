@@ -1,4 +1,5 @@
-import { getAll, getPage, toSort } from "../../../services/api";
+import API from "../../../services/http";
+import { V1, getAll, getPage, toSort } from "../../../services/api";
 import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
@@ -30,5 +31,21 @@ export const getZoneCustomers = (zoneId: string, p: CustomerListParams, signal?:
     signal,
   );
 
+// Every customer of the zone, active or not (CSV import checks emails and owners against them).
+export const getAllZoneCustomers = async (zoneId: string, signal?: AbortSignal): Promise<User[]> =>
+  (await getAll<UserDto>("/users", { role: "customer", zoneId, sort: "name" }, signal)).map(mapUser);
+
 export const getZoneCustomerOptions = async (zoneId: string, signal?: AbortSignal): Promise<User[]> =>
   (await getAll<UserDto>("/users", { role: "customer", zoneId, status: "Active", sort: "name" }, signal)).map(mapUser);
+
+// ---- writes ----
+// Agreed contract: POST /api/v1/users -> 201 UserDto. Creates a customer in the admin's zone
+// (zone from the token) and emails the login details. 409 when the email is taken.
+export interface CustomerCreateRequest {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export const createCustomer = async (body: CustomerCreateRequest): Promise<User> =>
+  mapUser((await API.post<UserDto>(`${V1}/users`, body)).data);

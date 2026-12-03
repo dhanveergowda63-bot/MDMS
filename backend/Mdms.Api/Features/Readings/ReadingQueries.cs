@@ -1,3 +1,4 @@
+using Mdms.Api.Features.Meters;
 using Mdms.Contracts.Readings;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
@@ -5,8 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Mdms.Api.Features.Readings;
 
 
-public sealed class ReadingQueries(MdmsDbContext db)
+public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters)
 {     
+
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
 
     private static DateTimeOffset IstMidnightUtc(DateOnly day) =>
@@ -17,7 +19,7 @@ public sealed class ReadingQueries(MdmsDbContext db)
         int meterId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         // 1. No such meter -> null -> 404 in the controller.
-        if (!await db.Meters.AnyAsync(m => m.MeterId == meterId, ct))
+        if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
         {
             return null;
         }
@@ -48,7 +50,7 @@ public sealed class ReadingQueries(MdmsDbContext db)
 
     public async Task<IReadOnlyList<HourlyReadingDto>?> GetHourlyAsync(int meterId, DateOnly date, CancellationToken ct)
     {
-        if (!await db.Meters.AnyAsync(m => m.MeterId == meterId, ct))
+        if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
         {
             return null;
         }

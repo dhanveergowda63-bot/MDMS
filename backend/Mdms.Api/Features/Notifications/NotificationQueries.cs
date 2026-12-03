@@ -1,17 +1,19 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Notifications;
 using Mdms.Data;
+using Mdms.Security.CurrentUser;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Notifications;
 
-public sealed class NotificationQueries(MdmsDbContext db)
+public sealed class NotificationQueries(MdmsDbContext db, ICurrentUser user)
 {
     public async Task<PagedResult<NotificationDto>> ListAsync(NotificationListQuery q, CancellationToken ct)
     {
+         int userId = user.UserId;
          var query = db.Notifications
             .AsNoTracking()
-            .Where(n => n.UserId == q.UserId)
+            .Where(n => n.UserId == userId)
             .Select(n => new NotificationDto
             {
                 Id = n.NotificationId,

@@ -58,6 +58,12 @@ export function errorMessage(error: unknown): string {
     if (!error.response)
       return "Cannot reach the API. Is the backend running on port 5184? If it is, check its terminal for an error.";
     if (error.response.status === 404) return "The requested record was not found.";
+    // ProblemDetails from the API: field errors first, then detail or title.
+    const problem = error.response.data as { title?: string; detail?: string; errors?: Record<string, string[]> } | undefined;
+    const fieldErrors = problem?.errors ? Object.values(problem.errors).flat() : [];
+    if (fieldErrors.length > 0) return fieldErrors.join(" ");
+    if (problem?.detail) return problem.detail;
+    if (problem?.title && error.response.status < 500) return problem.title;
     return `The server returned an error (${error.response.status}).`;
   }
   return "Something went wrong while loading data.";

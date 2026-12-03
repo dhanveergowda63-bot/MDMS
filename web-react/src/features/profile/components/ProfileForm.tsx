@@ -1,19 +1,41 @@
+import { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import Input from "../../../shared/components/forms/Input";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import Button from "../../../shared/components/ui/Button";
 import { useForm } from "../../../shared/hooks/useForm";
 import type { ProfileFormValues } from "../types/profile";
+import { useAuth } from "../../../shared/auth/auth-context";
+import { errorMessage } from "../../../shared/utils/format";
+import { updateProfile } from "../services/profileService";
 import { validateProfile } from "../utils/validation";
-import { NOT_SAVED_NOTE } from "./constants";
 
-// Profile tab: name, email and phone, filled from the user's record.
+// Profile tab: name and phone are saved with PUT /me; the email is the login and stays read-only.
 export default function ProfileForm({ initial }: { initial: ProfileFormValues }) {
   const { showToast } = useToast();
-  const { values, errors, setField, handleSubmit, reset } = useForm(initial, validateProfile);
+  const { updateUser } = useAuth();
+  const [saved, setSaved] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const { values, errors, setField, handleSubmit, reset } = useForm(saved, validateProfile);
+
+  const save = async (v: ProfileFormValues) => {
+    setSaving(true);
+    try {
+      const user = await updateProfile({ name: v.name.trim(), phone: v.phone.trim() });
+      const next = { name: user.name, email: user.email, phone: user.phone };
+      setSaved(next);
+      reset(next);
+      updateUser({ name: user.name });
+      showToast("Profile saved.", "success");
+    } catch (error) {
+      showToast(errorMessage(error), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <form onSubmit={handleSubmit(() => showToast(`Profile details are valid. ${NOT_SAVED_NOTE}`, "info"))} noValidate>
+    <form onSubmit={handleSubmit((v) => void save(v))} noValidate>
       <div className="form-grid">
         <Input
           label="Full name"
@@ -27,8 +49,8 @@ export default function ProfileForm({ initial }: { initial: ProfileFormValues })
           type="email"
           autoComplete="email"
           value={values.email}
-          onChange={(e) => setField("email", e.target.value)}
-          error={errors.email}
+          readOnly
+          title="The email is your login and cannot be changed here."
         />
         <Input
           label="Phone"
@@ -40,10 +62,10 @@ export default function ProfileForm({ initial }: { initial: ProfileFormValues })
         />
       </div>
       <div className="row profile__actions">
-        <Button type="submit" variant="primary" icon={<Save size={16} />}>
-          Save changes
+        <Button type="submit" variant="primary" icon={<Save size={16} />} disabled={saving}>
+          {saving ? "Saving…" : "Save changes"}
         </Button>
-        <Button icon={<RotateCcw size={16} />} onClick={() => reset()}>
+        <Button icon={<RotateCcw size={16} />} onClick={() => reset(saved)} disabled={saving}>
           Reset
         </Button>
       </div>

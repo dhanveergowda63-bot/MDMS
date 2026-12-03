@@ -110,7 +110,7 @@ export default function LoginForm() {
 
       {authMode === "mock" && (
         <p className="auth-info">
-          Dev login without the backend: any password works for an email from db.json.
+          Dev mock login: any password works for a seeded email.
         </p>
       )}
     </form>

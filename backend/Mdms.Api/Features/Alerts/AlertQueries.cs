@@ -3,13 +3,29 @@ using Mdms.Contracts.Alerts;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
 using Mdms.Data.Entities;
+using Mdms.Security.CurrentUser;
+using Mdms.Security.Authorization;
 
 namespace Mdms.Api.Features.Alerts;
 
-public sealed class AlertQueries(MdmsDbContext db)
+public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
 {
-    public IQueryable<AlertDto> Project() =>
-        db.Alerts.AsNoTracking().Select(a => new AlertDto
+    public IQueryable<AlertDto> Project()
+    {
+        IQueryable<Alert> alerts = db.Alerts.AsNoTracking();
+
+        if (user.IsInRole(Roles.ZoneAdmin))
+        {
+            int zoneId = user.RequireZoneId();
+            alerts = alerts.Where(a => a.Meter.ZoneId == zoneId);
+        }
+        else if (user.IsInRole(Roles.Customer))
+        {
+            int userId = user.UserId;
+            alerts = alerts.Where(a => a.Meter.OwnerId == userId);
+        }
+
+                return alerts.Select(a => new AlertDto
         {
             Id = a.AlertId,
             MeterId = a.MeterId,
@@ -23,6 +39,7 @@ public sealed class AlertQueries(MdmsDbContext db)
             ZoneId = a.Meter.ZoneId,
             ZoneName = a.Meter.Zone.Name
         });
+    }
 
     public async Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct)
     {

@@ -1,14 +1,21 @@
 using System.Text.Json;
+using Mdms.Api.Features.Zones;
 using Mdms.Contracts.Settings;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Settings;
 
-public sealed class SettingsQueries(MdmsDbContext db)
+public sealed class SettingsQueries(MdmsDbContext db, ZoneQueries zones)
 {
-    public Task<ZoneSettingsDto?> GetZoneAsync(int zoneId, CancellationToken ct) =>
-    db.ZoneSettings
+    public async Task<ZoneSettingsDto?> GetZoneAsync(int zoneId, CancellationToken ct)
+    {
+        if (!await zones.Project().AnyAsync(z => z.Id == zoneId, ct))
+        {
+            return null;
+        }
+
+        return await db.ZoneSettings
         .AsNoTracking()
         .Where(s => s.ZoneId == zoneId)
         .Select(s => new ZoneSettingsDto
@@ -29,6 +36,8 @@ public sealed class SettingsQueries(MdmsDbContext db)
             },
         })
         .FirstOrDefaultAsync(ct);
+    }
+    
 
     public async Task<EnterpriseSettingsDto?> GetEnterpriseAsync(CancellationToken ct)
     {

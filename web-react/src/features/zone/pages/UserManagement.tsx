@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { UserPlus } from "lucide-react";
+import { Upload, UserPlus } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Select from "../../../shared/components/forms/Select";
@@ -14,6 +14,7 @@ import { useCurrentZone } from "../hooks/useCurrentZone";
 import { getZoneCustomers } from "../services/customerService";
 import CustomerDetailsModal from "../components/CustomerDetailsModal";
 import CustomerFormModal from "../components/CustomerFormModal";
+import CsvImportModal from "../components/CsvImportModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
 
@@ -41,6 +42,9 @@ export default function UserManagement() {
   const [viewing, setViewing] = useState<User | null>(null);
   const [adding, setAdding] = useState(false);
   const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [importing, setImporting] = useState(false);
+  // Bumped after a save so the table reloads without a manual refresh.
+  const [version, setVersion] = useState(0);
 
   const params = {
     page: table.page,
@@ -51,7 +55,7 @@ export default function UserManagement() {
   };
   const customers = useApi(
     (s) => getZoneCustomers(zoneId, params, s),
-    `customers:${zoneId}:${JSON.stringify(params)}`,
+    `customers:${zoneId}:${version}:${JSON.stringify(params)}`,
   );
 
   const rowActions: RowAction<User>[] = [
@@ -69,9 +73,14 @@ export default function UserManagement() {
         title="User management"
         subtitle={`Customers in zone ${zoneName}`}
         actions={
-          <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setAdding(true)}>
-            Add customer
-          </Button>
+          <>
+            <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setAdding(true)}>
+              Add customer
+            </Button>
+            <Button icon={<Upload size={16} />} onClick={() => setImporting(true)}>
+              Import CSV
+            </Button>
+          </>
         }
       />
 
@@ -108,6 +117,15 @@ export default function UserManagement() {
       {viewing && <CustomerDetailsModal key={viewing.id} customer={viewing} onClose={() => setViewing(null)} />}
       {adding && <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} />}
       <StatusChangeDialog target={statusTarget} onClose={() => setStatusTarget(null)} />
+      {importing && (
+        <CsvImportModal
+          kind="customers"
+          zoneId={zoneId}
+          zoneName={zoneName}
+          onClose={() => setImporting(false)}
+          onImported={() => setVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 }

@@ -76,6 +76,20 @@ export function saveSession(session: AuthSession, remember: boolean): void {
   }
 }
 
+/** Rewrites the stored session where it already is (e.g. after the user renamed themselves). */
+export function replaceSession(session: AuthSession): void {
+  for (const store of stores()) {
+    try {
+      if (store.getItem(KEY)) {
+        store.setItem(KEY, JSON.stringify(session));
+        return;
+      }
+    } catch {
+      // Storage blocked: the change lives in memory until the page reloads.
+    }
+  }
+}
+
 export function clearSession(): void {
   for (const store of stores()) {
     try {
