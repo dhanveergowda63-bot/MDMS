@@ -96,4 +96,39 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
     
         return Ok(new { updated });
     }
+
+    [HttpPut("{id:int:min(1)}")]
+    [Authorize(Policy = Policies.ZoneAdmin)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MeterDto>> Update(int id, UpdateMeterRequest request, CancellationToken ct)
+    {
+        if(!await queries.Project().AnyAsync(m => m.Id == id, ct))
+        {
+            return NotFound();
+        }
+        var meter = await db.Meters.FirstAsync(m => m.MeterId == id, ct);
+        var owner = await users.Project().FirstOrDefaultAsync(u => u.Id == request.OwnerId, ct);
+        bool sameOwner = request.OwnerId == meter.OwnerId;
+        if(owner is null || owner.Role != RoleValues.Customer || !sameOwner && owner.Status != ActiveStatus.Active)
+        {
+            ModelState.AddModelError(nameof(request.OwnerId), "Choose an active customer of your zone.");
+            return ValidationProblem(ModelState);
+        }
+
+        var todayIst = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5)).DateTime);
+        if (request.InstalledOn > todayIst)
+        {
+            ModelState.AddModelError(nameof(request.InstalledOn), "Installation date cannot be in the future.");
+            return ValidationProblem(ModelState);
+        }
+
+        meter.OwnerId = owner.Id;
+        meter.Address = request.Address.Trim();
+        meter.TariffCategory = request.TariffCategory;
+        meter.InstalledOn = request.InstalledOn!.Value;
+        await db.SaveChangesAsync(ct);
+
+        return (await queries.GetAsync(id, ct))!;
+    }
 }
