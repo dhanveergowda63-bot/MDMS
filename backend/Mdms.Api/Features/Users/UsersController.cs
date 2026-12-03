@@ -69,4 +69,31 @@ public sealed class UsersController(UserQueries queries, MdmsDbContext db, ICurr
         var created = await queries.GetAsync(customer.UserId, ct);
         return CreatedAtAction(nameof(Get), new { id = customer.UserId }, created);
     }
+
+    [HttpPost("status")]
+    [Authorize(Policy = Policies.ZoneAdmin)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<object>> ChangeStatus(ChangeCustomerStatusRequest request, CancellationToken ct)
+    {
+        var ids = request.UserIds.Distinct().ToList();
+        
+        int mine = await queries.Project()
+            .CountAsync(u => ids.Contains(u.Id) && u.Role == RoleValues.Customer, ct);
+        if(mine != ids.Count)
+        {
+            return NotFound();
+        }
+
+        DateTimeOffset? deactivatedAt = request.Status == ActiveStatus.Deactivated ? DateTimeOffset.UtcNow : null;
+
+        int updated = await db.Users
+            .Where(u => ids.Contains(u.UserId))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.Status, request.Status)
+                .SetProperty(u => u.DeactivatedAt, deactivatedAt), ct);
+    
+        return Ok(new { updated });
+    }
+
 }
