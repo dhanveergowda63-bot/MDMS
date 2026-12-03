@@ -15,6 +15,7 @@ public sealed class UserListQuery : PageQuery
     [AllowedValues(null, "Active", "Deactivated")]
     public string? Status { get; set; }
 
-    [AllowedValues(null, "name", "-createdAt")]
+    // "field" or "-field"; an unknown field falls back to the default order.
+    [RegularExpression("^-?[A-Za-z]{1,40}$", ErrorMessage = "Sort must be a field name, optionally with a leading -.")]
     public string? Sort {get;set;}
 }
