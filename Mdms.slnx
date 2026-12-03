@@ -5,4 +5,7 @@
     <Project Path="backend/Mdms.Data/Mdms.Data.csproj" />
     <Project Path="backend/Mdms.Security/Mdms.Security.csproj" />
   </Folder>
+  <Folder Name="/web-csharp/">
+    <Project Path="web-csharp/Mdms.Web/Mdms.Web.csproj" />
+  </Folder>
 </Solution>

@@ -1,0 +1,4 @@
+@{
+    ViewData["Title"] = "Service unavailable";
+}
+<partial name="_ErrorPage" model='("503", "Cannot reach the MDMS API", "The data service is not responding. Check that the API is running and that ApiSettings:BaseUrl points to it, then refresh.", "alert")' />

@@ -1,0 +1,58 @@
+@model Mdms.Web.ViewModels.Enterprise.EnterpriseDashboardViewModel
+@{
+    ViewData["Title"] = "Enterprise dashboard";
+}
+<partial name="_PageHeader" model='("Enterprise dashboard", "Overview of all zones")' />
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--2">
+    <partial name="_BarChart" model="Model.MetersPerZone" />
+
+    <section class="card">
+        <div class="card__head">
+            <h2 class="card__title">Recent critical alerts</h2>
+            <a class="link" href="/enterprise/alerts?severity=Critical">View all</a>
+        </div>
+        @if (Model.RecentCritical.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No critical alerts", "Nothing needs attention right now.", "bell")' />
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var a in Model.RecentCritical)
+                {
+                    <li class="list__item list__item--stack">
+                        <span><partial name="_StatusBadge" model="a.Severity" /> <strong>@a.Type</strong></span>
+                        <span class="muted">@a.MeterNumber · @a.ZoneName · @Format.DateTime(a.CreatedAt)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<section class="card">
+    <div class="card__head">
+        <h2 class="card__title">Zones</h2>
+        <a class="link" href="/enterprise/zones">Manage zones</a>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">Zone</th><th scope="col">Admin</th><th scope="col" class="num">Meters</th><th scope="col" class="num">Users</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+                @foreach (var z in Model.Zones)
+                {
+                    <tr>
+                        <td><a class="link" href="/enterprise/zones/@z.Id">@z.Name</a></td>
+                        <td>@(z.AdminName ?? Format.Empty)</td>
+                        <td class="num">@z.TotalMeters</td>
+                        <td class="num">@z.TotalUsers</td>
+                        <td><partial name="_StatusBadge" model="z.Status" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

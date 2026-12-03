@@ -1,0 +1,12 @@
+@model (string Name, string Label, string Placeholder, IEnumerable<SelectOption> Options, string? Value)
+@* A filter dropdown. Changing it submits the filter form (see mdms.js), so filtering runs on the server. *@
+<label class="field field--compact">
+    <span class="field__label">@Model.Label</span>
+    <select class="field__input" name="@Model.Name" data-autosubmit>
+        <option value="">@Model.Placeholder</option>
+        @foreach (var o in Model.Options)
+        {
+            <option value="@o.Value" selected="@(o.Value == Model.Value)">@o.Label</option>
+        }
+    </select>
+</label>

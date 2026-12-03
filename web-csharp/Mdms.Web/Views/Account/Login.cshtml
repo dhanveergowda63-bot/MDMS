@@ -1,0 +1,41 @@
+@model Mdms.Web.ViewModels.Account.LoginViewModel
+@{
+    ViewData["Title"] = "Log in";
+}
+<h1 class="auth-card__title">Welcome back</h1>
+<p class="auth-card__subtitle">Log in to the Meter Data Management System</p>
+
+<form method="post" action="/login" asp-antiforgery="true" novalidate>
+    <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <label class="field">
+        <span class="field__label">Email</span>
+        <input class="field__input" asp-for="Email" type="email" autocomplete="email" placeholder="user@gmail.com" />
+        <span class="field__error" asp-validation-for="Email"></span>
+    </label>
+    <label class="field">
+        <span class="field__label">Password</span>
+        <input class="field__input" asp-for="Password" autocomplete="current-password" />
+        <span class="field__error" asp-validation-for="Password"></span>
+    </label>
+
+    <div class="row row--between">
+        <a class="link" href="/forgot-password">Forgot password?</a>
+    </div>
+    <button type="submit" class="btn btn--primary btn--block">Log in</button>
+</form>
+
+@* Phase 1 role switcher: signs in as each role's demo account in one click. *@
+<div class="role-switcher">
+    <p class="muted">Demo accounts (temporary, until the API has a login endpoint)</p>
+    <div class="role-switcher__links">
+        @foreach (var (role, label) in new[] { (Roles.Customer, "End-user"), (Roles.ZoneAdmin, "Zone admin"), (Roles.Enterprise, "Enterprise") })
+        {
+            <form method="post" action="/login/demo/@role">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--secondary btn--sm">@label</button>
+            </form>
+        }
+    </div>
+</div>

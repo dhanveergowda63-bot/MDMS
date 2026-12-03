@@ -1,0 +1,15 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@(ViewData["Title"] is string t ? $"{t} · MDMS" : "MDMS")</title>
+@* Applies the saved theme before the page draws, so there is no white flash in dark mode. *@
+<script>
+    (function () {
+        try {
+            var saved = localStorage.getItem("mdms.theme");
+            if (saved === "dark" || (!saved && matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.documentElement.dataset.theme = "dark";
+            }
+        } catch (e) { }
+    })();
+</script>
+<link rel="stylesheet" href="~/css/mdms.css" asp-append-version="true" />

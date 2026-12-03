@@ -1,0 +1,136 @@
+using Mdms.Contracts.Bills;
+using Mdms.Contracts.Meters;
+using Mdms.Contracts.Notifications;
+using Mdms.Web.Infrastructure.Auth;
+using Mdms.Web.Services.ApiClient;
+using Mdms.Web.Ui;
+using Mdms.Web.ViewModels.EndUser;
+using Mdms.Web.ViewModels.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Mdms.Web.Controllers;
+
+/// <summary>
+/// The customer's pages. Every request uses the signed-in customer's id from the
+/// cookie, never an id from the URL, so a customer only ever sees their own data.
+/// </summary>
+[Authorize(Policy = Policies.Customer)]
+[Route("user")]
+public sealed class EndUserController(
+    UsersApiClient users,
+    MetersApiClient meters,
+    BillsApiClient bills,
+    NotificationsApiClient notifications) : Controller
+{
+    private const int PageSize = 10;
+
+    [HttpGet("")]
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    {
+        int me = User.Id();
+
+        // Independent requests run at the same time.
+        var customerTask = users.GetAsync(me, ct);
+        var metersTask = meters.ListAsync(new MeterListQuery { OwnerId = me, PageSize = 10 }, ct);
+        var recentTask = bills.ListAsync(new BillListQuery { CustomerId = me, Sort = "-month", PageSize = 12 }, ct);
+        var overdueTask = bills.ListAsync(new BillListQuery { CustomerId = me, Status = "Overdue", PageSize = 100 }, ct);
+        var pendingTask = bills.ListAsync(new BillListQuery { CustomerId = me, Status = "Pending", PageSize = 100 }, ct);
+        var lastPaidTask = bills.ListAsync(new BillListQuery { CustomerId = me, Status = "Paid", Sort = "-paidOn", PageSize = 1 }, ct);
+        var unreadTask = notifications.UnreadCountAsync(me, ct);
+        await Task.WhenAll(customerTask, metersTask, recentTask, overdueTask, pendingTask, lastPaidTask, unreadTask);
+
+        var recent = recentTask.Result.Items;
+        var latest = recent.FirstOrDefault();
+        var overdue = overdueTask.Result.Items;
+        decimal outstanding = overdue.Sum(b => b.Amount) + pendingTask.Result.Items.Sum(b => b.Amount);
+        var lastPaid = lastPaidTask.Result.Items.FirstOrDefault();
+
+        var cards = new List<StatCardViewModel>
+        {
+            new("Latest month's usage", Format.Kwh(latest?.UnitsKwh), latest is null ? null : Format.Month(latest.Month), "primary", "zap"),
+            new("Latest bill", Format.Money(latest?.Amount), latest is null ? null : $"Due {Format.Date(latest.DueDate)}", "neutral", "receipt"),
+            new("Outstanding", Format.Money(outstanding), overdue.Count > 0 ? $"{overdue.Count} overdue" : "Nothing overdue", overdue.Count > 0 ? "danger" : "success", "alert"),
+            new("Last payment", Format.Money(lastPaid?.Amount), lastPaid is null ? "No payments yet" : $"Paid {Format.Date(lastPaid.PaidOn)}", "neutral", "receipt"),
+        };
+
+        // Year view: one bar per month, oldest first.
+        var chart = new BarChartViewModel(
+            "Monthly consumption",
+            $"Last {recent.Count} months · {unreadTask.Result} unread notifications",
+            recent.Reverse().Select(b => new ChartPoint(b.Month.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture), b.UnitsKwh)).ToList());
+
+        return View(new DashboardViewModel(customerTask.Result, metersTask.Result.Items, cards, chart, recent.Take(5).ToList()));
+    }
+
+    [HttpGet("bills")]
+    public async Task<IActionResult> Bills(int page = 1, string? status = null, string? sort = null, CancellationToken ct = default)
+    {
+        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.BillStatus));
+        sort = UrlState.Allowed(sort, "month", "-month", "-paidOn") ?? "-month";
+        var result = await bills.ListAsync(
+            new BillListQuery { CustomerId = User.Id(), Status = status, Sort = sort, Page = Math.Max(1, page), PageSize = PageSize }, ct);
+        return View(new BillsViewModel(result, status, sort));
+    }
+
+    [HttpGet("bills/{id:int:min(1)}")]
+    public async Task<IActionResult> BillDetails(int id, CancellationToken ct)
+    {
+        BillDetailsDto details = await bills.GetAsync(id, ct);
+        // Someone else's bill looks exactly like a missing one.
+        if (details.Bill.CustomerId != User.Id()) return NotFound();
+
+        var b = details.Bill;
+        var cards = new List<StatCardViewModel>
+        {
+            new("Billing month", Format.Month(b.Month), $"Generated {Format.Date(b.GeneratedOn)}", "neutral", "receipt"),
+            new("Total amount", Format.Money(b.Amount, 2), $"{Format.Kwh(b.UnitsKwh)} used", "primary", "zap"),
+            new("Due date", Format.Date(b.DueDate), b.PaidOn is null ? null : $"Paid on {Format.Date(b.PaidOn)}", "neutral", "alert"),
+            new("Status", b.Status, null, Status.Tone(b.Status), "shield"),
+        };
+        return View(new BillDetailsViewModel(details, cards));
+    }
+
+    /// <summary>Daily readings of one month, taken from that month's bill rows.</summary>
+    [HttpGet("meter-data")]
+    public async Task<IActionResult> MeterData(int? bill = null, CancellationToken ct = default)
+    {
+        var months = (await bills.ListAsync(new BillListQuery { CustomerId = User.Id(), Sort = "-month", PageSize = 12 }, ct)).Items;
+        int? selectedId = bill is int wanted && months.Any(m => m.Id == wanted) ? wanted : months.FirstOrDefault()?.Id;
+        if (selectedId is null)
+            return View(new MeterDataViewModel(months, null, [], null));
+
+        BillDetailsDto details = await bills.GetAsync(selectedId.Value, ct);
+        var days = details.Days;
+        decimal total = days.Sum(d => d.ConsumptionKwh);
+        var peak = days.OrderByDescending(d => d.ConsumptionKwh).FirstOrDefault();
+        var lowest = days.OrderBy(d => d.ConsumptionKwh).FirstOrDefault();
+
+        var cards = new List<StatCardViewModel>
+        {
+            new("Total", Format.Kwh(total), $"{days.Count} days", "primary", "zap"),
+            new("Daily average", Format.Kwh(days.Count == 0 ? null : total / days.Count, 2), null, "neutral", "chart"),
+            new("Peak day", Format.Kwh(peak?.ConsumptionKwh, 2), peak is null ? null : Format.Date(peak.Day), "warning", "alert"),
+            new("Lowest day", Format.Kwh(lowest?.ConsumptionKwh, 2), lowest is null ? null : Format.Date(lowest.Day), "success", "gauge"),
+        };
+        var chart = new BarChartViewModel(
+            $"Daily consumption · {Format.Month(details.Bill.Month)}",
+            days.Count == 0 ? "No readings" : $"Meter {days[0].MeterNumber}",
+            days.Select(d => new ChartPoint(d.Day.Day.ToString(System.Globalization.CultureInfo.InvariantCulture), d.ConsumptionKwh)).ToList());
+
+        return View(new MeterDataViewModel(months, details, cards, chart));
+    }
+
+    [HttpGet("alerts")]
+    public async Task<IActionResult> Alerts(int page = 1, string? show = null, CancellationToken ct = default)
+    {
+        int me = User.Id();
+        bool unreadOnly = show == "unread";
+        var listTask = notifications.ListAsync(
+            new NotificationListQuery { UserId = me, Unread = unreadOnly ? true : null, Page = Math.Max(1, page), PageSize = PageSize }, ct);
+        var unreadTask = notifications.UnreadCountAsync(me, ct);
+        await Task.WhenAll(listTask, unreadTask);
+        return View(new AlertsViewModel(listTask.Result, unreadOnly, unreadTask.Result));
+    }
+}

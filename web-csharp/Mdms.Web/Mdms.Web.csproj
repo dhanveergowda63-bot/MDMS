@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Mdms.Web</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- The frontend shares only the API's request/response shapes. It never references Mdms.Data. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\backend\Mdms.Contracts\Mdms.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,204 @@
+using Mdms.Contracts.Alerts;
+using Mdms.Contracts.Meters;
+using Mdms.Contracts.Users;
+using Mdms.Web.Infrastructure.Auth;
+using Mdms.Web.Services.ApiClient;
+using Mdms.Web.Ui;
+using Mdms.Web.ViewModels.Shared;
+using Mdms.Web.ViewModels.Zone;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Mdms.Web.Controllers;
+
+/// <summary>
+/// The zone admin's pages. The zone always comes from the sign-in cookie
+/// (<see cref="CurrentUser.RequireZoneId"/>), never from the URL, so a zone admin
+/// only ever sees their own zone.
+/// </summary>
+[Authorize(Policy = Policies.ZoneAdmin)]
+[Route("zone")]
+public sealed class ZoneController(
+    ZonesApiClient zones,
+    MetersApiClient meters,
+    UsersApiClient users,
+    AlertsApiClient alerts,
+    SettingsApiClient settings) : Controller
+{
+    private const int PageSize = 10;
+    private int MyZone => User.RequireZoneId();
+
+    [HttpGet("")]
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    {
+        int zone = MyZone;
+        var zoneTask = zones.GetAsync(zone, ct);
+        var activeTask = meters.CountAsync(zone, "Active", ct);
+        var pendingTask = meters.CountAsync(zone, "Pending", ct);
+        var offTask = meters.CountAsync(zone, "Deactivated", ct);
+        var customersTask = users.CountAsync(zone, Roles.Customer, ct: ct);
+        var openTask = alerts.CountAsync(zone, unresolved: true, ct: ct);
+        var criticalTask = alerts.CountAsync(zone, "Critical", true, ct);
+        var recentTask = alerts.ListAsync(new AlertListQuery { ZoneId = zone, Sort = "-createdAt", PageSize = 5 }, ct);
+        await Task.WhenAll(zoneTask, activeTask, pendingTask, offTask, customersTask, openTask, criticalTask, recentTask);
+
+        int totalMeters = activeTask.Result + pendingTask.Result + offTask.Result;
+        var cards = new List<StatCardViewModel>
+        {
+            new("Meters", Format.Number(totalMeters), $"{activeTask.Result} active", "primary", "gauge"),
+            new("Customers", Format.Number(customersTask.Result), "in this zone", "neutral", "users"),
+            new("Open alerts", Format.Number(openTask.Result), "not resolved yet", openTask.Result > 0 ? "warning" : "success", "bell"),
+            new("Critical alerts", Format.Number(criticalTask.Result), "open and critical", criticalTask.Result > 0 ? "danger" : "success", "alert"),
+        };
+        var donut = MeterStatusDonut(activeTask.Result, pendingTask.Result, offTask.Result);
+        return View(new ZoneDashboardViewModel(zoneTask.Result, cards, donut, recentTask.Result.Items));
+    }
+
+    [HttpGet("meters")]
+    public async Task<IActionResult> Meters(int page = 1, string? search = null, string? status = null,
+        string? tariff = null, string? sort = null, CancellationToken ct = default)
+    {
+        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.MeterStatus));
+        tariff = UrlState.Allowed(tariff, FilterOptions.Values(FilterOptions.Tariff));
+        sort = UrlState.Allowed(sort, "meterNumber", "-lastReadingAt", "status") ?? "meterNumber";
+        search = Trim(search);
+
+        var zoneTask = zones.GetAsync(MyZone, ct);
+        var listTask = meters.ListAsync(new MeterListQuery
+        {
+            ZoneId = MyZone, Status = status, TariffCategory = tariff, Search = search, Sort = sort,
+            Page = Math.Max(1, page), PageSize = PageSize,
+        }, ct);
+        await Task.WhenAll(zoneTask, listTask);
+        return View(new ZoneMetersViewModel(zoneTask.Result.Name, listTask.Result, search, status, tariff, sort));
+    }
+
+    [HttpGet("meters/{id:int:min(1)}")]
+    public async Task<IActionResult> MeterDetails(int id, CancellationToken ct)
+    {
+        MeterDto meter = await meters.GetAsync(id, ct);
+        if (meter.ZoneId != MyZone) return NotFound(); // another zone's meter looks like a missing one
+
+        var ownerTask = users.GetAsync(meter.OwnerId, ct);
+        var ownerMetersTask = meters.ListAsync(new MeterListQuery { OwnerId = meter.OwnerId, PageSize = 20 }, ct);
+        var alertsTask = alerts.ListAsync(new AlertListQuery { ZoneId = MyZone, Search = meter.MeterNumber, Sort = "-createdAt", PageSize = 10 }, ct);
+        await Task.WhenAll(ownerTask, ownerMetersTask, alertsTask);
+
+        var meterAlerts = alertsTask.Result.Items.Where(a => a.MeterId == meter.Id).ToList();
+        return View(new ZoneMeterDetailsViewModel(meter, ownerTask.Result, ownerMetersTask.Result.Items, meterAlerts));
+    }
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(int page = 1, string? search = null, string? status = null,
+        string? sort = null, CancellationToken ct = default)
+    {
+        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus));
+        sort = UrlState.Allowed(sort, "name", "-createdAt") ?? "name";
+        search = Trim(search);
+
+        var zoneTask = zones.GetAsync(MyZone, ct);
+        var listTask = users.ListAsync(new UserListQuery
+        {
+            ZoneId = MyZone, Role = Roles.Customer, Status = status, Search = search, Sort = sort,
+            Page = Math.Max(1, page), PageSize = PageSize,
+        }, ct);
+        await Task.WhenAll(zoneTask, listTask);
+        return View(new ZoneUsersViewModel(zoneTask.Result.Name, listTask.Result, search, status, sort));
+    }
+
+    [HttpGet("reports")]
+    public async Task<IActionResult> Reports(CancellationToken ct)
+    {
+        int zone = MyZone;
+        var zoneTask = zones.GetAsync(zone, ct);
+        var statusTasks = FilterOptions.MeterStatus.ToDictionary(o => o.Value, o => meters.CountAsync(zone, o.Value, ct));
+        var tariffTasks = FilterOptions.Tariff.ToDictionary(o => o.Value, o => CountByTariffAsync(zone, o.Value, ct));
+        var severityTasks = FilterOptions.Severity.ToDictionary(o => o.Value, o => alerts.CountAsync(zone, o.Value, ct: ct));
+        var customersTask = users.CountAsync(zone, Roles.Customer, ct: ct);
+        var countTasks = statusTasks.Values.Concat(tariffTasks.Values).Concat(severityTasks.Values).ToList();
+        countTasks.Add(customersTask);
+        await Task.WhenAll(countTasks);
+        await zoneTask;
+
+        int total = statusTasks.Values.Sum(t => t.Result);
+        int alertTotal = severityTasks.Values.Sum(t => t.Result);
+        var cards = new List<StatCardViewModel>
+        {
+            new("Meters", Format.Number(total), $"{statusTasks["Active"].Result} active", "primary", "gauge"),
+            new("Customers", Format.Number(customersTask.Result), null, "neutral", "users"),
+            new("Alerts (all time)", Format.Number(alertTotal), $"{severityTasks["Critical"].Result} critical", "warning", "bell"),
+            new("Meters per customer", customersTask.Result == 0 ? Format.Empty : Format.Number(total / (decimal)customersTask.Result, 2), null, "neutral", "chart"),
+        };
+        var donut = MeterStatusDonut(statusTasks["Active"].Result, statusTasks["Pending"].Result, statusTasks["Deactivated"].Result);
+        var byTariff = new BarChartViewModel("Meters by tariff", "How meters in this zone are billed",
+            tariffTasks.Select(t => new ChartPoint(t.Key, t.Value.Result)).ToList(), "meters");
+        var bySeverity = new BarChartViewModel("Alerts by severity", "All alerts raised in this zone",
+            severityTasks.Select(t => new ChartPoint(t.Key, t.Value.Result)).ToList(), "alerts");
+        return View(new ZoneReportsViewModel(zoneTask.Result.Name, cards, donut, byTariff, bySeverity));
+    }
+
+    [HttpGet("alerts")]
+    public async Task<IActionResult> Alerts(int page = 1, string? search = null, string? severity = null,
+        string? status = null, string? sort = null, CancellationToken ct = default)
+    {
+        severity = UrlState.Allowed(severity, FilterOptions.Values(FilterOptions.Severity));
+        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AlertStatus));
+        sort = UrlState.Allowed(sort, "createdAt", "-createdAt") ?? "-createdAt";
+        search = Trim(search);
+
+        var zoneTask = zones.GetAsync(MyZone, ct);
+        var listTask = alerts.ListAsync(new AlertListQuery
+        {
+            ZoneId = MyZone, Severity = severity, Status = status, Search = search, Sort = sort,
+            Page = Math.Max(1, page), PageSize = PageSize,
+        }, ct);
+        await Task.WhenAll(zoneTask, listTask);
+        return View(new ZoneAlertsViewModel(zoneTask.Result.Name, listTask.Result, search, severity, status, sort));
+    }
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> Settings(CancellationToken ct)
+    {
+        var zoneTask = zones.GetAsync(MyZone, ct);
+        var settingsTask = settings.ZoneAsync(MyZone, ct);
+        await Task.WhenAll(zoneTask, settingsTask);
+        var s = settingsTask.Result;
+        var form = new ZoneSettingsForm
+        {
+            HighConsumptionKwh = s.Thresholds.HighConsumptionKwh,
+            LowConsumptionKwh = s.Thresholds.LowConsumptionKwh,
+            AbnormalReadingsPerDay = s.Thresholds.AbnormalReadingsPerDay,
+            InactiveMeterHours = s.Thresholds.InactiveMeterHours,
+            Email = s.Channels.Email,
+            Sms = s.Channels.Sms,
+            InApp = s.Channels.InApp,
+        };
+        return View(new ZoneSettingsViewModel(zoneTask.Result.Name, form));
+    }
+
+    [HttpPost("settings")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Settings([Bind(Prefix = "Form")] ZoneSettingsForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            var zone = await zones.GetAsync(MyZone, ct);
+            return View(new ZoneSettingsViewModel(zone.Name, form));
+        }
+        // The API has no save endpoint for settings yet (GET only). The form is validated
+        // here, and saving is one call to the API client once PUT exists.
+        TempData["Toast"] = "Settings are valid. Saving will work once the API's save endpoint is added.";
+        TempData["ToastTone"] = "info";
+        return RedirectToAction(nameof(Settings));
+    }
+
+    private async Task<int> CountByTariffAsync(int zone, string tariff, CancellationToken ct) =>
+        (await meters.ListAsync(new MeterListQuery { ZoneId = zone, TariffCategory = tariff, PageSize = 1 }, ct)).TotalCount;
+
+    private static DonutViewModel MeterStatusDonut(int active, int pending, int deactivated) =>
+        new("Meters by status", "Active, pending and deactivated",
+            [new("Active", active, "success"), new("Pending", pending, "warning"), new("Deactivated", deactivated, "danger")]);
+
+    private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim()[..Math.Min(100, value.Trim().Length)];
+}

@@ -1,0 +1,69 @@
+@model Mdms.Web.ViewModels.EndUser.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var meter = Model.Meters.FirstOrDefault();
+}
+<section class="welcome">
+    <div>
+        <h1 class="welcome__title">Hello, @Model.Customer.Name</h1>
+        <p class="welcome__meta">
+            @(Model.Customer.ZoneName ?? "—") zone
+            @if (meter is not null)
+            {
+                <span> · Meter <strong>@meter.MeterNumber</strong> · last reading @Format.DateTime(meter.LastReadingAt)</span>
+            }
+        </p>
+    </div>
+    <div class="welcome__actions">
+        <a class="btn btn--primary" href="/user/bills">View bills</a>
+        <a class="btn btn--secondary" href="/user/meter-data">Meter data</a>
+    </div>
+</section>
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--2-1">
+    <partial name="_BarChart" model="Model.UsageChart" />
+
+    <section class="card">
+        <h2 class="card__title">Recent bills</h2>
+        @if (Model.RecentBills.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No bills yet", "Bills are generated on the 1st of every month.", "receipt")' />
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var b in Model.RecentBills)
+                {
+                    <li class="list__item">
+                        <a class="link" href="/user/bills/@b.Id">@Format.Month(b.Month)</a>
+                        <span>@Format.Money(b.Amount)</span>
+                        <partial name="_StatusBadge" model="b.Status" />
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<section class="card">
+    <h2 class="card__title">My meters</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">Meter</th><th scope="col">Address</th><th scope="col">Tariff</th><th scope="col" class="num">Last reading</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model.Meters)
+                {
+                    <tr>
+                        <td class="mono">@m.MeterNumber</td>
+                        <td>@m.Address</td>
+                        <td>@m.TariffCategory</td>
+                        <td class="num">@Format.Kwh(m.LastReadingKwh, 2)</td>
+                        <td><partial name="_StatusBadge" model="m.Status" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

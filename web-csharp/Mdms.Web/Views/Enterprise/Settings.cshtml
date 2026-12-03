@@ -1,0 +1,74 @@
+@model Mdms.Web.ViewModels.Enterprise.EnterpriseSettingsForm
+@using Mdms.Web.ViewModels.Enterprise
+@{
+    ViewData["Title"] = "Settings & Configuration";
+}
+<partial name="_PageHeader" model='("Settings & Configuration", "Policies, data retention and localisation for the whole organisation")' />
+
+<form method="post" action="/enterprise/settings" asp-antiforgery="true" novalidate class="page">
+    <section class="card">
+        <h2 class="card__title">Data retention</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span class="field__label">Keep meter readings for</span>
+                <span class="field__with-unit"><input class="field__input" asp-for="MeterReadingsMonths" type="number" min="1" /><span class="field__unit">months</span></span>
+                <span class="field__error" asp-validation-for="MeterReadingsMonths"></span>
+            </label>
+            <label class="field">
+                <span class="field__label">Keep alerts for</span>
+                <span class="field__with-unit"><input class="field__input" asp-for="AlertsMonths" type="number" min="1" /><span class="field__unit">months</span></span>
+                <span class="field__error" asp-validation-for="AlertsMonths"></span>
+            </label>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Policies</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span class="field__label">Log users out after</span>
+                <span class="field__with-unit"><input class="field__input" asp-for="AutoLogoutMinutes" type="number" min="5" /><span class="field__unit">minutes</span></span>
+                <span class="field__error" asp-validation-for="AutoLogoutMinutes"></span>
+            </label>
+            <label class="field">
+                <span class="field__label">Keep audit logs for</span>
+                <span class="field__with-unit"><input class="field__input" asp-for="AuditLogRetentionDays" type="number" min="30" /><span class="field__unit">days</span></span>
+                <span class="field__error" asp-validation-for="AuditLogRetentionDays"></span>
+            </label>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Localisation</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span class="field__label">Time zone</span>
+                <select class="field__input" asp-for="TimeZone" asp-items="@(EnterpriseSettingsForm.TimeZones.Select(o => new SelectListItem(o.Label, o.Value)))"></select>
+                <span class="field__error" asp-validation-for="TimeZone"></span>
+            </label>
+            <label class="field">
+                <span class="field__label">Default language</span>
+                <select class="field__input" asp-for="DefaultLanguage" asp-items="@(EnterpriseSettingsForm.Languages.Select(o => new SelectListItem(o.Label, o.Value)))"></select>
+                <span class="field__error" asp-validation-for="DefaultLanguage"></span>
+            </label>
+            <label class="field">
+                <span class="field__label">Currency</span>
+                <select class="field__input" asp-for="Currency" asp-items="@(EnterpriseSettingsForm.Currencies.Select(o => new SelectListItem(o.Label, o.Value)))"></select>
+                <span class="field__error" asp-validation-for="Currency"></span>
+            </label>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Default notification channels</h2>
+        <label class="toggle"><input type="checkbox" asp-for="Email" /> <span>Email</span></label>
+        <label class="toggle"><input type="checkbox" asp-for="Sms" /> <span>SMS</span></label>
+        <label class="toggle"><input type="checkbox" asp-for="InApp" /> <span>In-app</span></label>
+        <span class="field__error" asp-validation-for="InApp"></span>
+    </section>
+
+    <div class="row row--end">
+        <a class="btn btn--secondary" href="/enterprise/settings">Reset changes</a>
+        <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Save settings</button>
+    </div>
+</form>
