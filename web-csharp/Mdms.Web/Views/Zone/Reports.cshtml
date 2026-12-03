@@ -1,0 +1,23 @@
+@model Mdms.Web.ViewModels.Zone.ZoneReportsViewModel
+@{
+    ViewData["Title"] = "Reports & Analytics";
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Reports &amp; Analytics</h1>
+        <p class="page-header__subtitle">Zone @Model.ZoneName at a glance</p>
+    </div>
+    <div class="page-header__actions no-print">
+        <button type="button" class="btn btn--secondary" data-print>@Icons.Svg("printer", 16) Print / Save as PDF</button>
+    </div>
+</div>
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--1-2">
+    <partial name="_Donut" model="Model.MeterStatus" />
+    <partial name="_BarChart" model="Model.MetersByTariff" />
+</div>
+<partial name="_BarChart" model="Model.AlertsBySeverity" />
+
+<p class="note">Consumption trends need a readings endpoint in the API (GET /api/v1/meters/{id}/readings); they will appear here once it exists.</p>

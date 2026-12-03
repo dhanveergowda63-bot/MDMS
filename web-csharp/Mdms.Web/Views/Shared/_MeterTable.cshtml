@@ -1,0 +1,57 @@
+@using Mdms.Contracts.Meters
+@model (IReadOnlyList<MeterDto> Meters, bool ShowZone, string? DetailsBase, string? Sort)
+@* One table for meters, used by Zone and Enterprise. ShowZone adds the Zone column (Enterprise only). *@
+<div class="table-wrap">
+    <table class="table">
+        <caption class="sr-only">Meters</caption>
+        <thead>
+            <tr>
+                @if (Model.Sort is not null)
+                {
+                    <partial name="_SortHeader" model='("Meter", "meterNumber", Model.Sort)' />
+                }
+                else
+                {
+                    <th scope="col">Meter</th>
+                }
+                <th scope="col">Owner</th>
+                @if (Model.ShowZone) { <th scope="col">Zone</th> }
+                <th scope="col">Tariff</th>
+                <th scope="col" class="num">Last reading</th>
+                @if (Model.Sort is not null)
+                {
+                    <partial name="_SortHeader" model='("Last read", "-lastReadingAt", Model.Sort)' />
+                    <partial name="_SortHeader" model='("Status", "status", Model.Sort)' />
+                }
+                else
+                {
+                    <th scope="col">Last read</th>
+                    <th scope="col">Status</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var m in Model.Meters)
+            {
+                <tr>
+                    <td class="mono">
+                        @if (Model.DetailsBase is not null)
+                        {
+                            <a class="link" href="@Model.DetailsBase/@m.Id">@m.MeterNumber</a>
+                        }
+                        else
+                        {
+                            @m.MeterNumber
+                        }
+                    </td>
+                    <td>@m.OwnerName</td>
+                    @if (Model.ShowZone) { <td>@m.ZoneName</td> }
+                    <td>@m.TariffCategory</td>
+                    <td class="num">@Format.Kwh(m.LastReadingKwh, 2)</td>
+                    <td>@Format.DateTime(m.LastReadingAt)</td>
+                    <td><partial name="_StatusBadge" model="m.Status" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

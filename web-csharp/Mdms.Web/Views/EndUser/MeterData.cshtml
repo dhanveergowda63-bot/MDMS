@@ -1,0 +1,62 @@
+@model Mdms.Web.ViewModels.EndUser.MeterDataViewModel
+@{
+    ViewData["Title"] = "Meter Data";
+    var options = Model.Months.Select(m => new SelectOption(m.Id.ToString(), Format.Month(m.Month)));
+    string? selected = Model.Selected?.Bill.Id.ToString();
+}
+<partial name="_PageHeader" model='("Meter Data", "Your daily readings, one month at a time.")' />
+
+<section class="card">
+    <form method="get" class="filters">
+        <label class="field field--compact">
+            <span class="field__label">Month</span>
+            <select class="field__input" name="bill" data-autosubmit>
+                @foreach (var o in options)
+                {
+                    <option value="@o.Value" selected="@(o.Value == selected)">@o.Label</option>
+                }
+            </select>
+        </label>
+        <noscript><button type="submit" class="btn btn--secondary btn--sm">Show</button></noscript>
+    </form>
+</section>
+
+@if (Model.Selected is null)
+{
+    <section class="card">
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No readings yet", "Readings appear here once your first bill is generated.", "gauge")' />
+    </section>
+}
+else
+{
+    var days = Model.Selected.Days;
+    <partial name="_StatCards" model="Model.Cards" />
+    <partial name="_BarChart" model="Model.Chart" />
+
+    <section class="card">
+        <h2 class="card__title">Readings</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">Date</th><th scope="col" class="num">Meter reading</th><th scope="col" class="num">Difference</th><th scope="col">Note</th></tr></thead>
+                <tbody>
+                    @{
+                        decimal avg = days.Count == 0 ? 0 : days.Average(d => d.ConsumptionKwh);
+                        decimal peak = days.Count == 0 ? 0 : days.Max(d => d.ConsumptionKwh);
+                    }
+                    @foreach (var d in days)
+                    {
+                        string note = d.ConsumptionKwh == peak ? "Highest usage" :
+                            d.ConsumptionKwh > avg * 1.25m ? "Above average" :
+                            d.Day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "Weekend" : "";
+                        <tr>
+                            <td>@Format.Date(d.Day)</td>
+                            <td class="num">@Format.Kwh(d.ReadingKwh, 2)</td>
+                            <td class="num">@Format.Kwh(d.ConsumptionKwh, 2)</td>
+                            <td class="muted">@note</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

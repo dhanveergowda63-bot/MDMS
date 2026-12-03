@@ -1,0 +1,8 @@
+@model (string Label, string Field, string? Current)
+@{
+    string arrow = UrlState.SortArrow(Model.Field, Model.Current);
+    string? ariaSort = arrow == "↑" ? "ascending" : arrow == "↓" ? "descending" : null;
+}
+<th scope="col" aria-sort="@ariaSort">
+    <a class="sort-link" href="@UrlState.Sort(Context.Request, Model.Field, Model.Current)">@Model.Label <span aria-hidden="true">@arrow</span></a>
+</th>

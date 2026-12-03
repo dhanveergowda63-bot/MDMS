@@ -1,0 +1,7 @@
+@model IReadOnlyList<StatCardViewModel>
+<div class="grid grid--stats">
+    @foreach (var card in Model)
+    {
+        <partial name="_StatCard" model="card" />
+    }
+</div>

@@ -1,0 +1,25 @@
+@model Mdms.Web.ViewModels.Zone.ZoneMetersViewModel
+@{
+    ViewData["Title"] = "Meter Management";
+    var list = Model.Meters;
+}
+<partial name="_PageHeader" model='("Meter Management", $"Devices in zone {Model.ZoneName}")' />
+
+<section class="card">
+    <form method="get" class="filters">
+        <partial name="_Search" model='(Model.Search, "Meter number or owner")' />
+        <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.MeterStatus.AsEnumerable(), Model.Status)' />
+        <partial name="_Select" model='("tariff", "Tariff", "All tariffs", FilterOptions.Tariff.AsEnumerable(), Model.Tariff)' />
+        <input type="hidden" name="sort" value="@Model.Sort" />
+    </form>
+
+    @if (list.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No meters found", "No meters match these filters.", "gauge")' />
+    }
+    else
+    {
+        <partial name="_MeterTable" model='(list.Items, false, (string?)"/zone/meters", (string?)Model.Sort)' />
+        <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
+    }
+</section>

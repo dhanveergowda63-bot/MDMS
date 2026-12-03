@@ -1,0 +1,80 @@
+@{
+    string role = User.Role();
+    string path = Context.Request.Path.Value ?? "/";
+    var menu = Menu.For(role);
+    string initials = string.Concat(User.DisplayName().Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <partial name="_Head" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="app-header">
+        <button type="button" class="icon-btn" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="sidebar">
+            @Icons.Svg("menu", 20)
+        </button>
+        <a class="app-header__brand" href="@Roles.HomePath(role)">MDMS</a>
+        <span class="app-header__role">@Roles.Label(role)</span>
+
+        <div class="app-header__right">
+            @await Component.InvokeAsync("NotificationBell")
+
+            <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch theme" title="Switch theme">
+                <span class="theme-icon theme-icon--light">@Icons.Svg("moon", 20)</span>
+                <span class="theme-icon theme-icon--dark">@Icons.Svg("sun", 20)</span>
+            </button>
+
+            <label class="sr-only" for="language">Language</label>
+            @* Layout only: translations come in a later phase. *@
+            <select id="language" class="app-header__language">
+                <option value="en">EN</option>
+                <option value="hi">हिन्दी</option>
+                <option value="kn">ಕನ್ನಡ</option>
+            </select>
+
+            <details class="profile-menu">
+                <summary class="profile-menu__trigger">
+                    <span class="avatar" aria-hidden="true">@initials</span>
+                    <span class="profile-menu__name">@User.DisplayName()</span>
+                </summary>
+                <div class="menu profile-menu__dropdown">
+                    <div class="profile-menu__info">
+                        <strong>@User.DisplayName()</strong>
+                        <span class="muted">@User.Email()</span>
+                        <span class="muted">@Roles.Label(role)</span>
+                    </div>
+                    <a class="menu__item" href="/profile">@Icons.Svg("user", 16) Profile &amp; Settings</a>
+                    <a class="menu__item" href="/logout">@Icons.Svg("logout", 16) Log out</a>
+                </div>
+            </details>
+        </div>
+    </header>
+
+    <aside id="sidebar" class="app-sidebar" aria-label="Main navigation">
+        <nav>
+            <ul class="nav">
+                @foreach (var item in menu)
+                {
+                    bool active = Menu.IsActive(item, path);
+                    <li>
+                        <a class="nav__link @(active ? "nav__link--active" : "")" href="@item.Url" aria-current="@(active ? "page" : null)">
+                            @Icons.Svg(item.Icon) <span>@item.Label</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    </aside>
+    <div class="sidebar-backdrop" data-sidebar-toggle></div>
+
+    <main id="main" class="app-main">
+        <partial name="_Toast" />
+        @RenderBody()
+    </main>
+
+    <script src="~/js/mdms.js" asp-append-version="true"></script>
+</body>
+</html>

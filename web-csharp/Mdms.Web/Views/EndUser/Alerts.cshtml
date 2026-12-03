@@ -1,0 +1,40 @@
+@model Mdms.Web.ViewModels.EndUser.AlertsViewModel
+@{
+    ViewData["Title"] = "Alerts & Notifications";
+    var list = Model.Notifications;
+}
+<partial name="_PageHeader" model='("Alerts & Notifications", "Bills, payments, usage and maintenance updates.")' />
+
+<section class="card">
+    <nav class="tabs" aria-label="Show notifications">
+        <a class="tabs__tab @(Model.UnreadOnly ? "" : "tabs__tab--active")" href="/user/alerts" aria-current="@(Model.UnreadOnly ? null : "page")">All</a>
+        <a class="tabs__tab @(Model.UnreadOnly ? "tabs__tab--active" : "")" href="/user/alerts?show=unread" aria-current="@(Model.UnreadOnly ? "page" : null)">
+            Unread @(Model.UnreadCount > 0 ? $"({Model.UnreadCount})" : "")
+        </a>
+    </nav>
+
+    @if (list.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='Model.UnreadOnly
+            ? new EmptyStateViewModel("You are all caught up", "You have no unread notifications.", "bell")
+            : new EmptyStateViewModel("No notifications yet", "Bills, payments, usage and maintenance updates will appear here.", "bell")' />
+    }
+    else
+    {
+        <ul class="notifications">
+            @foreach (var n in list.Items)
+            {
+                <li class="notification @(n.Read ? "" : "notification--unread")">
+                    <span class="notification__icon" aria-hidden="true">@Icons.Svg(n.Type.Contains("Payment") ? "receipt" : n.Type == "Maintenance" ? "wrench" : "bell")</span>
+                    <div class="notification__body">
+                        <p class="notification__title">@n.Title @if (!n.Read) { <span class="sr-only">(unread)</span> }</p>
+                        <p class="notification__message">@n.Message</p>
+                        <p class="notification__meta">@n.Type · @Format.DateTime(n.CreatedAt)</p>
+                    </div>
+                    @if (!n.Read) { <span class="notification__dot" aria-hidden="true"></span> }
+                </li>
+            }
+        </ul>
+        <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
+    }
+</section>

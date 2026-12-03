@@ -1,0 +1,8 @@
+@if (TempData["Toast"] is string message)
+{
+    string tone = TempData["ToastTone"] as string ?? "success";
+    <div class="toast toast--@tone" role="status" data-toast>
+        <span>@message</span>
+        <button type="button" class="toast__close" aria-label="Close" data-toast-close>×</button>
+    </div>
+}

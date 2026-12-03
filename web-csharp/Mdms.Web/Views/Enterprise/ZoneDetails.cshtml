@@ -1,0 +1,40 @@
+@model Mdms.Web.ViewModels.Enterprise.ZoneDetailsViewModel
+@{
+    var z = Model.Zone;
+    ViewData["Title"] = z.Name;
+}
+<a class="btn btn--ghost back-link" href="/enterprise/zones">@Icons.Svg("arrow-left", 16) Back to zones</a>
+<partial name="_PageHeader" model='($"{z.Name} zone", $"{z.Location} · PIN {z.Pincode}")' />
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--1-2">
+    <section class="card">
+        <h2 class="card__title">Zone</h2>
+        <dl class="details">
+            <div><dt>Status</dt><dd><partial name="_StatusBadge" model="z.Status" /></dd></div>
+            <div><dt>Description</dt><dd>@(z.Description ?? Format.Empty)</dd></div>
+            <div><dt>Admin</dt><dd>@(z.AdminName ?? Format.Empty)</dd></div>
+        </dl>
+        <h3 class="card__subtitle">Zone admins</h3>
+        <ul class="list">
+            @foreach (var a in Model.Admins)
+            {
+                <li class="list__item list__item--stack"><strong>@a.Name</strong><span class="muted">@a.Email</span></li>
+            }
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Meters in this zone</h2>
+        @if (Model.Meters.Items.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No meters", "This zone has no meters yet.", "gauge")' />
+        }
+        else
+        {
+            <partial name="_MeterTable" model='(Model.Meters.Items, false, (string?)null, (string?)null)' />
+            <partial name="_Pager" model="new PagerViewModel(Model.Meters.Page, Model.Meters.PageSize, Model.Meters.TotalCount)" />
+        }
+    </section>
+</div>

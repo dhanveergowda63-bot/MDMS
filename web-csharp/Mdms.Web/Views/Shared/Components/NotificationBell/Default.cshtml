@@ -1,0 +1,35 @@
+@model Mdms.Web.ViewComponents.NotificationBellViewModel
+<details class="bell">
+    <summary class="icon-btn" aria-label="Notifications, @Model.Unread unread">
+        @Icons.Svg("bell", 20)
+        @if (Model.Unread > 0)
+        {
+            <span class="count-badge">@(Model.Unread > 99 ? "99+" : Model.Unread.ToString())</span>
+        }
+    </summary>
+    <div class="menu bell__panel">
+        <div class="bell__head"><strong>Notifications</strong><span class="muted">@Model.Unread unread</span></div>
+        @if (Model.Failed)
+        {
+            <p class="bell__empty">Could not load notifications.</p>
+        }
+        else if (Model.Latest.Count == 0)
+        {
+            <p class="bell__empty">You have no notifications.</p>
+        }
+        else
+        {
+            <ul class="bell__list">
+                @foreach (var n in Model.Latest)
+                {
+                    <li class="bell__item @(n.Read ? "" : "bell__item--unread")">
+                        <span class="bell__title">@n.Title</span>
+                        <span class="bell__message">@n.Message</span>
+                        <span class="bell__time">@Format.DateTime(n.CreatedAt)</span>
+                    </li>
+                }
+            </ul>
+        }
+        <a class="bell__footer" href="@Model.AlertsPath">View all alerts</a>
+    </div>
+</details>
