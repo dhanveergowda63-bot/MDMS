@@ -34,17 +34,24 @@ public sealed class AuthController(
             hasher.VerifyAgainstDummy(request.Password);
             audit.Add("Login", "Session", null, null, AuditStatus.Failed);
             await db.SaveChangesAsync(ct);
-            return Unauthorized();
+            return LoginFailed("No account uses this email address.");
         }
 
-        var lockoutState = new LockoutState(user.FailedLogins, user.LockedUntil);
-        if (lockout.IsLocked(lockoutState) || user.Status != ActiveStatus.Active)
+        if (user.Status != ActiveStatus.Active)
         {
             audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
             await db.SaveChangesAsync(ct);
-            return Unauthorized();
+            return LoginFailed("This account is deactivated. Contact your administrator.");
         }
-        
+
+        var lockoutState = new LockoutState(user.FailedLogins, user.LockedUntil);
+        if (lockout.IsLocked(lockoutState))
+        {
+            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
+            await db.SaveChangesAsync(ct);
+            return LoginFailed($"Too many failed attempts. Try again in {MinutesLeft(user.LockedUntil)} min.");
+        }
+
         var passwordHash = new PasswordHash(user.PasswordHash, user.Salt, user.KdfIterations);
         if (!hasher.Verify(request.Password, passwordHash))
         {
@@ -53,7 +60,10 @@ public sealed class AuthController(
             user.LockedUntil = failedState.LockedUntil;
             audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
             await db.SaveChangesAsync(ct);
-            return Unauthorized();
+            int attemptsLeft = LoginLockoutPolicy.MaxFailedAttempts - failedState.FailedLogins;
+            return LoginFailed(failedState.LockedUntil is null && attemptsLeft > 0
+                ? $"The password is incorrect. {attemptsLeft} attempt(s) left before the account is locked."
+                : $"The password is incorrect. The account is locked for {MinutesLeft(failedState.LockedUntil)} min.");
         }
 
         user.FailedLogins = 0;
@@ -77,4 +87,11 @@ public sealed class AuthController(
             }
         });
     }
+
+    // The brief asks for a clear reason (unknown email, deactivated, wrong password), so the title says it.
+    private ObjectResult LoginFailed(string title) =>
+        Problem(statusCode: StatusCodes.Status401Unauthorized, title: title);
+
+    private static int MinutesLeft(DateTimeOffset? until) =>
+        until is DateTimeOffset end ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes)) : 1;
 }
