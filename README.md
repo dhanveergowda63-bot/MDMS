@@ -84,7 +84,7 @@ Sign in with any seeded user. You land on that role's dashboard, and every page 
 | Zone admin | `chatur.acharya2@example.com` (zones 2–6: users 3–7) | Mangalore |
 | Enterprise | `divya.kapoor1@example.com` | all |
 
-Until the API login endpoint is ready, the dev build signs in by email only and any password works (`VITE_AUTH_MODE` unset in `web-react/.env.local`).
+The password is the seed password from the team's password manager (the same for every seeded user). For a quick dev login without passwords set `VITE_AUTH_MODE=mock` in `web-react/.env.local`: then any password works.
 
 ---|---|---|
 | End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |
