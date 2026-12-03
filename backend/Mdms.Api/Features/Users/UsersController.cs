@@ -74,6 +74,41 @@ public sealed class UsersController(AuditWriter audit, UserQueries queries, Mdms
         return CreatedAtAction(nameof(Get), new { id = customer.UserId }, created);
     }
 
+    [HttpPut("{id:int:min(1)}")]
+    [Authorize(Policy = Policies.EnterpriseOrZoneAdmin)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UserDto>> Update(int id, UpdateUserRequest request, CancellationToken ct)
+    {
+        var roles = ManageableRoles();
+        var target = await queries.Project()
+            .Where(u => u.Id == id && roles.Contains(u.Role))
+            .Select(u => new { u.Role, u.ZoneId })
+            .FirstOrDefaultAsync(ct);
+        if (target is null)
+        {
+            return NotFound();
+        }
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email == email && u.UserId != id, ct))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: $"A user with the email {email} already exists.");
+        }
+
+        var entity = await db.Users.FirstAsync(u => u.UserId == id, ct);
+        entity.Name = request.Name.Trim();
+        entity.Email = email;
+        entity.Phone = request.Phone.Trim();
+        audit.Add($"Update {RoleNoun(target.Role)}", "User", id, target.ZoneId);
+        await db.SaveChangesAsync(ct);
+
+        return (await queries.GetAsync(id, ct))!;
+    }
+
     [HttpPost("status")]
     [Authorize(Policy = Policies.ZoneAdmin)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -107,4 +142,10 @@ public sealed class UsersController(AuditWriter audit, UserQueries queries, Mdms
         return Ok(new { updated });
     }
 
+    // A zone admin manages customers (Project() already limits them to their zone);
+    // the enterprise also manages zone admins, but never enterprise accounts.
+    private string[] ManageableRoles() =>
+        user.IsInRole(Roles.Enterprise) ? [RoleValues.Customer, RoleValues.ZoneAdmin] : [RoleValues.Customer];
+
+    private static string RoleNoun(string role) => role == RoleValues.ZoneAdmin ? "zone admin" : "customer";
 }
