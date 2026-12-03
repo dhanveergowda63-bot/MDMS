@@ -75,7 +75,7 @@ public sealed class MetersController(AuditWriter audit, MeterQueries queries, Md
     }
 
     [HttpPost("status")]
-    [Authorize(Policy = Policies.ZoneAdmin)]
+    [Authorize(Policy = Policies.EnterpriseOrZoneAdmin)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<object>> ChangeStatus(ChangeMeterStatusRequest request, CancellationToken ct)
@@ -108,7 +108,7 @@ public sealed class MetersController(AuditWriter audit, MeterQueries queries, Md
     }
 
     [HttpPut("{id:int:min(1)}")]
-    [Authorize(Policy = Policies.ZoneAdmin)]
+    [Authorize(Policy = Policies.EnterpriseOrZoneAdmin)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MeterDto>> Update(int id, UpdateMeterRequest request, CancellationToken ct)
@@ -120,9 +120,11 @@ public sealed class MetersController(AuditWriter audit, MeterQueries queries, Md
         var meter = await db.Meters.FirstAsync(m => m.MeterId == id, ct);
         var owner = await users.Project().FirstOrDefaultAsync(u => u.Id == request.OwnerId, ct);
         bool sameOwner = request.OwnerId == meter.OwnerId;
-        if(owner is null || owner.Role != RoleValues.Customer || !sameOwner && owner.Status != ActiveStatus.Active)
+        // A meter never leaves its zone, also when the enterprise edits it.
+        if(owner is null || owner.Role != RoleValues.Customer || owner.ZoneId != meter.ZoneId
+            || !sameOwner && owner.Status != ActiveStatus.Active)
         {
-            ModelState.AddModelError(nameof(request.OwnerId), "Choose an active customer of your zone.");
+            ModelState.AddModelError(nameof(request.OwnerId), "Choose an active customer of the meter's zone.");
             return ValidationProblem(ModelState);
         }
 

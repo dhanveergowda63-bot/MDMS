@@ -110,18 +110,19 @@ public sealed class UsersController(AuditWriter audit, UserQueries queries, Mdms
     }
 
     [HttpPost("status")]
-    [Authorize(Policy = Policies.ZoneAdmin)]
+    [Authorize(Policy = Policies.EnterpriseOrZoneAdmin)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> ChangeStatus(ChangeCustomerStatusRequest request, CancellationToken ct)
     {
         var ids = request.UserIds.Distinct().ToList();
-        
-        var customers = await queries.Project()
-            .Where(u => ids.Contains(u.Id) && u.Role == RoleValues.Customer)
-            .Select(u => new { u.Id, u.ZoneId })
+        var roles = ManageableRoles();
+
+        var targets = await queries.Project()
+            .Where(u => ids.Contains(u.Id) && roles.Contains(u.Role))
+            .Select(u => new { u.Id, u.ZoneId, u.Role })
             .ToListAsync(ct);
-        if (customers.Count != ids.Count)
+        if (targets.Count != ids.Count)
         {
             return NotFound();
         }
@@ -133,10 +134,10 @@ public sealed class UsersController(AuditWriter audit, UserQueries queries, Mdms
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Status, request.Status)
                 .SetProperty(u => u.DeactivatedAt, deactivatedAt), ct);
-        string action = request.Status == ActiveStatus.Active ? "Activate customer" : "Deactivate customer";
-        foreach (var c in customers)
+        string verb = request.Status == ActiveStatus.Active ? "Activate" : "Deactivate";
+        foreach (var t in targets)
         {
-            audit.Add(action, "User", c.Id, c.ZoneId);
+            audit.Add($"{verb} {RoleNoun(t.Role)}", "User", t.Id, t.ZoneId);
         }
         await db.SaveChangesAsync(ct);
         return Ok(new { updated });

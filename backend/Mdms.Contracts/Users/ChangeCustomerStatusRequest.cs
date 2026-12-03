@@ -3,9 +3,10 @@ using System.ComponentModel.DataAnnotations;
 namespace Mdms.Contracts.Users;
 
 /// <summary>
-/// POST /api/v1/users/status (zone admin): activate or deactivate one or many customers of the caller's zone.
-/// 200 with { updated }; 400 with field errors; 404 when any id is not a customer of the caller's zone
-/// (then nothing is changed). A deactivated customer cannot sign in; their meters stay.
+/// POST /api/v1/users/status: activate or deactivate one or many users. A zone admin changes customers
+/// of their zone; the enterprise changes customers and zone admins (never enterprise accounts).
+/// 200 with { updated }; 400 with field errors; 404 when any id is not a user the caller may change
+/// (then nothing is changed). A deactivated user cannot sign in; a customer's meters stay.
 /// </summary>
 public sealed class ChangeCustomerStatusRequest
 {
