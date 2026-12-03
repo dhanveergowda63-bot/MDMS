@@ -117,7 +117,15 @@ export default function MeterManagement() {
             <Button
               variant="primary"
               icon={<Plus size={16} />}
-              onClick={() => setSearchParams({ add: "1" }, { replace: true })}
+              onClick={() =>
+                setSearchParams(
+                  (p) => {
+                    p.set("add", "1");
+                    return p;
+                  },
+                  { replace: true },
+                )
+              }
             >
               Add meter
             </Button>

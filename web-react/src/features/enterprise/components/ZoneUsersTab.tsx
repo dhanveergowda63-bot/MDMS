@@ -40,6 +40,7 @@ const columns: Column<User>[] = [
 
 export default function ZoneUsersTab({ zoneId }: { zoneId: string }) {
   const table = useTableState({
+    urlPrefix: "users.",
     sort: { field: "name", direction: "asc" },
     filters: { status: "" as UserStatus | "" },
   });
