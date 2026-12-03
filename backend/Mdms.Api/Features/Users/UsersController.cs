@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
+using Mdms.Api.Features.AuditLogs;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Users;
 using Mdms.Data;
@@ -17,7 +18,7 @@ namespace Mdms.Api.Features.Users;
 [ApiController]
 [Produces("application/json")]
 [Route("api/v1/users")]
-public sealed class UsersController(UserQueries queries, MdmsDbContext db, ICurrentUser user, IPasswordHasher hasher) : ControllerBase
+public sealed class UsersController(AuditWriter audit, UserQueries queries, MdmsDbContext db, ICurrentUser user, IPasswordHasher hasher) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<UserDto>>> List([FromQuery] UserListQuery query, CancellationToken ct) =>
@@ -66,6 +67,9 @@ public sealed class UsersController(UserQueries queries, MdmsDbContext db, ICurr
         db.Users.Add(customer);
         await db.SaveChangesAsync(ct);
 
+        audit.Add("Add customer", "User", customer.UserId, customer.ZoneId);
+        await db.SaveChangesAsync(ct);
+
         var created = await queries.GetAsync(customer.UserId, ct);
         return CreatedAtAction(nameof(Get), new { id = customer.UserId }, created);
     }
@@ -78,9 +82,11 @@ public sealed class UsersController(UserQueries queries, MdmsDbContext db, ICurr
     {
         var ids = request.UserIds.Distinct().ToList();
         
-        int mine = await queries.Project()
-            .CountAsync(u => ids.Contains(u.Id) && u.Role == RoleValues.Customer, ct);
-        if(mine != ids.Count)
+        var customers = await queries.Project()
+            .Where(u => ids.Contains(u.Id) && u.Role == RoleValues.Customer)
+            .Select(u => new { u.Id, u.ZoneId })
+            .ToListAsync(ct);
+        if (customers.Count != ids.Count)
         {
             return NotFound();
         }
@@ -92,7 +98,12 @@ public sealed class UsersController(UserQueries queries, MdmsDbContext db, ICurr
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.Status, request.Status)
                 .SetProperty(u => u.DeactivatedAt, deactivatedAt), ct);
-    
+        string action = request.Status == ActiveStatus.Active ? "Activate customer" : "Deactivate customer";
+        foreach (var c in customers)
+        {
+            audit.Add(action, "User", c.Id, c.ZoneId);
+        }
+        await db.SaveChangesAsync(ct);
         return Ok(new { updated });
     }
 
