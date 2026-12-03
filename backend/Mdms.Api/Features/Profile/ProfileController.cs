@@ -1,7 +1,9 @@
+using Mdms.Api.Features.AuditLogs;
 using Mdms.Api.Features.Users;
 using Mdms.Contracts.Profile;
 using Mdms.Contracts.Users;
 using Mdms.Data;
+using Mdms.Data.Entities;
 using Mdms.Security.CurrentUser;
 using Mdms.Security.Http;
 using Mdms.Security.Passwords;
@@ -15,7 +17,7 @@ namespace Mdms.Api.Features.Profile;
 [ApiController]
 [Produces("application/json")]
 [Route("api/v1/me")]
-public sealed class ProfileController(MdmsDbContext db, ICurrentUser user, UserQueries users, IPasswordHasher hasher) : ControllerBase
+public sealed class ProfileController(AuditWriter audit, MdmsDbContext db, ICurrentUser user, UserQueries users, IPasswordHasher hasher) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<UserDto>> Get(CancellationToken ct)
@@ -38,6 +40,7 @@ public sealed class ProfileController(MdmsDbContext db, ICurrentUser user, UserQ
         
         entity.Name = request.Name.Trim();
         entity.Phone = request.Phone.Trim();
+        audit.Add("Update profile", "User", entity.UserId, entity.ZoneId);
         await db.SaveChangesAsync(ct);
 
         var profile = await users.GetAsync(userId, ct);
@@ -62,6 +65,8 @@ public sealed class ProfileController(MdmsDbContext db, ICurrentUser user, UserQ
         if (!hasher.Verify(request.CurrentPassword, stored))
         {
             ModelState.AddModelError(nameof(request.CurrentPassword), "The current password is incorrect.");
+            audit.Add("Change password", "User", entity.UserId, entity.ZoneId, AuditStatus.Failed);
+            await db.SaveChangesAsync(ct);
             return ValidationProblem(ModelState);
         }
 
@@ -87,6 +92,7 @@ public sealed class ProfileController(MdmsDbContext db, ICurrentUser user, UserQ
         entity.Salt = hash.Salt;
         entity.KdfIterations = hash.Iterations;
         entity.PasswordChangedAt = DateTimeOffset.UtcNow;
+        audit.Add("Change password", "User", entity.UserId, entity.ZoneId);
         await db.SaveChangesAsync(ct);
 
         return NoContent();
