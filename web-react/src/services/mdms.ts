@@ -214,10 +214,12 @@ export async function getMeterHourlyReadings(meterNumber: string, date: string, 
 export const meterLastDate = (meter: Meter) => (meter.lastReadingAt ? istDate(meter.lastReadingAt) : null);
 
 // Newest day with readings in the whole system. Asked once per page load.
+// The shared request gets no AbortSignal: one caller cancelling it (e.g. React StrictMode's
+// first mount) would fail every other caller waiting on the same promise.
 let latestDate: Promise<string> | null = null;
 
-export function getLatestDataDate(signal?: AbortSignal): Promise<string> {
-  latestDate ??= getJson<PagedResult<MeterDto>>("/meters", { sort: "-lastReadingAt", pageSize: 1 }, signal)
+export function getLatestDataDate(): Promise<string> {
+  latestDate ??= getJson<PagedResult<MeterDto>>("/meters", { sort: "-lastReadingAt", pageSize: 1 })
     .then((res) => {
       const last = res.items[0]?.lastReadingAt;
       return last ? istDate(last) : new Date().toISOString().slice(0, 10);
@@ -243,7 +245,7 @@ export async function getZoneDaily(
 
 // The last `days` days of data of every zone, as rows tagged with the zone id.
 export async function getAllZonesDaily(days: number, signal?: AbortSignal) {
-  const to = await getLatestDataDate(signal);
+  const to = await getLatestDataDate();
   const from = shiftDate(to, -(days - 1));
   const zones = (await getAll<ZoneDto>("/zones", { sort: "name" }, signal)).map(mapZone);
   const perZone = await Promise.all(zones.map((z) => getZoneDaily(z.id, from, to, signal)));
