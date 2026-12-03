@@ -15,6 +15,8 @@ public sealed class ZoneQueries(MdmsDbContext db)
             Name = z.Name,
             Location = z.Location,
             Pincode = z.Pincode,
+            Latitude = z.Latitude,
+            Longitude = z.Longitude,
             Description = z.Description,
             AdminId = z.Users.Where(u => u.Role == RoleValues.ZoneAdmin).Select(u => (int?)u.UserId).FirstOrDefault(),
             AdminName = z.Users.Where(u => u.Role == RoleValues.ZoneAdmin).Select(u => u.Name).FirstOrDefault(),
