@@ -90,6 +90,11 @@ export async function getCount(path: string, params: Params, signal?: AbortSigna
 
 // Maps a table sort to the API's sort value; sorts the endpoint does not support are dropped
 // (the API then uses its default order).
+// React column key -> API sort field, for both directions: { id: "meterNumber" } gives
+// { id: "meterNumber", "-id": "-meterNumber" }.
+export const sortFields = (fields: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(fields).flatMap(([col, api]) => [[col, api], [`-${col}`, `-${api}`]]));
+
 export function toSort(sort: SortState | undefined, supported: Record<string, string>): string | undefined {
   if (!sort) return undefined;
   return supported[`${sort.direction === "desc" ? "-" : ""}${sort.field}`];

@@ -1,4 +1,4 @@
-import { getAll, getPage, toSort } from "../../../services/api";
+import { getAll, getPage, sortFields, toSort } from "../../../services/api";
 import type { Params } from "../../../services/api";
 import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
@@ -42,7 +42,14 @@ interface AuditLogDto {
   status: string;
 }
 
-const AUDIT_SORTS = { timestamp: "loggedAt", "-timestamp": "-loggedAt" };
+const AUDIT_SORTS = sortFields({
+  id: "id",
+  timestamp: "loggedAt",
+  userName: "userName",
+  action: "actionType",
+  resource: "resourceType",
+  status: "status",
+});
 
 const mapAuditLog = (l: AuditLogDto): AuditLog => ({
   id: String(l.id),

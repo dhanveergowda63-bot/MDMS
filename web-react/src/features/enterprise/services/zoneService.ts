@@ -1,11 +1,19 @@
-import { getJson, getPage, toSort } from "../../../services/api";
+import { getJson, getPage, sortFields, toSort } from "../../../services/api";
 import { mapZone } from "../../../services/mdms";
 import type { ZoneDto } from "../../../services/mdms";
 import type { ListQuery } from "../../../services/query";
 import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Zone } from "../../../shared/types/models";
 
-const ZONE_SORTS = { name: "name", "-name": "-name", totalMeters: "totalMeters", "-totalMeters": "-totalMeters" };
+const ZONE_SORTS = sortFields({
+  id: "id",
+  name: "name",
+  adminName: "adminName",
+  location: "location",
+  status: "status",
+  totalMeters: "totalMeters",
+  totalUsers: "totalUsers",
+});
 
 // The page builds a JSON-Server-style query; only what the API supports is sent.
 export const getZones = (query: ListQuery, signal?: AbortSignal): Promise<Paginated<Zone>> =>
