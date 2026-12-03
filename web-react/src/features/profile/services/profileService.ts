@@ -14,6 +14,11 @@ export const getProfile = async (signal?: AbortSignal): Promise<User> =>
   mapUser(await getJson<UserDto>("/me", undefined, signal));
 
 // PUT /api/v1/me: name and phone only; the email is the login and is not edited here.
+// PUT /api/v1/me/password: 204, or 400 with the broken rules / a wrong current password.
+export const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+  await API.put(`${V1}/me/password`, { currentPassword, newPassword });
+};
+
 export const updateProfile = async (changes: { name: string; phone: string }): Promise<User> =>
   mapUser((await API.put<UserDto>(`${V1}/me`, changes)).data);
 

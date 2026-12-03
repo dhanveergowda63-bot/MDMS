@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import PasswordField from "../../../shared/components/forms/PasswordField";
 import { useToast } from "../../../shared/components/feedback/toast-context";
@@ -5,8 +6,9 @@ import Button from "../../../shared/components/ui/Button";
 import { useForm } from "../../../shared/hooks/useForm";
 import { passwordRules } from "../../auth/utils/validation";
 import type { SecurityFormValues } from "../types/profile";
+import { errorMessage } from "../../../shared/utils/format";
+import { changePassword } from "../services/profileService";
 import { validateSecurity } from "../utils/validation";
-import { NOT_SAVED_NOTE } from "./constants";
 
 const empty: SecurityFormValues = { current: "", password: "", confirm: "" };
 
@@ -15,9 +17,20 @@ export default function SecurityForm() {
   const { showToast } = useToast();
   const { values, errors, setField, handleSubmit, reset } = useForm(empty, validateSecurity);
 
-  const submit = handleSubmit(() => {
-    showToast(`New password is valid. ${NOT_SAVED_NOTE}`, "info");
-    reset(); // never keep passwords in the form after submitting
+  const [saving, setSaving] = useState(false);
+
+  const submit = handleSubmit(async (v) => {
+    setSaving(true);
+    try {
+      await changePassword(v.current, v.password);
+      reset(); // never keep passwords in the form after a change
+      showToast("Password updated.", "success");
+    } catch (error) {
+      // Wrong current password or a rule only the server checks (e.g. a common password).
+      showToast(errorMessage(error), "error");
+    } finally {
+      setSaving(false);
+    }
   });
 
   return (
@@ -57,8 +70,8 @@ export default function SecurityForm() {
         />
       </div>
       <div className="row profile__actions">
-        <Button type="submit" variant="primary" icon={<KeyRound size={16} />}>
-          Update password
+        <Button type="submit" variant="primary" icon={<KeyRound size={16} />} disabled={saving}>
+          {saving ? "Updating…" : "Update password"}
         </Button>
       </div>
     </form>
