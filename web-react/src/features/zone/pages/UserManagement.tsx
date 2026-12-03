@@ -42,6 +42,7 @@ export default function UserManagement() {
   const [viewing, setViewing] = useState<User | null>(null);
   const [adding, setAdding] = useState(false);
   const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
   // Bumped after a save so the table reloads without a manual refresh.
   const [version, setVersion] = useState(0);
@@ -63,7 +64,7 @@ export default function UserManagement() {
     {
       label: (u) => (u.status === "Active" ? "Deactivate" : "Activate"),
       danger: (u) => u.status === "Active",
-      onClick: (u) => setStatusTarget({ kind: "customer", id: u.id, name: u.name, activate: u.status !== "Active" }),
+      onClick: (u) => setStatusTarget({ kind: "customer", ids: [u.id], name: u.name, activate: u.status !== "Active" }),
     },
   ];
 
@@ -94,14 +95,29 @@ export default function UserManagement() {
         onSortChange={table.setSort}
         search={{ value: table.search, onChange: table.setSearch, placeholder: "Search by ID, name, email or phone" }}
         toolbar={
-          <Select
-            compact
-            label="Status"
-            placeholder="All statuses"
-            options={statusOptions}
-            value={table.filters.status}
-            onChange={(e) => table.setFilter("status", e.target.value as UserStatus | "")}
-          />
+          <>
+            <Select
+              compact
+              label="Status"
+              placeholder="All statuses"
+              options={statusOptions}
+              value={table.filters.status}
+              onChange={(e) => table.setFilter("status", e.target.value as UserStatus | "")}
+            />
+            {selected.size > 0 && (
+              <>
+                <Button onClick={() => setStatusTarget({ kind: "customer", ids: [...selected], activate: true })}>
+                  Activate {selected.size}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setStatusTarget({ kind: "customer", ids: [...selected], activate: false })}
+                >
+                  Deactivate {selected.size}
+                </Button>
+              </>
+            )}
+          </>
         }
         pagination={{
           page: table.page,
@@ -109,14 +125,24 @@ export default function UserManagement() {
           total: customers.data?.items ?? 0,
           onPageChange: table.setPage,
         }}
+        selection={{ selected, onChange: setSelected }}
         rowActions={rowActions}
         emptyTitle="No customers found"
         emptyMessage="Try another search or status filter."
       />
 
       {viewing && <CustomerDetailsModal key={viewing.id} customer={viewing} onClose={() => setViewing(null)} />}
-      {adding && <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} />}
-      <StatusChangeDialog target={statusTarget} onClose={() => setStatusTarget(null)} />
+      {adding && (
+        <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />
+      )}
+      <StatusChangeDialog
+        target={statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onDone={() => {
+          setSelected(new Set());
+          setVersion((v) => v + 1);
+        }}
+      />
       {importing && (
         <CsvImportModal
           kind="customers"

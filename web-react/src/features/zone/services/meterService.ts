@@ -1,6 +1,6 @@
 import API from "../../../services/http";
 import { V1, getAll, getCount, getPage, shiftDate, toPaginated, toSort } from "../../../services/api";
-import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate } from "../../../services/mdms";
+import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate, resolveMeterId } from "../../../services/mdms";
 import type { MeterDto } from "../../../services/mdms";
 import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Meter, MeterReading, MeterStatus } from "../../../shared/types/models";
@@ -127,3 +127,16 @@ export interface MeterCreateRequest {
 
 export const createMeter = async (body: MeterCreateRequest): Promise<Meter> =>
   mapMeter((await API.post<MeterDto>(`${V1}/meters`, body)).data);
+
+// POST /api/v1/meters/status: one request for one or many meters of the zone; all or nothing.
+export async function setMeterStatus(meterNumbers: string[], status: "Active" | "Deactivated"): Promise<number> {
+  const meterIds = await Promise.all(meterNumbers.map((n) => resolveMeterId(n)));
+  const res = await API.post<{ updated: number }>(`${V1}/meters/status`, { meterIds, status });
+  return res.data.updated;
+}
+
+// PUT /api/v1/meters/{id}: owner, address, tariff and install date; number and zone stay.
+export async function updateMeter(meterNumber: string, body: Omit<MeterCreateRequest, "meterNumber">): Promise<Meter> {
+  const id = await resolveMeterId(meterNumber);
+  return mapMeter((await API.put<MeterDto>(`${V1}/meters/${id}`, body)).data);
+}

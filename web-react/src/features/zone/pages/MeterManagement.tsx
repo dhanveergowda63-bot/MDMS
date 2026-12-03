@@ -103,7 +103,7 @@ export default function MeterManagement() {
       label: (m) => (m.status === "Active" ? "Deactivate" : "Activate"),
       danger: (m) => m.status === "Active",
       onClick: (m) =>
-        setStatusTarget({ kind: "meter", id: m.id, name: m.ownerName, activate: m.status !== "Active" }),
+        setStatusTarget({ kind: "meter", ids: [m.id], name: m.ownerName, activate: m.status !== "Active" }),
     },
   ];
 
@@ -143,14 +143,31 @@ export default function MeterManagement() {
         onSortChange={table.setSort}
         search={{ value: table.search, onChange: table.setSearch, placeholder: "Search by meter ID or owner" }}
         toolbar={
-          <Select
-            compact
-            label="Status"
-            placeholder="All statuses"
-            options={statusOptions}
-            value={table.filters.status}
-            onChange={(e) => table.setFilter("status", e.target.value as MeterStatus | "")}
-          />
+          <>
+            <Select
+              compact
+              label="Status"
+              placeholder="All statuses"
+              options={statusOptions}
+              value={table.filters.status}
+              onChange={(e) => table.setFilter("status", e.target.value as MeterStatus | "")}
+            />
+            {selected.size > 0 && (
+              <>
+                <Button
+                  onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: true })}
+                >
+                  Activate {selected.size}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: false })}
+                >
+                  Deactivate {selected.size}
+                </Button>
+              </>
+            )}
+          </>
         }
         pagination={{
           page: table.page,
@@ -163,7 +180,9 @@ export default function MeterManagement() {
         emptyMessage="Try another search or status filter."
       />
 
-      {adding && <MeterFormModal zoneId={zoneId} zoneName={zoneName} onClose={closeAdd} />}
+      {adding && (
+        <MeterFormModal zoneId={zoneId} zoneName={zoneName} onClose={closeAdd} onSaved={() => setVersion((v) => v + 1)} />
+      )}
       {editing && (
         <MeterFormModal
           key={editing.id}
@@ -171,9 +190,17 @@ export default function MeterManagement() {
           zoneName={zoneName}
           meter={editing}
           onClose={() => setEditing(null)}
+          onSaved={() => setVersion((v) => v + 1)}
         />
       )}
-      <StatusChangeDialog target={statusTarget} onClose={() => setStatusTarget(null)} />
+      <StatusChangeDialog
+        target={statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onDone={() => {
+          setSelected(new Set());
+          setVersion((v) => v + 1);
+        }}
+      />
       {importing && (
         <CsvImportModal
           kind="meters"

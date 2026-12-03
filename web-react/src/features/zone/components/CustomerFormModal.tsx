@@ -1,29 +1,41 @@
+import { useState } from "react";
 import Modal from "../../../shared/components/feedback/Modal";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useForm } from "../../../shared/hooks/useForm";
-import { NOT_SAVED_NOTE } from "../constants";
+import { errorMessage } from "../../../shared/utils/format";
+import { createCustomer } from "../services/customerService";
 import { validateCustomerForm } from "../utils/validation";
 import type { CustomerFormValues } from "../types/zone";
 
 interface CustomerFormModalProps {
   zoneName: string;
   onClose: () => void;
+  onSaved: () => void; // reload the list
 }
 
-// There is no registration page: the zone admin creates customer accounts.
-// Phase 1: validates only, nothing is saved.
-export default function CustomerFormModal({ zoneName, onClose }: CustomerFormModalProps) {
+// There is no registration page: the zone admin creates customer accounts (POST /users).
+export default function CustomerFormModal({ zoneName, onClose, onSaved }: CustomerFormModalProps) {
   const { showToast } = useToast();
+  const [saving, setSaving] = useState(false);
   const { values, errors, setField, handleSubmit } = useForm<CustomerFormValues>(
     { name: "", email: "", phone: "" },
     validateCustomerForm,
   );
 
-  const submit = handleSubmit((v) => {
-    showToast(`Customer ${v.name.trim()} is valid. ${NOT_SAVED_NOTE}`, "info");
-    onClose();
+  const submit = handleSubmit(async (v) => {
+    setSaving(true);
+    try {
+      const created = await createCustomer({ name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() });
+      showToast(`Customer ${created.name} added.`, "success");
+      onSaved();
+      onClose();
+    } catch (error) {
+      // e.g. 409: the email is already taken
+      showToast(errorMessage(error), "error");
+      setSaving(false);
+    }
   });
 
   return (
@@ -33,9 +45,9 @@ export default function CustomerFormModal({ zoneName, onClose }: CustomerFormMod
       title="Add customer"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form="customer-form">
-            Add customer
+          <Button onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="primary" type="submit" form="customer-form" disabled={saving}>
+            {saving ? "Adding…" : "Add customer"}
           </Button>
         </>
       }
@@ -69,8 +81,8 @@ export default function CustomerFormModal({ zoneName, onClose }: CustomerFormMod
           />
         </div>
         <p className="field__hint">
-          The customer is added to zone <strong>{zoneName}</strong> and receives sign-in details by email (later
-          phase). Assign meters from Meter Management.
+          The customer is added to zone <strong>{zoneName}</strong> and sets a password from an email link (the
+          email comes in a later step). Assign meters from Meter Management.
         </p>
       </form>
     </Modal>
