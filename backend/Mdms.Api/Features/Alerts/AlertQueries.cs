@@ -8,7 +8,7 @@ namespace Mdms.Api.Features.Alerts;
 
 public sealed class AlertQueries(MdmsDbContext db)
 {
-    private IQueryable<AlertDto> Project() =>
+    public IQueryable<AlertDto> Project() =>
         db.Alerts.AsNoTracking().Select(a => new AlertDto
         {
             Id = a.AlertId,
