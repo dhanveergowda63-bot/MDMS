@@ -1,97 +1,17 @@
-using Mdms.Api.Features.AuditLogs;
+using Mdms.Api.Common;
 using Mdms.Contracts.Auth;
-using Mdms.Data;
-using Mdms.Data.Entities;
-using Mdms.Security.Login;
-using Mdms.Security.Passwords;
-using Mdms.Security.Tokens;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Auth;
 
 [ApiController]
 [Route("api/v1/auth")]
-public sealed class AuthController(
-    MdmsDbContext db,
-    IPasswordHasher hasher,
-    LoginLockoutPolicy lockout,
-    IJwtTokenService jwt,
-    AuditWriter audit) : ControllerBase
+public sealed class AuthController(LoginCommands commands) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
-    public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken ct)
-    {
-        var email = request.Email.Trim().ToLowerInvariant();
-
-        var user = await db.Users
-            .FirstOrDefaultAsync(u => u.Email == email, ct);
-
-        if(user is null)
-        {
-            hasher.VerifyAgainstDummy(request.Password);
-            audit.Add("Login", "Session", null, null, AuditStatus.Failed);
-            await db.SaveChangesAsync(ct);
-            return LoginFailed("No account uses this email address.");
-        }
-
-        if (user.Status != ActiveStatus.Active)
-        {
-            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
-            await db.SaveChangesAsync(ct);
-            return LoginFailed("This account is deactivated. Contact your administrator.");
-        }
-
-        var lockoutState = new LockoutState(user.FailedLogins, user.LockedUntil);
-        if (lockout.IsLocked(lockoutState))
-        {
-            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
-            await db.SaveChangesAsync(ct);
-            return LoginFailed($"Too many failed attempts. Try again in {MinutesLeft(user.LockedUntil)} min.");
-        }
-
-        var passwordHash = new PasswordHash(user.PasswordHash, user.Salt, user.KdfIterations);
-        if (!hasher.Verify(request.Password, passwordHash))
-        {
-            var failedState = lockout.RegisterFailure(lockoutState);
-            user.FailedLogins = failedState.FailedLogins;
-            user.LockedUntil = failedState.LockedUntil;
-            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
-            await db.SaveChangesAsync(ct);
-            int attemptsLeft = LoginLockoutPolicy.MaxFailedAttempts - failedState.FailedLogins;
-            return LoginFailed(failedState.LockedUntil is null && attemptsLeft > 0
-                ? $"The password is incorrect. {attemptsLeft} attempt(s) left before the account is locked."
-                : $"The password is incorrect. The account is locked for {MinutesLeft(failedState.LockedUntil)} min.");
-        }
-
-        user.FailedLogins = 0;
-        user.LockedUntil = null;
-        user.LastLoginAt = DateTimeOffset.UtcNow;
-        audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Success, user.UserId); 
-        await db.SaveChangesAsync(ct);
-
-        var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
-        return Ok(new LoginResponse
-        {
-            Token = token.Token,
-            ExpiresAt = token.ExpiresAt,
-            User = new LoginUserDto
-            {
-                Id = user.UserId,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                ZoneId = user.ZoneId
-            }
-        });
-    }
-
-    // The brief asks for a clear reason (unknown email, deactivated, wrong password), so the title says it.
-    private ObjectResult LoginFailed(string title) =>
-        Problem(statusCode: StatusCodes.Status401Unauthorized, title: title);
-
-    private static int MinutesLeft(DateTimeOffset? until) =>
-        until is DateTimeOffset end ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes)) : 1;
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken ct) =>
+        this.ToActionResult(await commands.LoginAsync(request, ct));
 }

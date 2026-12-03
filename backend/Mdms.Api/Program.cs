@@ -1,10 +1,12 @@
 using Mdms.Api.Features.Alerts;
 using Mdms.Api.Features.AuditLogs;
+using Mdms.Api.Features.Auth;
 using Mdms.Api.Features.Bills;
 using Mdms.Api.Features.Consumption;
 using Mdms.Api.Features.Dashboards;
 using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Notifications;
+using Mdms.Api.Features.Profile;
 using Mdms.Api.Features.Readings;
 using Mdms.Api.Features.Settings;
 using Mdms.Api.Features.Users;
@@ -36,6 +38,11 @@ builder.Services.AddScoped<ReadingQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 builder.Services.AddScoped<AuditWriter>();
+builder.Services.AddScoped<LoginCommands>();
+builder.Services.AddScoped<MeterCommands>();
+builder.Services.AddScoped<UserManagementCommands>();
+builder.Services.AddScoped<ProfileCommands>();
+builder.Services.AddScoped<NotificationCommands>();
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
