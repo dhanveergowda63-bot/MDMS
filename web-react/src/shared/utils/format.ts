@@ -54,7 +54,9 @@ export const formatPercent = (value: number): string =>
 
 export function errorMessage(error: unknown): string {
   if (isAxiosError(error)) {
-    if (!error.response) return "Cannot reach the data server. Is JSON Server running on port 3000?";
+    // No response: the API is down, or it failed with a 500 (in Development the error page drops the CORS headers).
+    if (!error.response)
+      return "Cannot reach the API. Is the backend running on port 5184? If it is, check its terminal for an error.";
     if (error.response.status === 404) return "The requested record was not found.";
     return `The server returned an error (${error.response.status}).`;
   }
