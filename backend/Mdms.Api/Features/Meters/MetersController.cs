@@ -1,13 +1,19 @@
+using Mdms.Api.Features.Users;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
+using Mdms.Data;
+using Mdms.Data.Entities;
+using Mdms.Security.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Meters;
 
 [ApiController]
 [Produces("application/json")]
 [Route("api/v1/meters")]
-public sealed class MetersController(MeterQueries queries) : ControllerBase
+public sealed class MetersController(MeterQueries queries, MdmsDbContext db, UserQueries users) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<MeterDto>>> List([FromQuery] MeterListQuery query, CancellationToken ct) =>
@@ -19,5 +25,50 @@ public sealed class MetersController(MeterQueries queries) : ControllerBase
     {
         var meter = await queries.GetAsync(id, ct);
         return meter is null ? NotFound() : meter;
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Policies.ZoneAdmin)]
+    [ProducesResponseType<MeterDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<MeterDto>> Create(CreateMeterRequest request, CancellationToken ct)
+    {
+
+        var owner = await users.Project().FirstOrDefaultAsync(u => u.Id == request.OwnerId, ct);
+        if (owner is null || owner.Role != RoleValues.Customer || owner.Status != ActiveStatus.Active)
+        {
+            ModelState.AddModelError(nameof(request.OwnerId), "Choose an active customer of your zone.");
+            return ValidationProblem(ModelState);
+        }
+        
+        var todayIst = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5)).DateTime);
+        if (request.InstalledOn > todayIst)
+        {
+            ModelState.AddModelError(nameof(request.InstalledOn), "Installation date cannot be in the future.");
+            return ValidationProblem(ModelState);
+        }
+        var number = request.MeterNumber.Trim().ToUpperInvariant();
+        if (await db.Meters.AnyAsync(m => m.MeterNumber == number, ct))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: $"Meter {number} already exists.");
+        }
+            
+
+        var meter = new Meter
+        {
+            MeterNumber = number,
+            OwnerId = owner.Id,
+            ZoneId = owner.ZoneId!.Value,
+            Address = request.Address.Trim(),
+            TariffCategory = request.TariffCategory,
+            InstalledOn = request.InstalledOn!.Value,
+            Status = MeterStatus.Active,
+        };
+        db.Meters.Add(meter);
+        await db.SaveChangesAsync(ct);
+
+        var created = await queries.GetAsync(meter.MeterId, ct);
+        return CreatedAtAction(nameof(Get), new { id = meter.MeterId }, created);
     }
 }
