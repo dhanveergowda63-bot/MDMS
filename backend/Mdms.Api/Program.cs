@@ -1,3 +1,10 @@
+using Mdms.Api.Features.Alerts;
+using Mdms.Api.Features.AuditLogs;
+using Mdms.Api.Features.Bills;
+using Mdms.Api.Features.Meters;
+using Mdms.Api.Features.Notifications;
+using Mdms.Api.Features.Settings;
+using Mdms.Api.Features.Users;
 using Mdms.Api.Features.Zones;
 using Mdms.Data;
 using Mdms.Security;
@@ -11,6 +18,13 @@ builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
+builder.Services.AddScoped<MeterQueries>();
+builder.Services.AddScoped<UserQueries>();
+builder.Services.AddScoped<BillQueries>();
+builder.Services.AddScoped<AlertQueries>();
+builder.Services.AddScoped<NotificationQueries>();
+builder.Services.AddScoped<AuditLogQueries>();
+builder.Services.AddScoped<SettingsQueries>();
 
 var app = builder.Build();
 if(args.Contains("--seed"))
