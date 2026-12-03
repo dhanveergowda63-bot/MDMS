@@ -19,8 +19,7 @@ const initialValues: LoginFormValues = {
   remember: false,
 };
 
-// One message for wrong password, unknown email and locked account, so the form
-// does not reveal which emails are registered.
+// Fallbacks; a 401 from the API carries its own reason, shown instead of "invalid".
 const loginMessages: Record<LoginErrorKind, string> = {
   invalid: "Email or password is incorrect. After 5 failed attempts the account is locked for 15 minutes.",
   rate_limited: "Too many attempts. Wait a minute and try again.",
@@ -59,7 +58,9 @@ export default function LoginForm() {
       const session = await login(values.email, values.password, values.remember);
       navigate(safeReturnTo(params.get("returnTo")) ?? homePath(session.user.role), { replace: true });
     } catch (error) {
-      setFormError(loginMessages[error instanceof LoginError ? error.kind : "server"]);
+      setFormError(
+        error instanceof LoginError ? (error.reason ?? loginMessages[error.kind]) : loginMessages.server,
+      );
       setValues((prev) => ({ ...prev, password: "" }));
       setSubmitting(false);
     }

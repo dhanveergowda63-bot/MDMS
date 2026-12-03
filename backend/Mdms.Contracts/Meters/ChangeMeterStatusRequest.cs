@@ -3,8 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace Mdms.Contracts.Meters;
 
 /// <summary>
-/// POST /api/v1/meters/status (zone admin): activate or deactivate one or many meters of the caller's zone.
-/// 200 with { updated }; 400 with field errors; 404 when any id is not a meter of the caller's zone
+/// POST /api/v1/meters/status: activate or deactivate one or many meters
+/// (zone admin: meters of the caller's zone; enterprise: any meter).
+/// 200 with { updated }; 400 with field errors; 404 when any id is not a meter the caller may change
 /// (then nothing is changed).
 /// </summary>
 public sealed class ChangeMeterStatusRequest

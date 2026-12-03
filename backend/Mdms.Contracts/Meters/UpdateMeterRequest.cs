@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace Mdms.Contracts.Meters;
 
 /// <summary>
-/// PUT /api/v1/meters/{id} (zone admin): edit a meter of the caller's zone.
-/// 200 with the MeterDto; 400 with field errors; 404 when the meter is not in the caller's zone.
+/// PUT /api/v1/meters/{id}: edit a meter (zone admin: of the caller's zone; enterprise: any meter).
+/// 200 with the MeterDto; 400 with field errors; 404 when the caller may not change the meter.
 /// The meter number and the zone do not change; status changes go through POST /meters/status.
 /// </summary>
 public sealed class UpdateMeterRequest

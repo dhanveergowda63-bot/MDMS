@@ -19,10 +19,13 @@ export type LoginErrorKind = "invalid" | "rate_limited" | "network" | "server";
 
 export class LoginError extends Error {
   readonly kind: LoginErrorKind;
+  // The API's own reason (unknown email, deactivated, locked, wrong password), when it gives one.
+  readonly reason?: string;
 
-  constructor(kind: LoginErrorKind) {
+  constructor(kind: LoginErrorKind, reason?: string) {
     super(kind);
     this.kind = kind;
+    this.reason = reason;
   }
 }
 
@@ -51,8 +54,11 @@ async function apiLogin(email: string, password: string): Promise<AuthSession> {
     };
   } catch (error) {
     if (!isAxiosError(error) || !error.response) throw new LoginError("network");
-    // 401 covers wrong password, unknown email, deactivated and locked accounts alike.
-    if (error.response.status === 401 || error.response.status === 400) throw new LoginError("invalid");
+    // 401 says why in its title: unknown email, deactivated, locked or wrong password.
+    if (error.response.status === 401 || error.response.status === 400) {
+      const title = (error.response.data as { title?: string } | undefined)?.title;
+      throw new LoginError("invalid", error.response.status === 401 ? title : undefined);
+    }
     if (error.response.status === 429) throw new LoginError("rate_limited");
     throw new LoginError("server");
   }

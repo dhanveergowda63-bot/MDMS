@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../shared/components/ui/PageHeader";
+import Button from "../../../shared/components/ui/Button";
 import Select from "../../../shared/components/forms/Select";
 import MeterTable from "../../../shared/components/meters/MeterTable";
 import type { RowAction } from "../../../shared/components/data/DataTable";
@@ -14,6 +16,9 @@ import {
   getConsumptionByZone,
   getZoneOptions,
 } from "../services/meterManagementService";
+import MeterFormModal from "../../zone/components/MeterFormModal";
+import StatusChangeDialog from "../../zone/components/StatusChangeDialog";
+import type { StatusChangeTarget } from "../../zone/components/StatusChangeDialog";
 
 const CHART_DAYS = 30;
 
@@ -29,6 +34,11 @@ export default function MeterManagementPage() {
     sort: { field: "id", direction: "asc" },
     filters: { status: "" as MeterStatus | "", zoneId: "" },
   });
+  const [editing, setEditing] = useState<Meter | null>(null);
+  const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Bumped after a save so the table reloads without a manual refresh.
+  const [version, setVersion] = useState(0);
 
   const params = {
     page: table.page,
@@ -38,14 +48,21 @@ export default function MeterManagementPage() {
     status: table.filters.status,
     zoneId: table.filters.zoneId,
   };
-  const meters = useApi((s) => getAllMeters(params, s), `ent-meters:${JSON.stringify(params)}`);
+  const meters = useApi((s) => getAllMeters(params, s), `ent-meters:${version}:${JSON.stringify(params)}`);
   const zones = useApi(getZoneOptions, "ent-zone-options");
   const consumption = useApi((s) => getConsumptionByZone(CHART_DAYS, s), `ent-consumption:${CHART_DAYS}`);
 
   const zoneOptions = (zones.data ?? []).map((z) => ({ value: z.id, label: z.name }));
 
+  // The enterprise edits and (de)activates meters but does not add them (zone admins do).
   const rowActions: RowAction<Meter>[] = [
     { label: "View zone", onClick: (m) => navigate(`/enterprise/zones/${m.zoneId}`) },
+    { label: "Edit", onClick: setEditing },
+    {
+      label: (m) => (m.status === "Active" ? "Deactivate" : "Activate"),
+      danger: (m) => m.status === "Active",
+      onClick: (m) => setStatusTarget({ kind: "meter", ids: [m.id], name: m.ownerName, activate: m.status !== "Active" }),
+    },
   ];
 
   return (
@@ -98,6 +115,19 @@ export default function MeterManagementPage() {
               value={table.filters.status}
               onChange={(e) => table.setFilter("status", e.target.value as MeterStatus | "")}
             />
+            {selected.size > 0 && (
+              <>
+                <Button onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: true })}>
+                  Activate {selected.size}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: false })}
+                >
+                  Deactivate {selected.size}
+                </Button>
+              </>
+            )}
           </>
         }
         pagination={{
@@ -106,8 +136,28 @@ export default function MeterManagementPage() {
           total: meters.data?.items ?? 0,
           onPageChange: table.setPage,
         }}
+        selection={{ selected, onChange: setSelected }}
         rowActions={rowActions}
         emptyMessage="Try another search, zone or status filter."
+      />
+
+      {editing && (
+        <MeterFormModal
+          key={editing.id}
+          zoneId={editing.zoneId}
+          zoneName={editing.zoneName}
+          meter={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => setVersion((v) => v + 1)}
+        />
+      )}
+      <StatusChangeDialog
+        target={statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onDone={() => {
+          setSelected(new Set());
+          setVersion((v) => v + 1);
+        }}
       />
     </div>
   );

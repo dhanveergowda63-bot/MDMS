@@ -6,7 +6,7 @@ import { setCustomerStatus } from "../services/customerService";
 import { setMeterStatus } from "../services/meterService";
 
 export interface StatusChangeTarget {
-  kind: "meter" | "customer";
+  kind: "meter" | "customer" | "user"; // "user": customers and zone admins (enterprise)
   ids: string[]; // one row action, or the checked rows
   name?: string; // owner or customer name, shown for a single row
   activate: boolean;
@@ -35,7 +35,9 @@ export default function StatusChangeDialog({ target, onClose, onDone }: StatusCh
         : "They will stop reporting readings and won't raise alerts."
       : target.activate
         ? "They will be able to sign in again."
-        : "They won't be able to sign in. Their meters stay in the zone.";
+        : target.kind === "customer"
+          ? "They won't be able to sign in. Their meters stay in the zone."
+          : "They won't be able to sign in.";
 
   const confirm = async () => {
     setBusy(true);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "../../../shared/components/ui/Button";
 import Select from "../../../shared/components/forms/Select";
 import DataTable from "../../../shared/components/data/DataTable";
 import type { Column, RowAction } from "../../../shared/components/data/DataTable";
@@ -10,6 +11,9 @@ import type { User, UserRole, UserStatus, Zone } from "../../../shared/types/mod
 import { getUsersByRole } from "../services/userManagementService";
 import { roleLabels } from "../utils/userLabels";
 import UserDetailsModal from "./UserDetailsModal";
+import CustomerFormModal from "../../zone/components/CustomerFormModal";
+import StatusChangeDialog from "../../zone/components/StatusChangeDialog";
+import type { StatusChangeTarget } from "../../zone/components/StatusChangeDialog";
 
 const statusOptions = [
   { value: "Active", label: "Active" },
@@ -28,6 +32,11 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
     filters: { status: "" as UserStatus | "", zoneId: "" },
   });
   const [selected, setSelected] = useState<User | null>(null);
+  const [editing, setEditing] = useState<User | null>(null);
+  const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  // Bumped after a save so the table reloads without a manual refresh.
+  const [version, setVersion] = useState(0);
 
   const zoneName = (zoneId: string | null) =>
     zoneId ? (zones.find((z) => z.id === zoneId)?.name ?? zoneId) : "All zones";
@@ -41,7 +50,7 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
     status: table.filters.status,
     zoneId: table.filters.zoneId,
   };
-  const users = useApi((s) => getUsersByRole(params, s), `ent-users:${JSON.stringify(params)}`);
+  const users = useApi((s) => getUsersByRole(params, s), `ent-users:${version}:${JSON.stringify(params)}`);
 
   const columns: Column<User>[] = [
     { key: "id", header: "ID", sortable: true, render: (u) => <strong>{u.id}</strong> },
@@ -52,7 +61,18 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
     { key: "status", header: "Status", sortable: true, render: (u) => <StatusBadge status={u.status} /> },
   ];
 
-  const rowActions: RowAction<User>[] = [{ label: "View details", onClick: setSelected }];
+  // The enterprise edits and (de)activates customers and zone admins, not enterprise accounts.
+  const isEnterprise = (u: User) => u.role === "enterprise";
+  const rowActions: RowAction<User>[] = [
+    { label: "View details", onClick: setSelected },
+    { label: "Edit", onClick: setEditing, hidden: isEnterprise },
+    {
+      label: (u) => (u.status === "Active" ? "Deactivate" : "Activate"),
+      danger: (u) => u.status === "Active",
+      hidden: isEnterprise,
+      onClick: (u) => setStatusTarget({ kind: "user", ids: [u.id], name: u.name, activate: u.status !== "Active" }),
+    },
+  ];
 
   return (
     <>
@@ -88,6 +108,19 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
               value={table.filters.status}
               onChange={(e) => table.setFilter("status", e.target.value as UserStatus | "")}
             />
+            {checked.size > 0 && (
+              <>
+                <Button onClick={() => setStatusTarget({ kind: "user", ids: [...checked], activate: true })}>
+                  Activate {checked.size}
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setStatusTarget({ kind: "user", ids: [...checked], activate: false })}
+                >
+                  Deactivate {checked.size}
+                </Button>
+              </>
+            )}
           </>
         }
         pagination={{
@@ -96,6 +129,7 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
           total: users.data?.items ?? 0,
           onPageChange: table.setPage,
         }}
+        selection={{ selected: checked, onChange: setChecked, canSelect: (u) => !isEnterprise(u) }}
         rowActions={rowActions}
         emptyTitle="No users found"
         emptyMessage="Try another search, zone or status filter."
@@ -104,6 +138,22 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
         user={selected}
         zoneName={zoneName(selected?.zoneId ?? null)}
         onClose={() => setSelected(null)}
+      />
+      {editing && (
+        <CustomerFormModal
+          key={editing.id}
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => setVersion((v) => v + 1)}
+        />
+      )}
+      <StatusChangeDialog
+        target={statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onDone={() => {
+          setChecked(new Set());
+          setVersion((v) => v + 1);
+        }}
       />
     </>
   );
