@@ -1,5 +1,7 @@
-import { eq, fetchAll, fetchCount, fetchOne, fetchPage } from "../../../services/query";
-import type { SortState } from "../../../shared/types/api";
+import { getAll, getCount, getPage, shiftDate, toPaginated, toSort } from "../../../services/api";
+import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate } from "../../../services/mdms";
+import type { MeterDto } from "../../../services/mdms";
+import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Meter, MeterReading, MeterStatus } from "../../../shared/types/models";
 
 export interface MeterListParams {
@@ -10,101 +12,101 @@ export interface MeterListParams {
   status: MeterStatus | "";
 }
 
+// React shows the meter number as the meter id.
+export const METER_SORTS = { id: "meterNumber", "-lastReadingAt": "-lastReadingAt", status: "status" };
+
 export const getZoneMeters = (zoneId: string, p: MeterListParams, signal?: AbortSignal) =>
-  fetchPage<Meter>(
+  getPage(
     "/meters",
     {
+      zoneId,
+      status: p.status,
+      search: p.search.trim(),
+      sort: toSort(p.sort, METER_SORTS),
       page: p.page,
-      perPage: p.pageSize,
-      sort: p.sort,
-      where: { zoneId: eq(zoneId), status: eq(p.status) },
-      search: { term: p.search, fields: ["id", "ownerName"] },
+      pageSize: p.pageSize,
     },
+    mapMeter,
     signal,
   );
 
-// Every meter that matches the table's search and status filter (no paging), for Export CSV.
-export const getAllZoneMeters = (
+export const getAllZoneMeters = async (
   zoneId: string,
   p: Pick<MeterListParams, "sort" | "search" | "status">,
   signal?: AbortSignal,
-) =>
-  fetchAll<Meter>(
-    "/meters",
-    {
-      sort: p.sort,
-      where: { zoneId: eq(zoneId), status: eq(p.status) },
-      search: { term: p.search, fields: ["id", "ownerName"] },
-    },
-    signal,
-  );
+): Promise<Meter[]> =>
+  (
+    await getAll<MeterDto>(
+      "/meters",
+      { zoneId, status: p.status, search: p.search.trim(), sort: toSort(p.sort, METER_SORTS) },
+      signal,
+    )
+  ).map(mapMeter);
 
 export const countZoneMeters = (zoneId: string, status?: MeterStatus, signal?: AbortSignal) =>
-  fetchCount("/meters", { zoneId: eq(zoneId), status: eq(status) }, signal);
+  getCount("/meters", { zoneId, status }, signal);
 
-export const getMeter = (meterId: string, signal?: AbortSignal) =>
-  fetchOne<Meter>(`/meters/${encodeURIComponent(meterId)}`, signal);
+export const getMeter = (meterId: string, signal?: AbortSignal) => getMeterByNumber(meterId, signal);
 
-export const getMetersByOwner = (ownerId: string, signal?: AbortSignal) =>
-  fetchAll<Meter>(
-    "/meters",
-    { where: { ownerId: eq(ownerId) }, sort: { field: "id", direction: "asc" } },
-    signal,
-  );
+export const getMetersByOwner = async (ownerId: string, signal?: AbortSignal): Promise<Meter[]> =>
+  (await getAll<MeterDto>("/meters", { ownerId, sort: "meterNumber" }, signal)).map(mapMeter);
 
-// Meters that report readings (for the report's meter filter).
-export const getZoneActiveMeters = (zoneId: string, signal?: AbortSignal) =>
-  fetchAll<Meter>(
-    "/meters",
-    {
-      where: { zoneId: eq(zoneId), status: eq("Active") },
-      sort: { field: "id", direction: "asc" },
-    },
-    signal,
-  );
+export const getZoneActiveMeters = async (zoneId: string, signal?: AbortSignal): Promise<Meter[]> =>
+  (await getAll<MeterDto>("/meters", { zoneId, status: "Active", sort: "meterNumber" }, signal)).map(mapMeter);
 
-export const getMeterReadingsPage = (
+// All readings of a meter (up to two years back from the newest one), cached so that
+// paging and sorting the readings table does not reload them.
+const readingsCache = new Map<string, Promise<MeterReading[]>>();
+
+async function loadAllReadings(meterId: string, signal?: AbortSignal): Promise<MeterReading[]> {
+  const meter = await getMeterByNumber(meterId, signal);
+  const last = meterLastDate(meter);
+  if (!last) return [];
+  const twoYearsBack = shiftDate(last, -730);
+  const from = meter.installedDate > twoYearsBack ? meter.installedDate : twoYearsBack;
+  return getMeterDailyReadings(meterId, from, last, signal, meter.zoneId);
+}
+
+function allReadings(meterId: string, signal?: AbortSignal) {
+  let rows = readingsCache.get(meterId);
+  if (!rows) {
+    rows = loadAllReadings(meterId, signal);
+    readingsCache.set(meterId, rows);
+    rows.catch(() => readingsCache.delete(meterId));
+  }
+  return rows;
+}
+
+// The readings table pages in the browser: the API returns a date range, not pages.
+export async function getMeterReadingsPage(
   meterId: string,
   page: number,
   pageSize: number,
   sort: SortState,
   signal?: AbortSignal,
-) =>
-  fetchPage<MeterReading>(
-    "/meterReadings",
-    { page, perPage: pageSize, sort, where: { meterId: eq(meterId) } },
-    signal,
+): Promise<Paginated<MeterReading>> {
+  const rows = [...(await allReadings(meterId, signal))];
+  const key = sort.field as keyof MeterReading;
+  const dir = sort.direction === "desc" ? -1 : 1;
+  rows.sort((a, b) => (a[key] < b[key] ? -dir : a[key] > b[key] ? dir : 0));
+  const start = (page - 1) * pageSize;
+  return toPaginated(
+    { items: rows.slice(start, start + pageSize), page, pageSize, totalCount: rows.length },
+    (r) => r,
   );
+}
 
-// The latest `days` readings of a meter, oldest first.
+// The last `days` days up to the meter's newest reading, oldest first.
 export async function getLatestMeterReadings(
   meterId: string,
   days: number,
   signal?: AbortSignal,
 ): Promise<MeterReading[]> {
-  const page = await fetchPage<MeterReading>(
-    "/meterReadings",
-    {
-      where: { meterId: eq(meterId) },
-      sort: { field: "date", direction: "desc" },
-      perPage: days,
-    },
-    signal,
-  );
-  return [...page.data].reverse();
+  const meter = await getMeterByNumber(meterId, signal);
+  const last = meterLastDate(meter);
+  if (!last) return [];
+  return getMeterDailyReadings(meterId, shiftDate(last, -(days - 1)), last, signal, meter.zoneId);
 }
 
-export const getMeterReadingsInRange = (
-  meterId: string,
-  from: string,
-  to: string,
-  signal?: AbortSignal,
-) =>
-  fetchAll<MeterReading>(
-    "/meterReadings",
-    {
-      where: { meterId: eq(meterId), date: { gte: from, lte: to } },
-      sort: { field: "date", direction: "asc" },
-    },
-    signal,
-  );
+export const getMeterReadingsInRange = (meterId: string, from: string, to: string, signal?: AbortSignal) =>
+  getMeterDailyReadings(meterId, from, to, signal);

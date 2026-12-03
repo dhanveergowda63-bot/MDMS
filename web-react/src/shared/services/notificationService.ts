@@ -1,5 +1,8 @@
 import API from "../../services/http";
-import { eq, fetchAll, fetchCount, fetchPage } from "../../services/query";
+import { V1, getCount, getJson } from "../../services/api";
+import type { PagedResult } from "../../services/api";
+import { mapNotification } from "../../features/end-user/services/notificationService";
+import type { NotificationDto } from "../../features/end-user/services/notificationService";
 
 // Any user's notification, as shown in the header bell.
 export interface BellNotification {
@@ -13,18 +16,18 @@ export interface BellNotification {
 }
 
 // The newest `count` notifications of a user.
-export const getLatestNotifications = async (userId: string, count: number, signal?: AbortSignal) =>
-  (
-    await fetchPage<BellNotification>(
-      "/notifications",
-      { perPage: count, sort: { field: "createdAt", direction: "desc" }, where: { userId: eq(userId) } },
-      signal,
-    )
-  ).data;
+export const getLatestNotifications = async (
+  userId: string,
+  count: number,
+  signal?: AbortSignal,
+): Promise<BellNotification[]> =>
+  (await getJson<PagedResult<NotificationDto>>("/notifications", { userId, pageSize: count }, signal)).items.map(
+    mapNotification(userId),
+  );
 
 // Counted by the server; nothing is downloaded.
 export const getUnreadNotificationCount = (userId: string, signal?: AbortSignal) =>
-  fetchCount("/notifications", { userId: eq(userId), read: eq(false) }, signal);
+  getCount("/notifications", { userId, unread: true }, signal);
 
 // Sent on `window` after notifications are marked read, so the bell and the
 // Alerts page both reload, wherever the change was made.
@@ -38,19 +41,15 @@ export function onNotificationsChanged(onChange: () => void): () => void {
 }
 
 // Saves the read state on the server, so it stays read after a refresh.
+// Agreed contract (write endpoints, not in the API yet): POST /notifications/{id}/read -> 204.
 export async function markNotificationRead(id: string): Promise<void> {
-  await API.patch(`/notifications/${encodeURIComponent(id)}`, { read: true });
+  await API.post(`${V1}/notifications/${encodeURIComponent(id)}/read`);
   announceChange();
 }
 
-// JSON Server has no "update many", so each unread notification is updated (in parallel).
+// Agreed contract: POST /notifications/read-all?userId= -> { updated: number }.
 export async function markAllNotificationsRead(userId: string): Promise<number> {
-  const unread = await fetchAll<BellNotification>("/notifications", {
-    where: { userId: eq(userId), read: eq(false) },
-  });
-  await Promise.all(
-    unread.map((n) => API.patch(`/notifications/${encodeURIComponent(n.id)}`, { read: true })),
-  );
+  const res = await API.post<{ updated: number }>(`${V1}/notifications/read-all`, null, { params: { userId } });
   announceChange();
-  return unread.length;
+  return res.data.updated;
 }

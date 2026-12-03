@@ -6,6 +6,8 @@ public sealed record ZoneDto
     public string Name {get;init;} = string.Empty;
     public string Location {get;init;} = string.Empty;
     public string Pincode {get;init;} = string.Empty;
+    public decimal Latitude {get;init;}
+    public decimal Longitude {get;init;}
     public string? Description {get;init;}
     public int? AdminId {get;init;}
     public string? AdminName {get;init;}

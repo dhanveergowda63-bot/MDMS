@@ -3,6 +3,7 @@
     <Project Path="backend/Mdms.Api/Mdms.Api.csproj" />
     <Project Path="backend/Mdms.Contracts/Mdms.Contracts.csproj" />
     <Project Path="backend/Mdms.Data/Mdms.Data.csproj" />
+    <Project Path="backend/Mdms.Messaging/Mdms.Messaging.csproj" />
     <Project Path="backend/Mdms.Security/Mdms.Security.csproj" />
   </Folder>
 </Solution>

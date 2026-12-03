@@ -1,7 +1,4 @@
-import API from "../../../services/http";
+import { getJson } from "../../../services/api";
 import type { EnterpriseSettings } from "../types/enterprise";
 
-export const getEnterpriseSettings = async () => {
-  const res = await API.get<EnterpriseSettings>("/enterpriseSettings");
-  return res.data;
-};
+export const getEnterpriseSettings = () => getJson<EnterpriseSettings>("/enterprise-settings");

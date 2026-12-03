@@ -8,26 +8,30 @@ A web app for an electricity provider to manage smart-meter data across three le
 | **Zone admin** | Runs one zone (e.g. Mangalore) | Manage the zone's meters and customers, reports, alerts, settings |
 | **Enterprise** | Runs all zones | Manage zones, view meters, users, alerts and audit logs everywhere |
 
-**Built with:** React 19 · TypeScript · Vite · React Router · Axios · Recharts · JSON Server (mock back end)
+**Built with:** React 19 · TypeScript · Vite · React Router · Axios · Recharts · ASP.NET Core 10 · EF Core · PostgreSQL
 
-> **Phase 1:** the app is read-only. Pages load data from JSON Server; forms validate but do not save, and there is no real login yet.
+> **Phase 1:** the app is read-only. Pages load data from the C# API; forms validate but do not save, and there is no real login yet.
 
 ---
 
 ## Quick start
 
-**You need:** [Node.js](https://nodejs.org) 20.19+ or 22.12+ (LTS recommended) and Git.
+**You need:** [Node.js](https://nodejs.org) 20.19+ or 22.12+, the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Git.
 
 ```bash
-# 1. Get the code and install packages
+# 1. Get the code
 git clone https://github.com/dhanveergowda63-bot/MDMS.git
-cd MDMS/web-react
+cd MDMS
+
+# 2. Point the API at a database: copy .env.example to .env (git-ignored) and set ConnectionStrings__Mdms
+cp .env.example .env
+
+# 3. Start the API (keep this terminal open)
+dotnet run --project backend/Mdms.Api
+
+# 4. In a second terminal, start the React app
+cd web-react
 npm install
-
-# 2. Start the data server (keep this terminal open)
-npm run server
-
-# 3. In a second terminal, start the app
 npm run dev
 ```
 
@@ -35,10 +39,23 @@ Open **http://localhost:5173** and use the **role links** under the login form t
 
 | Runs on | What | Started with |
 |---|---|---|
-| http://localhost:3000 | Data server (JSON Server, `db.json`) | `npm run server` |
+| http://localhost:5184 | The C# API (`/scalar` for the API docs) | `dotnet run --project backend/Mdms.Api` |
 | http://localhost:5173 | The React app | `npm run dev` |
 
-Both must be running at the same time. The app reads its data from port 3000 (see `web-react/src/services/http.ts`).
+### Which database the API uses
+
+One value decides it: `ConnectionStrings__Mdms` in the repo-root `.env`. Change it and restart the API. The startup log prints `Database: <host>/<db>` so you can see which one is in use.
+
+| Database | Value |
+|---|---|
+| Shared cloud DB (Prisma Postgres) | the URL from the team's password manager, pasted as is: `postgres://USER:PASSWORD@pooled.db.prisma.io:5432/postgres?sslmode=require` |
+| Your local PostgreSQL | `Host=localhost;Port=5432;Database=mdms;Username=mdms;Password=...` |
+
+- Both formats work: a `postgres://` URL or an Npgsql `Host=...;` string.
+- For `*.prisma.io` the API keeps at most 3 connections and requires SSL: the free tier is shared by the whole team (200k queries a month), so stop the API when you are not using it.
+- `.env` is git-ignored. Never commit it or paste the cloud URL in chats or screenshots.
+- A real environment variable or `dotnet user-secrets` value also works; a real env var wins over `.env`, and `.env` wins over user-secrets.
+- `dotnet ef` reads the same `.env`. Only Alex applies migrations to the shared cloud DB.
 
 ---
 
@@ -49,7 +66,7 @@ Run these from `web-react/`.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the app with hot reload |
-| `npm run server` | Start JSON Server on port 3000 |
+| `npm run server` | Start the old JSON Server mock on port 3000 (not used by the app any more) |
 | `npm run seed` | Rebuild `db.json` from the data script — see [web-react/scripts/README.md](web-react/scripts/README.md) |
 | `npm run build` | Type-check and build for production into `dist/` |
 | `npm run preview` | Serve the production build locally |

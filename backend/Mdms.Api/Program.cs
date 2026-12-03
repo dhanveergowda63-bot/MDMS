@@ -13,6 +13,8 @@ using Mdms.Data;
 using Mdms.Security;
 using Scalar.AspNetCore;
 
+// Before the builder: .env values become env vars, which override appsettings and user-secrets.
+DotEnvFile.Load();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -33,6 +35,9 @@ builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 
 var app = builder.Build();
+// Which database this run talks to (host/db only), so local vs cloud is never a guess.
+app.Logger.LogInformation("Database: {Database}",
+    MdmsConnectionString.Describe(MdmsConnectionString.Normalize(builder.Configuration.GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName)!)));
 if(args.Contains("--seed"))
 {
     await SeedDatabase.RunAsync(app);

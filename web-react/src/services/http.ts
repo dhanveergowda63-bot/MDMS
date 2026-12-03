@@ -2,7 +2,8 @@ import axios from "axios";
 import { getAccessToken } from "../shared/auth/session";
 
 const API = axios.create({
-  baseURL: "http://localhost:3000",
+  // The C# API (backend/Mdms.Api). Set VITE_API_URL in .env.local to point elsewhere.
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5184",
   headers: {
     "Content-Type": "application/json",
   },

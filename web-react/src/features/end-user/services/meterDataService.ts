@@ -1,4 +1,5 @@
-import { eq, fetchPage } from "../../../services/query";
+import { shiftDate } from "../../../services/api";
+import { getMeterDailyReadings, meterLastDate } from "../../../services/mdms";
 import type { Meter, MeterReading } from "../../../shared/types/models";
 import { addDays, daysInRange } from "../utils/dates";
 import { getCustomerMeters, getDailyReadings } from "./meterService";
@@ -9,13 +10,13 @@ export interface MeterDataContext {
   lastDate: string | null; // newest reading
 }
 
-const edgeReading = async (meterId: string, direction: "asc" | "desc", signal?: AbortSignal) => {
-  const page = await fetchPage<MeterReading>(
-    "/meterReadings",
-    { perPage: 1, sort: { field: "date", direction }, where: { meterId: eq(meterId) } },
-    signal,
-  );
-  return page.data[0]?.date ?? null;
+// The API has no "first reading" query: read back up to two years from the newest
+// reading (never before installation) and take the oldest day that came back.
+const firstReadingDate = async (meter: Meter, last: string, signal?: AbortSignal) => {
+  const twoYearsBack = shiftDate(last, -730);
+  const from = meter.installedDate > twoYearsBack ? meter.installedDate : twoYearsBack;
+  const rows = await getMeterDailyReadings(meter.id, from, last, signal, meter.zoneId);
+  return rows[0]?.date ?? null;
 };
 
 // The customer's meter and the dates its readings cover (limits for the date pickers).
@@ -26,10 +27,8 @@ export async function getMeterDataContext(
   const meters = await getCustomerMeters(customerId, signal);
   const meter = meters.find((m) => m.status === "Active") ?? meters[0];
   if (!meter) throw new Error("This customer has no meter yet.");
-  const [firstDate, lastDate] = await Promise.all([
-    edgeReading(meter.id, "asc", signal),
-    edgeReading(meter.id, "desc", signal),
-  ]);
+  const lastDate = meterLastDate(meter);
+  const firstDate = lastDate ? await firstReadingDate(meter, lastDate, signal) : null;
   return { meter, firstDate, lastDate };
 }
 
