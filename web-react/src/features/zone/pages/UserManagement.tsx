@@ -41,6 +41,7 @@ export default function UserManagement() {
   });
   const [viewing, setViewing] = useState<User | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<User | null>(null);
   const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
@@ -61,6 +62,7 @@ export default function UserManagement() {
 
   const rowActions: RowAction<User>[] = [
     { label: "View", onClick: setViewing },
+    { label: "Edit", onClick: setEditing },
     {
       label: (u) => (u.status === "Active" ? "Deactivate" : "Activate"),
       danger: (u) => u.status === "Active",
@@ -134,6 +136,14 @@ export default function UserManagement() {
       {viewing && <CustomerDetailsModal key={viewing.id} customer={viewing} onClose={() => setViewing(null)} />}
       {adding && (
         <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />
+      )}
+      {editing && (
+        <CustomerFormModal
+          key={editing.id}
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => setVersion((v) => v + 1)}
+        />
       )}
       <StatusChangeDialog
         target={statusTarget}

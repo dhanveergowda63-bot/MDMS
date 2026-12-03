@@ -4,31 +4,37 @@ import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useForm } from "../../../shared/hooks/useForm";
+import type { User } from "../../../shared/types/models";
 import { errorMessage } from "../../../shared/utils/format";
-import { createCustomer } from "../services/customerService";
+import { createCustomer, updateUser } from "../services/customerService";
 import { validateCustomerForm } from "../utils/validation";
 import type { CustomerFormValues } from "../types/zone";
 
 interface CustomerFormModalProps {
-  zoneName: string;
+  zoneName?: string; // shown when adding
+  user?: User; // edit mode when given (a customer, or a zone admin for the enterprise)
   onClose: () => void;
   onSaved: () => void; // reload the list
 }
 
 // There is no registration page: the zone admin creates customer accounts (POST /users).
-export default function CustomerFormModal({ zoneName, onClose, onSaved }: CustomerFormModalProps) {
+// Edit: PUT /users/{id}.
+export default function CustomerFormModal({ zoneName, user, onClose, onSaved }: CustomerFormModalProps) {
   const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
+  const editing = user !== undefined;
+  const noun = user?.role === "zone_admin" ? "Zone admin" : "Customer";
   const { values, errors, setField, handleSubmit } = useForm<CustomerFormValues>(
-    { name: "", email: "", phone: "" },
+    { name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "" },
     validateCustomerForm,
   );
 
   const submit = handleSubmit(async (v) => {
     setSaving(true);
     try {
-      const created = await createCustomer({ name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() });
-      showToast(`Customer ${created.name} added.`, "success");
+      const body = { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() };
+      const saved = editing ? await updateUser(user.id, body) : await createCustomer(body);
+      showToast(`${noun} ${saved.name} ${editing ? "saved" : "added"}.`, "success");
       onSaved();
       onClose();
     } catch (error) {
@@ -42,12 +48,12 @@ export default function CustomerFormModal({ zoneName, onClose, onSaved }: Custom
     <Modal
       open
       onClose={onClose}
-      title="Add customer"
+      title={editing ? `Edit ${noun.toLowerCase()} ${user.id}` : "Add customer"}
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
           <Button variant="primary" type="submit" form="customer-form" disabled={saving}>
-            {saving ? "Adding…" : "Add customer"}
+            {saving ? "Saving…" : editing ? "Save changes" : "Add customer"}
           </Button>
         </>
       }
@@ -80,10 +86,12 @@ export default function CustomerFormModal({ zoneName, onClose, onSaved }: Custom
             autoComplete="off"
           />
         </div>
-        <p className="field__hint">
-          The customer is added to zone <strong>{zoneName}</strong> and sets a password from an email link (the
-          email comes in a later step). Assign meters from Meter Management.
-        </p>
+        {!editing && (
+          <p className="field__hint">
+            The customer is added to zone <strong>{zoneName}</strong> and sets a password from an email link (the
+            email comes in a later step). Assign meters from Meter Management.
+          </p>
+        )}
       </form>
     </Modal>
   );
