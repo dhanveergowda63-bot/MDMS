@@ -35,6 +35,7 @@ builder.Services.AddScoped<UserCommands>();
 builder.Services.AddScoped<ReadingQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
+builder.Services.AddScoped<AuditWriter>();
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.

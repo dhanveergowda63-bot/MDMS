@@ -1,3 +1,4 @@
+using Mdms.Api.Common;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Zones;
 using Mdms.Data;
@@ -10,6 +11,16 @@ namespace Mdms.Api.Features.Zones;
 
 public sealed class ZoneQueries(MdmsDbContext db, ICurrentUser user)
 {
+    private static readonly SortMap<ZoneDto> Sorts = new()
+    {
+        ["id"] = z => z.Id,
+        ["name"] = z => z.Name,
+        ["adminName"] = z => z.AdminName,
+        ["location"] = z => z.Location,
+        ["status"] = z => z.Status,
+        ["totalMeters"] = z => z.TotalMeters,
+        ["totalUsers"] = z => z.TotalUsers
+    };
     public IQueryable<ZoneDto> Project()
     {
         IQueryable<Zone> zones = db.Zones.AsNoTracking();
@@ -53,13 +64,7 @@ public sealed class ZoneQueries(MdmsDbContext db, ICurrentUser user)
 
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<ZoneDto> ordered = q.Sort switch
-        {
-            "-name" => query.OrderByDescending(z => z.Name),
-            "totalMeters" => query.OrderBy(z => z.TotalMeters),
-            "-totalMeters" => query.OrderByDescending(z => z.TotalMeters),
-            _ => query.OrderBy(z => z.Name)
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "name");
 
         var items = await ordered
             .ThenBy(z => z.Id)

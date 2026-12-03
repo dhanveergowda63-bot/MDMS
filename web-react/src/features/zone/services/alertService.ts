@@ -1,4 +1,4 @@
-import { getCount, getPage, toSort } from "../../../services/api";
+import { getCount, getPage, sortFields, toSort } from "../../../services/api";
 import { mapAlert } from "../../../services/mdms";
 import type { AlertDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
@@ -13,7 +13,15 @@ export interface AlertListParams {
   status: AlertStatus | "";
 }
 
-export const ALERT_SORTS = { createdAt: "createdAt", "-createdAt": "-createdAt" };
+export const ALERT_SORTS = sortFields({
+  id: "id",
+  meterId: "meterNumber",
+  type: "type",
+  severity: "severity",
+  status: "status",
+  zoneName: "zoneName",
+  createdAt: "createdAt",
+});
 
 export const getZoneAlerts = (zoneId: string, p: AlertListParams, signal?: AbortSignal) =>
   getPage(

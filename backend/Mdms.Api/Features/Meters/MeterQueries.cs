@@ -5,12 +5,24 @@ using Mdms.Data.Entities;
 using Mdms.Security.CurrentUser;
 using Mdms.Security.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Mdms.Api.Common;
 
 
 namespace Mdms.Api.Features.Meters;
 
 public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
 {
+    private static readonly SortMap<MeterDto> Sorts = new()
+    {
+        ["meterNumber"] = m => m.MeterNumber,
+        ["ownerName"] = m => m.OwnerName,
+        ["zoneName"] = m => m.ZoneName,
+        ["tariffCategory"] = m => m.TariffCategory,
+        ["status"] = m => m.Status,
+        ["installedOn"] = m => m.InstalledOn,
+        ["lastReadingKwh"] = m => m.LastReadingKwh ?? -1m,
+        ["lastReadingAt"] = m => m.LastReadingAt ?? new DateTimeOffset(1970, 1, 1, 0, 0, 0, TimeSpan.Zero),
+    };
     public IQueryable<MeterDto> Project()
     {
         IQueryable<Meter> meters = db.Meters.AsNoTracking();
@@ -72,14 +84,7 @@ public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
 
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<MeterDto> ordered = q.Sort switch
-        {
-            "-lastReadingAt" => query
-                .OrderBy(m => m.LastReadingAt == null)
-                .ThenByDescending(m => m.LastReadingAt),
-            "status" => query.OrderBy(m => m.Status),
-            _ => query.OrderBy(m => m.MeterNumber),
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "meterNumber");
 
         var items = await ordered
             .ThenBy(m => m.Id)

@@ -1,5 +1,5 @@
 import API from "../../../services/http";
-import { V1, getAll, getPage, toSort } from "../../../services/api";
+import { V1, getAll, getPage, sortFields, toSort } from "../../../services/api";
 import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
@@ -13,7 +13,18 @@ export interface CustomerListParams {
   status: UserStatus | "";
 }
 
-export const USER_SORTS = { name: "name", "-joinedOn": "-createdAt", "-createdAt": "-createdAt" };
+export const USER_SORTS = sortFields({
+  id: "id",
+  name: "name",
+  email: "email",
+  phone: "phone",
+  role: "role",
+  zoneId: "zoneId",
+  status: "status",
+  meterCount: "meterCount",
+  joinedOn: "createdAt",
+  createdAt: "createdAt",
+});
 
 export const getZoneCustomers = (zoneId: string, p: CustomerListParams, signal?: AbortSignal) =>
   getPage(

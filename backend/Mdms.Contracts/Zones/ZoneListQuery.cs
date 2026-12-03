@@ -9,6 +9,7 @@ public sealed class ZoneListQuery : PageQuery
     public string? Search {get; set;}
     [AllowedValues(null, "Active", "Deactivated")]
     public string? Status {get;set;}
-    [AllowedValues(null, "name", "-name", "totalMeters", "-totalMeters")]
+    // "field" or "-field"; an unknown field falls back to the default order.
+    [RegularExpression("^-?[A-Za-z]{1,40}$", ErrorMessage = "Sort must be a field name, optionally with a leading -.")]
     public string? Sort {get;set;}
 }

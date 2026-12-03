@@ -12,7 +12,8 @@ public sealed class AlertListQuery : PageQuery
     
     [MaxLength(100)]
     public string? Search {get;set;}
-    [AllowedValues(null, "-createdAt", "createdAt")]
+    // "field" or "-field"; an unknown field falls back to the default order.
+    [RegularExpression("^-?[A-Za-z]{1,40}$", ErrorMessage = "Sort must be a field name, optionally with a leading -.")]
     public string? Sort {get;set;}
     [AllowedValues(null, "Open", "Acknowledged", "Resolved")]
     public string? Status {get;set;}

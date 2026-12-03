@@ -1,3 +1,4 @@
+using Mdms.Api.Features.AuditLogs;
 using Mdms.Contracts.Auth;
 using Mdms.Data;
 using Mdms.Data.Entities;
@@ -16,7 +17,8 @@ public sealed class AuthController(
     MdmsDbContext db,
     IPasswordHasher hasher,
     LoginLockoutPolicy lockout,
-    IJwtTokenService jwt) : ControllerBase
+    IJwtTokenService jwt,
+    AuditWriter audit) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -30,12 +32,16 @@ public sealed class AuthController(
         if(user is null)
         {
             hasher.VerifyAgainstDummy(request.Password);
+            audit.Add("Login", "Session", null, null, AuditStatus.Failed);
+            await db.SaveChangesAsync(ct);
             return Unauthorized();
         }
 
         var lockoutState = new LockoutState(user.FailedLogins, user.LockedUntil);
         if (lockout.IsLocked(lockoutState) || user.Status != ActiveStatus.Active)
         {
+            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
+            await db.SaveChangesAsync(ct);
             return Unauthorized();
         }
         
@@ -45,6 +51,7 @@ public sealed class AuthController(
             var failedState = lockout.RegisterFailure(lockoutState);
             user.FailedLogins = failedState.FailedLogins;
             user.LockedUntil = failedState.LockedUntil;
+            audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Failed, user.UserId);
             await db.SaveChangesAsync(ct);
             return Unauthorized();
         }
@@ -52,6 +59,7 @@ public sealed class AuthController(
         user.FailedLogins = 0;
         user.LockedUntil = null;
         user.LastLoginAt = DateTimeOffset.UtcNow;
+        audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Success, user.UserId); 
         await db.SaveChangesAsync(ct);
 
         var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);

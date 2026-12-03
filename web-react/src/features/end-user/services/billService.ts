@@ -1,4 +1,4 @@
-import { getAll, getJson, getPage, toSort } from "../../../services/api";
+import { getAll, getJson, getPage, sortFields, toSort } from "../../../services/api";
 import type { PagedResult } from "../../../services/api";
 import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Bill, BillDay, BillStatus } from "../types/endUser";
@@ -28,7 +28,14 @@ interface BillDetailsDto {
   days: { day: string; meterNumber: string; readingKwh: number; consumptionKwh: number; cost: number }[];
 }
 
-const BILL_SORTS = { month: "month", "-month": "-month", "-paidOn": "-paidOn" };
+const BILL_SORTS = sortFields({
+  month: "month",
+  unitsKwh: "unitsKwh",
+  amount: "amount",
+  dueDate: "dueDate",
+  status: "status",
+  paidOn: "paidOn",
+});
 
 const mapBill = (b: BillDto): Bill => ({
   id: String(b.id),

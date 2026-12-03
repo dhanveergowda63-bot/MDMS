@@ -1,5 +1,5 @@
 import API from "../../../services/http";
-import { V1, getAll, getCount, getPage, shiftDate, toPaginated, toSort } from "../../../services/api";
+import { V1, getAll, getCount, getPage, shiftDate, sortFields, toPaginated, toSort } from "../../../services/api";
 import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate, resolveMeterId } from "../../../services/mdms";
 import type { MeterDto } from "../../../services/mdms";
 import type { Paginated, SortState } from "../../../shared/types/api";
@@ -14,7 +14,15 @@ export interface MeterListParams {
 }
 
 // React shows the meter number as the meter id.
-export const METER_SORTS = { id: "meterNumber", "-lastReadingAt": "-lastReadingAt", status: "status" };
+export const METER_SORTS = sortFields({
+  id: "meterNumber",
+  ownerName: "ownerName",
+  zoneName: "zoneName",
+  tariffCategory: "tariffCategory",
+  status: "status",
+  lastReadingKwh: "lastReadingKwh",
+  lastReadingAt: "lastReadingAt",
+});
 
 export const getZoneMeters = (zoneId: string, p: MeterListParams, signal?: AbortSignal) =>
   getPage(

@@ -1,3 +1,4 @@
+using Mdms.Api.Features.AuditLogs;
 using Mdms.Api.Features.Users;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
@@ -13,7 +14,7 @@ namespace Mdms.Api.Features.Meters;
 [ApiController]
 [Produces("application/json")]
 [Route("api/v1/meters")]
-public sealed class MetersController(MeterQueries queries, MdmsDbContext db, UserQueries users) : ControllerBase
+public sealed class MetersController(AuditWriter audit, MeterQueries queries, MdmsDbContext db, UserQueries users) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<MeterDto>>> List([FromQuery] MeterListQuery query, CancellationToken ct) =>
@@ -66,6 +67,7 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
             Status = MeterStatus.Active,
         };
         db.Meters.Add(meter);
+        audit.Add("Add meter", "Meter", number, owner.ZoneId);
         await db.SaveChangesAsync(ct);
 
         var created = await queries.GetAsync(meter.MeterId, ct);
@@ -80,8 +82,11 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
     {
         var ids = request.MeterIds.Distinct().ToList();
         
-        int mine = await queries.Project().CountAsync(m => ids.Contains(m.Id), ct);
-        if(mine != ids.Count)
+        var meters = await queries.Project()
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => new { m.MeterNumber, m.ZoneId })
+            .ToListAsync(ct);
+        if (meters.Count != ids.Count)
         {
             return NotFound();
         }
@@ -93,7 +98,12 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
             .ExecuteUpdateAsync(s => s
                 .SetProperty(m => m.Status, request.Status)
                 .SetProperty(m => m.DeactivatedAt, deactivatedAt), ct);
-    
+        string action = request.Status == MeterStatus.Active ? "Activate meter" : "Deactivate meter";
+        foreach (var m in meters)
+        {
+            audit.Add(action, "Meter", m.MeterNumber, m.ZoneId);
+        }
+        await db.SaveChangesAsync(ct);
         return Ok(new { updated });
     }
 
@@ -127,6 +137,7 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
         meter.Address = request.Address.Trim();
         meter.TariffCategory = request.TariffCategory;
         meter.InstalledOn = request.InstalledOn!.Value;
+        audit.Add("Update meter", "Meter", meter.MeterNumber, meter.ZoneId);
         await db.SaveChangesAsync(ct);
 
         return (await queries.GetAsync(id, ct))!;

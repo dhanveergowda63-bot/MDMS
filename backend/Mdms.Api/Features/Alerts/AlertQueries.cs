@@ -5,11 +5,22 @@ using Microsoft.EntityFrameworkCore;
 using Mdms.Data.Entities;
 using Mdms.Security.CurrentUser;
 using Mdms.Security.Authorization;
+using Mdms.Api.Common;
 
 namespace Mdms.Api.Features.Alerts;
 
 public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
 {
+    private static readonly SortMap<AlertDto> Sorts = new()
+    {
+        ["id"] = a => a.Id,
+        ["meterNumber"] = a => a.MeterNumber,
+        ["type"] = a => a.Type,
+        ["severity"] = a => a.Severity,
+        ["status"] = a => a.Status,
+        ["zoneName"] = a => a.ZoneName,
+        ["createdAt"] = a => a.CreatedAt
+    };
     public IQueryable<AlertDto> Project()
     {
         IQueryable<Alert> alerts = db.Alerts.AsNoTracking();
@@ -69,12 +80,7 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<AlertDto> ordered = q.Sort switch
-        {
-            "createdAt" => query
-                .OrderBy(a => a.CreatedAt),
-            _ => query.OrderByDescending(a => a.CreatedAt)
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "-createdAt");
 
         var items = await ordered
             .ThenBy(a => a.Id)

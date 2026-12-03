@@ -14,6 +14,7 @@ const statusOptions = [
 
 export default function ZoneMetersTab({ zoneId }: { zoneId: string }) {
   const table = useTableState({
+    urlPrefix: "meters.",
     sort: { field: "id", direction: "asc" },
     filters: { status: "" as MeterStatus | "" },
   });
