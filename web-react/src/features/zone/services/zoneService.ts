@@ -1,42 +1,35 @@
-import { eq, fetchAll, fetchOne, fetchPage } from "../../../services/query";
+import { getJson, shiftDate } from "../../../services/api";
+import { getLatestDataDate, getZoneDaily, mapZone } from "../../../services/mdms";
+import type { ZoneDto } from "../../../services/mdms";
 import type { Zone } from "../../../shared/types/models";
 import type { ZoneDailyConsumption, ZoneSettings } from "../types/zone";
 
-export const getZone = (zoneId: string, signal?: AbortSignal) =>
-  fetchOne<Zone>(`/zones/${encodeURIComponent(zoneId)}`, signal);
+export const getZone = async (zoneId: string, signal?: AbortSignal): Promise<Zone> =>
+  mapZone(await getJson<ZoneDto>(`/zones/${encodeURIComponent(zoneId)}`, undefined, signal));
 
-export const getZoneSettings = (zoneId: string, signal?: AbortSignal) =>
-  fetchOne<ZoneSettings>(`/zoneSettings/${encodeURIComponent(zoneId)}`, signal);
+export const getZoneSettings = async (zoneId: string, signal?: AbortSignal): Promise<ZoneSettings> => {
+  const s = await getJson<Omit<ZoneSettings, "id" | "zoneId">>(
+    `/zones/${encodeURIComponent(zoneId)}/settings`,
+    undefined,
+    signal,
+  );
+  return { ...s, id: zoneId, zoneId };
+};
 
-// The latest `days` days of zone consumption, oldest first.
+export const getZoneConsumptionInRange = async (
+  zoneId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<ZoneDailyConsumption[]> =>
+  (await getZoneDaily(zoneId, from, to, signal)).map((d) => ({ ...d, id: `${zoneId}-${d.date}`, zoneId }));
+
+// The last `days` days that have data, oldest first.
 export async function getLatestZoneConsumption(
   zoneId: string,
   days: number,
   signal?: AbortSignal,
 ): Promise<ZoneDailyConsumption[]> {
-  const page = await fetchPage<ZoneDailyConsumption>(
-    "/zoneDailyConsumption",
-    {
-      where: { zoneId: eq(zoneId) },
-      sort: { field: "date", direction: "desc" },
-      perPage: days,
-    },
-    signal,
-  );
-  return [...page.data].reverse();
+  const to = await getLatestDataDate(signal);
+  return getZoneConsumptionInRange(zoneId, shiftDate(to, -(days - 1)), to, signal);
 }
-
-export const getZoneConsumptionInRange = (
-  zoneId: string,
-  from: string,
-  to: string,
-  signal?: AbortSignal,
-) =>
-  fetchAll<ZoneDailyConsumption>(
-    "/zoneDailyConsumption",
-    {
-      where: { zoneId: eq(zoneId), date: { gte: from, lte: to } },
-      sort: { field: "date", direction: "asc" },
-    },
-    signal,
-  );

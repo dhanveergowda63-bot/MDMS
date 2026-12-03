@@ -1,12 +1,15 @@
 import { isAxiosError } from "axios";
 import API from "../../../services/http";
-import { eq, fetchAll } from "../../../services/query";
+import { getJson } from "../../../services/api";
+import type { PagedResult } from "../../../services/api";
+import { mapUser } from "../../../services/mdms";
+import type { UserDto } from "../../../services/mdms";
 import type { User } from "../../../shared/types/models";
 import type { ApiRole, AuthSession } from "../../../shared/auth/types";
 
 /**
  * "api": POST /api/v1/auth/login on the C# backend.
- * "mock": TEMPORARY dev-only login against JSON Server (any password) until the backend
+ * "mock": TEMPORARY dev-only login by email against GET /api/v1/users (any password) until the backend
  * login endpoint exists. Production builds always use "api". Set VITE_AUTH_MODE=api in
  * web-react/.env to use the real endpoint in dev.
  */
@@ -57,13 +60,14 @@ async function apiLogin(email: string, password: string): Promise<AuthSession> {
 }
 
 async function mockLogin(email: string): Promise<AuthSession> {
-  let users: User[];
+  let user: User | undefined;
   try {
-    users = await fetchAll<User>("/users", { where: { email: eq(email) } });
+    // Search matches parts of names and emails, so the exact email is picked here.
+    const res = await getJson<PagedResult<UserDto>>("/users", { search: email, pageSize: 20 });
+    user = res.items.map(mapUser).find((u) => u.email === email);
   } catch {
     throw new LoginError("network");
   }
-  const user = users[0];
   if (!user || user.status !== "Active") throw new LoginError("invalid");
 
   return {

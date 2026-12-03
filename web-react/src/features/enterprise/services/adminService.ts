@@ -1,13 +1,7 @@
-import { eq, fetchAll } from "../../../services/query";
+import { getAll } from "../../../services/api";
+import { mapUser } from "../../../services/mdms";
+import type { UserDto } from "../../../services/mdms";
 import type { User } from "../../../shared/types/models";
 
-// Zone admins, used to pick the admin in the zone form
-export const getZoneAdmins = (signal?: AbortSignal): Promise<User[]> =>
-  fetchAll<User>(
-    "/users",
-    {
-      where: { role: eq("zone_admin") },
-      sort: { field: "name", direction: "asc" },
-    },
-    signal,
-  );
+export const getZoneAdmins = async (signal?: AbortSignal): Promise<User[]> =>
+  (await getAll<UserDto>("/users", { role: "zone_admin", sort: "name" }, signal)).map(mapUser);

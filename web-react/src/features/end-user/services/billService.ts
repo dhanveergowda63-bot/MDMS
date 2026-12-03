@@ -1,4 +1,5 @@
-import { eq, fetchAll, fetchOne, fetchPage } from "../../../services/query";
+import { getAll, getJson, getPage, toSort } from "../../../services/api";
+import type { PagedResult } from "../../../services/api";
 import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Bill, BillDay, BillStatus } from "../types/endUser";
 
@@ -9,6 +10,44 @@ export interface BillListQuery {
   status?: BillStatus | ""; // "" means all statuses
 }
 
+interface BillDto {
+  id: number;
+  customerId: number;
+  customerName: string;
+  month: string; // first day of the month, "YYYY-MM-01"
+  unitsKwh: number;
+  amount: number;
+  generatedOn: string;
+  dueDate: string;
+  status: string;
+  paidOn: string | null;
+}
+
+interface BillDetailsDto {
+  bill: BillDto;
+  days: { day: string; meterNumber: string; readingKwh: number; consumptionKwh: number; cost: number }[];
+}
+
+const BILL_SORTS = { month: "month", "-month": "-month", "-paidOn": "-paidOn" };
+
+const mapBill = (b: BillDto): Bill => ({
+  id: String(b.id),
+  customerId: String(b.customerId),
+  zoneId: "", // not part of the bill API; no page reads it
+  month: b.month.slice(0, 7),
+  label: new Date(`${b.month}T00:00:00Z`).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }),
+  unitsKwh: b.unitsKwh,
+  amount: b.amount,
+  generatedOn: b.generatedOn,
+  dueDate: b.dueDate,
+  status: b.status as BillStatus,
+  paidOn: b.paidOn,
+});
+
 // One page of a customer's bills (Bills & Payments table).
 // Filtering, sorting and paging all happen on the server.
 export const getBills = (
@@ -16,14 +55,16 @@ export const getBills = (
   query: BillListQuery,
   signal?: AbortSignal,
 ): Promise<Paginated<Bill>> =>
-  fetchPage<Bill>(
+  getPage(
     "/bills",
     {
+      customerId,
+      status: query.status,
+      sort: toSort(query.sort ?? { field: "month", direction: "desc" }, BILL_SORTS),
       page: query.page,
-      perPage: query.perPage,
-      sort: query.sort ?? { field: "month", direction: "desc" },
-      where: { customerId: eq(customerId), status: eq(query.status) },
+      pageSize: query.perPage,
     },
+    mapBill,
     signal,
   );
 
@@ -33,51 +74,50 @@ export const getRecentBills = async (
   count: number,
   signal?: AbortSignal,
 ): Promise<Bill[]> => {
-  const page = await fetchPage<Bill>(
+  const res = await getJson<PagedResult<BillDto>>(
     "/bills",
-    {
-      perPage: count,
-      sort: { field: "month", direction: "desc" },
-      where: { customerId: eq(customerId) },
-    },
+    { customerId, sort: "-month", pageSize: count },
     signal,
   );
-  return [...page.data].reverse();
+  return res.items.map(mapBill).reverse();
 };
 
 // Bills that still have to be paid (outstanding balance).
-export const getUnpaidBills = (customerId: string, signal?: AbortSignal) =>
-  fetchAll<Bill>(
-    "/bills",
-    { where: { customerId: eq(customerId), status: { in: ["Pending", "Overdue"] } } },
-    signal,
-  );
+export const getUnpaidBills = async (customerId: string, signal?: AbortSignal): Promise<Bill[]> => {
+  const [pending, overdue] = await Promise.all([
+    getAll<BillDto>("/bills", { customerId, status: "Pending" }, signal),
+    getAll<BillDto>("/bills", { customerId, status: "Overdue" }, signal),
+  ]);
+  return [...pending, ...overdue].map(mapBill);
+};
 
 // The most recent payment, or null if the customer never paid.
 export const getLastPaidBill = async (
   customerId: string,
   signal?: AbortSignal,
 ): Promise<Bill | null> => {
-  const page = await fetchPage<Bill>(
+  const res = await getJson<PagedResult<BillDto>>(
     "/bills",
-    {
-      perPage: 1,
-      sort: { field: "paidOn", direction: "desc" },
-      where: { customerId: eq(customerId), status: eq("Paid") },
-    },
+    { customerId, status: "Paid", sort: "-paidOn", pageSize: 1 },
     signal,
   );
-  return page.data[0] ?? null;
+  return res.items[0] ? mapBill(res.items[0]) : null;
 };
 
+const getDetails = (billId: string, signal?: AbortSignal) =>
+  getJson<BillDetailsDto>(`/bills/${encodeURIComponent(billId)}`, undefined, signal);
+
 // A single bill (Bill details summary).
-export const getBill = (billId: string, signal?: AbortSignal) =>
-  fetchOne<Bill>(`/bills/${encodeURIComponent(billId)}`, signal);
+export const getBill = async (billId: string, signal?: AbortSignal) => mapBill((await getDetails(billId, signal)).bill);
 
 // Every day inside a bill, in date order (Bill details table).
-export const getBillDays = (billId: string, signal?: AbortSignal) =>
-  fetchAll<BillDay>(
-    "/billDays",
-    { where: { billId: eq(billId) }, sort: { field: "date", direction: "asc" } },
-    signal,
-  );
+export const getBillDays = async (billId: string, signal?: AbortSignal): Promise<BillDay[]> =>
+  (await getDetails(billId, signal)).days.map((d) => ({
+    id: `${billId}-${d.day}-${d.meterNumber}`,
+    billId,
+    meterId: d.meterNumber,
+    date: d.day,
+    readingKwh: d.readingKwh,
+    consumptionKwh: d.consumptionKwh,
+    cost: d.cost,
+  }));

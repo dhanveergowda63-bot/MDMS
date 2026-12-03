@@ -1,10 +1,9 @@
-import { eq, fetchPage } from "../../../services/query";
+import { getPage, toSort } from "../../../services/api";
+import { mapAlert } from "../../../services/mdms";
+import type { AlertDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
-import type {
-  Alert,
-  AlertSeverity,
-  AlertStatus,
-} from "../../../shared/types/models";
+import type { AlertSeverity, AlertStatus } from "../../../shared/types/models";
+import { ALERT_SORTS } from "../../zone/services/alertService";
 
 export interface AlertListParams {
   page: number;
@@ -16,20 +15,18 @@ export interface AlertListParams {
   zoneId: string; // "" = all zones
 }
 
-// Alerts from every zone, filtered, sorted and paged on the server.
 export const getAllAlerts = (p: AlertListParams, signal?: AbortSignal) =>
-  fetchPage<Alert>(
+  getPage(
     "/alerts",
     {
+      zoneId: p.zoneId,
+      severity: p.severity,
+      status: p.status,
+      search: p.search.trim(),
+      sort: toSort(p.sort, ALERT_SORTS),
       page: p.page,
-      perPage: p.pageSize,
-      sort: p.sort,
-      where: {
-        zoneId: eq(p.zoneId),
-        severity: eq(p.severity),
-        status: eq(p.status),
-      },
-      search: { term: p.search, fields: ["id", "meterId", "type", "zoneName"] },
+      pageSize: p.pageSize,
     },
+    (a: AlertDto) => mapAlert(a),
     signal,
   );

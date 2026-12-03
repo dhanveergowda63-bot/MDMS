@@ -1,15 +1,6 @@
-import { eq, fetchAll, fetchPage } from "../../../services/query";
-import type { Zone } from "../../../shared/types/models";
-
-interface DailyRow {
-  zoneId: string;
-  date: string;
-  totalKwh: number;
-}
-
-interface AlertRow {
-  zoneId: string;
-}
+import { getAll } from "../../../services/api";
+import { getAllZonesDaily, getLatestDataDate } from "../../../services/mdms";
+import type { AlertDto } from "../../../services/mdms";
 
 export interface ZoneMapStat {
   id: string;
@@ -30,22 +21,13 @@ export interface ZoneMapData {
 // and open critical alerts for each active zone.
 export async function getZoneMapStats(signal?: AbortSignal): Promise<ZoneMapData> {
   // "This month" = the newest month with readings, so the map is never empty.
-  const latest = await fetchPage<DailyRow>(
-    "/zoneDailyConsumption",
-    { perPage: 1, sort: { field: "date", direction: "desc" } },
-    signal,
-  );
-  const month = latest.data[0]?.date.slice(0, 7) ?? new Date().toISOString().slice(0, 7);
-
-  const [zones, days, alerts] = await Promise.all([
-    fetchAll<Zone>("/zones", { where: { status: eq("Active") } }, signal),
-    fetchAll<DailyRow>("/zoneDailyConsumption", { where: { date: { gte: `${month}-01` } } }, signal),
-    fetchAll<AlertRow>(
-      "/alerts",
-      { where: { severity: eq("Critical"), status: { ne: "Resolved" } } },
-      signal,
-    ),
+  const latest = await getLatestDataDate(signal);
+  const month = latest.slice(0, 7);
+  const [{ zones: allZones, rows: days }, alerts] = await Promise.all([
+    getAllZonesDaily(Number(latest.slice(8, 10)), signal), // the 1st of the month up to the latest day
+    getAll<AlertDto>("/alerts", { severity: "Critical", unresolved: true }, signal),
   ]);
+  const zones = allZones.filter((z) => z.status === "Active");
 
   return {
     month,
@@ -58,7 +40,7 @@ export async function getZoneMapStats(signal?: AbortSignal): Promise<ZoneMapData
         longitude: z.longitude as number,
         users: z.totalUsers,
         monthKwh: Math.round(days.filter((d) => d.zoneId === z.id).reduce((sum, d) => sum + d.totalKwh, 0)),
-        criticalAlerts: alerts.filter((a) => a.zoneId === z.id).length,
+        criticalAlerts: alerts.filter((a) => String(a.zoneId) === z.id).length,
       })),
   };
 }

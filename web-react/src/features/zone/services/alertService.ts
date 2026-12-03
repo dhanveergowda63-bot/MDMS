@@ -1,6 +1,8 @@
-import { eq, fetchCount, fetchPage } from "../../../services/query";
+import { getCount, getPage, toSort } from "../../../services/api";
+import { mapAlert } from "../../../services/mdms";
+import type { AlertDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
-import type { Alert, AlertSeverity, AlertStatus } from "../../../shared/types/models";
+import type { AlertSeverity, AlertStatus } from "../../../shared/types/models";
 
 export interface AlertListParams {
   page: number;
@@ -11,19 +13,24 @@ export interface AlertListParams {
   status: AlertStatus | "";
 }
 
+export const ALERT_SORTS = { createdAt: "createdAt", "-createdAt": "-createdAt" };
+
 export const getZoneAlerts = (zoneId: string, p: AlertListParams, signal?: AbortSignal) =>
-  fetchPage<Alert>(
+  getPage(
     "/alerts",
     {
+      zoneId,
+      severity: p.severity,
+      status: p.status,
+      search: p.search.trim(),
+      sort: toSort(p.sort, ALERT_SORTS),
       page: p.page,
-      perPage: p.pageSize,
-      sort: p.sort,
-      where: { zoneId: eq(zoneId), severity: eq(p.severity), status: eq(p.status) },
-      search: { term: p.search, fields: ["id", "meterId", "type"] },
+      pageSize: p.pageSize,
     },
+    (a: AlertDto) => mapAlert(a),
     signal,
   );
 
-// Pending = not resolved yet (Open or Acknowledged).
+// Open and Acknowledged alerts.
 export const countPendingAlerts = (zoneId: string, signal?: AbortSignal) =>
-  fetchCount("/alerts", { zoneId: eq(zoneId), status: { ne: "Resolved" } }, signal);
+  getCount("/alerts", { zoneId, unresolved: true }, signal);

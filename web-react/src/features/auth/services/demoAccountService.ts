@@ -1,6 +1,7 @@
-import { eq, fetchAll } from "../../../services/query";
+import { getAll } from "../../../services/api";
+import { mapUser, mapZone } from "../../../services/mdms";
+import type { UserDto, ZoneDto } from "../../../services/mdms";
 import type { DemoAccount } from "../../../shared/session/demoAccounts";
-import type { User, Zone } from "../../../shared/types/models";
 
 export interface ZoneDemoAccount extends DemoAccount {
   zoneName: string;
@@ -8,8 +9,8 @@ export interface ZoneDemoAccount extends DemoAccount {
 
 export async function getZoneDemoAccounts(signal?: AbortSignal): Promise<ZoneDemoAccount[]> {
   const [zones, users] = await Promise.all([
-    fetchAll<Zone>("/zones", { sort: { field: "name", direction: "asc" } }, signal),
-    fetchAll<User>("/users", { where: { role: eq("zone_admin") } }, signal),
+    getAll<ZoneDto>("/zones", { sort: "name" }, signal).then((rows) => rows.map(mapZone)),
+    getAll<UserDto>("/users", { role: "zone_admin" }, signal).then((rows) => rows.map(mapUser)),
   ]);
 
   return zones.map((zone) => {

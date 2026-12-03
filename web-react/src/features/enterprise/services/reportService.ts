@@ -1,5 +1,4 @@
-import { fetchAll, fetchPage } from "../../../services/query";
-import type { Zone } from "../../../shared/types/models";
+import { getAllZonesDaily } from "../../../services/mdms";
 import { formatShortDate } from "../../../shared/utils/format";
 
 export type ComparePeriod = "7d" | "4w" | "12w";
@@ -19,12 +18,6 @@ export interface ZoneComparison {
   rows: ComparisonRow[];
 }
 
-interface DailyRow {
-  zoneId: string;
-  date: string;
-  totalKwh: number;
-}
-
 const DAY_MS = 86_400_000;
 const toTime = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`);
 const shiftDays = (isoDate: string, days: number) =>
@@ -37,28 +30,8 @@ export async function getZoneComparison(
 ): Promise<ZoneComparison> {
   const { days, bucket } = periodConfig[period];
 
-  const latest = await fetchPage<DailyRow>(
-    "/zoneDailyConsumption",
-    { perPage: 1, sort: { field: "date", direction: "desc" } },
-    signal,
-  );
-  if (latest.data.length === 0) return { zones: [], rows: [] };
-
-  const to = latest.data[0].date;
-  const from = shiftDays(to, -(days - 1));
-
-  const [daily, zoneList] = await Promise.all([
-    fetchAll<DailyRow>(
-      "/zoneDailyConsumption",
-      { where: { date: { gte: from, lte: to } } },
-      signal,
-    ),
-    fetchAll<Zone>(
-      "/zones",
-      { sort: { field: "name", direction: "asc" } },
-      signal,
-    ),
-  ]);
+  const { from, zones: zoneList, rows: daily } = await getAllZonesDaily(days, signal);
+  if (daily.length === 0) return { zones: [], rows: [] };
 
   const rows: ComparisonRow[] = Array.from(
     { length: days / bucket },

@@ -1,5 +1,7 @@
-import { eq, fetchAll, fetchPage } from "../../../services/query";
-import type { Condition } from "../../../services/query";
+import { getAll, getPage, toSort } from "../../../services/api";
+import type { Params } from "../../../services/api";
+import { mapUser } from "../../../services/mdms";
+import type { UserDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
 import type { User } from "../../../shared/types/models";
 
@@ -27,64 +29,52 @@ export interface AuditLogParams {
   to: string; // yyyy-mm-dd or ""
 }
 
-// Turns the two date inputs into a range condition on the ISO timestamp.
-const timestampRange = (from: string, to: string): Condition | undefined => {
-  if (!from && !to) return undefined;
-  const range: Condition = {};
-  if (from) range.gte = `${from}T00:00:00.000Z`;
-  if (to) range.lte = `${to}T23:59:59.999Z`;
-  return range;
-};
+interface AuditLogDto {
+  id: number;
+  loggedAt: string;
+  userId: number | null;
+  userName: string | null;
+  role: string | null;
+  zoneId: number | null;
+  actionType: string;
+  resourceType: string;
+  resourceId: string | null;
+  status: string;
+}
+
+const AUDIT_SORTS = { timestamp: "loggedAt", "-timestamp": "-loggedAt" };
+
+const mapAuditLog = (l: AuditLogDto): AuditLog => ({
+  id: String(l.id),
+  timestamp: l.loggedAt,
+  userId: l.userId === null ? "" : String(l.userId),
+  userName: l.userName ?? "Unknown user",
+  role: l.role ?? "",
+  action: l.actionType,
+  resource: l.resourceId ? `${l.resourceType} ${l.resourceId}` : l.resourceType,
+  status: l.status as AuditStatus,
+});
+
+// from / to are calendar days in India time, both included (the API does the same).
+const filters = (p: Omit<AuditLogParams, "page" | "pageSize">): Params => ({
+  userId: p.userId,
+  status: p.status,
+  from: p.from,
+  to: p.to,
+  search: p.search.trim(),
+  sort: toSort(p.sort, AUDIT_SORTS),
+});
 
 export const getAuditLogs = (p: AuditLogParams, signal?: AbortSignal) =>
-  fetchPage<AuditLog>(
-    "/auditLogs",
-    {
-      page: p.page,
-      perPage: p.pageSize,
-      sort: p.sort,
-      where: {
-        userId: eq(p.userId),
-        status: eq(p.status),
-        timestamp: timestampRange(p.from, p.to),
-      },
-      search: {
-        term: p.search,
-        fields: ["id", "userName", "action", "resource"],
-      },
-    },
-    signal,
-  );
+  getPage("/audit-logs", { ...filters(p), page: p.page, pageSize: p.pageSize }, mapAuditLog, signal);
 
-// Every entry matching the filters (no paging), for Export CSV and PDF.
-export const getAllAuditLogs = (
-  p: Omit<AuditLogParams, "page" | "pageSize">,
-  signal?: AbortSignal,
-) =>
-  fetchAll<AuditLog>(
-    "/auditLogs",
-    {
-      sort: p.sort,
-      where: {
-        userId: eq(p.userId),
-        status: eq(p.status),
-        timestamp: timestampRange(p.from, p.to),
-      },
-      search: {
-        term: p.search,
-        fields: ["id", "userName", "action", "resource"],
-      },
-    },
-    signal,
-  );
+export const getAllAuditLogs = async (p: Omit<AuditLogParams, "page" | "pageSize">, signal?: AbortSignal) =>
+  (await getAll<AuditLogDto>("/audit-logs", filters(p), signal)).map(mapAuditLog);
 
-// People who can appear in the log (admins), for the user filter.
-export const getAuditUsers = (signal?: AbortSignal) =>
-  fetchAll<User>(
-    "/users",
-    {
-      where: { role: { in: ["zone_admin", "enterprise"] } },
-      sort: { field: "name", direction: "asc" },
-    },
-    signal,
-  );
+export async function getAuditUsers(signal?: AbortSignal): Promise<User[]> {
+  const [admins, enterprise] = await Promise.all([
+    getAll<UserDto>("/users", { role: "zone_admin", sort: "name" }, signal),
+    getAll<UserDto>("/users", { role: "enterprise", sort: "name" }, signal),
+  ]);
+  return [...admins, ...enterprise].map(mapUser).sort((a, b) => a.name.localeCompare(b.name));
+}
