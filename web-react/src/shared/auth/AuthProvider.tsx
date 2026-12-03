@@ -4,7 +4,7 @@ import { setUnauthorizedHandler } from "../../services/http";
 import { login as loginRequest } from "../../features/auth/services/authService";
 import { AuthContext } from "./auth-context";
 import type { AuthContextValue } from "./auth-context";
-import { clearSession, loadSession, saveSession } from "./session";
+import { clearSession, loadSession, replaceSession, saveSession } from "./session";
 import type { AuthSession } from "./types";
 
 // setTimeout cannot wait longer than this.
@@ -33,6 +33,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return next;
   }, []);
 
+  const updateUser = useCallback((changes: Pick<AuthSession["user"], "name">) => {
+    setSession((current) => {
+      if (!current) return current;
+      const next = { ...current, user: { ...current.user, ...changes } };
+      replaceSession(next);
+      return next;
+    });
+  }, []);
+
   // Sign out when the token expires; RequireAuth then sends the user to Login.
   useEffect(() => {
     if (!session) return;
@@ -55,8 +64,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user: session?.user ?? null, signedOutByUser, login, logout }),
-    [session, signedOutByUser, login, logout],
+    () => ({ user: session?.user ?? null, signedOutByUser, login, logout, updateUser }),
+    [session, signedOutByUser, login, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

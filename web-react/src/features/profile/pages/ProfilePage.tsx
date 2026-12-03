@@ -35,7 +35,7 @@ export default function ProfilePage() {
 
   const data = useApi(
     async (signal) => {
-      const [user, prefs] = await Promise.all([getProfile(account.id, signal), getNotificationDefaults(signal)]);
+      const [user, prefs] = await Promise.all([getProfile(signal), getNotificationDefaults(signal)]);
       return { user, prefs };
     },
     `profile:${account.id}`,
