@@ -1,0 +1,26 @@
+@model PagerViewModel
+@if (Model.TotalCount > 0)
+{
+    <nav class="pager" aria-label="Pages">
+        <span class="pager__summary">Showing @Model.From–@Model.To of @Format.Number(Model.TotalCount)</span>
+        <div class="pager__links">
+            @if (Model.Page > 1)
+            {
+                <a class="pager__link" href="@UrlState.With(Context.Request, ("page", (Model.Page - 1).ToString()))">‹ Previous</a>
+            }
+            else
+            {
+                <span class="pager__link pager__link--disabled" aria-disabled="true">‹ Previous</span>
+            }
+            <span class="pager__current">Page @Model.Page of @Model.TotalPages</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="pager__link" href="@UrlState.With(Context.Request, ("page", (Model.Page + 1).ToString()))">Next ›</a>
+            }
+            else
+            {
+                <span class="pager__link pager__link--disabled" aria-disabled="true">Next ›</span>
+            }
+        </div>
+    </nav>
+}

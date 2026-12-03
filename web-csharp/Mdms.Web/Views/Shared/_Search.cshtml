@@ -1,0 +1,8 @@
+@model (string? Value, string Placeholder)
+<label class="field field--compact field--grow">
+    <span class="field__label">Search</span>
+    <span class="search">
+        <input class="field__input" type="search" name="search" value="@Model.Value" placeholder="@Model.Placeholder" maxlength="100" />
+        <button type="submit" class="btn btn--secondary btn--sm">Search</button>
+    </span>
+</label>

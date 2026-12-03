@@ -1,0 +1,40 @@
+@using Mdms.Contracts.Users
+@model (IReadOnlyList<UserDto> Users, bool ShowRoleAndZone, string? Sort)
+<div class="table-wrap">
+    <table class="table">
+        <caption class="sr-only">Users</caption>
+        <thead>
+            <tr>
+                <partial name="_SortHeader" model='("Name", "name", Model.Sort)' />
+                <th scope="col">Email</th>
+                <th scope="col">Phone</th>
+                @if (Model.ShowRoleAndZone)
+                {
+                    <th scope="col">Role</th>
+                    <th scope="col">Zone</th>
+                }
+                <th scope="col" class="num">Meters</th>
+                <partial name="_SortHeader" model='("Joined", "-createdAt", Model.Sort)' />
+                <th scope="col">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr>
+                    <td><strong>@u.Name</strong></td>
+                    <td>@u.Email</td>
+                    <td>@(u.Phone ?? Format.Empty)</td>
+                    @if (Model.ShowRoleAndZone)
+                    {
+                        <td>@Roles.Label(u.Role)</td>
+                        <td>@(u.ZoneName ?? Format.Empty)</td>
+                    }
+                    <td class="num">@u.MeterCount</td>
+                    <td>@Format.Date(u.CreatedAt)</td>
+                    <td><partial name="_StatusBadge" model="u.Status" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

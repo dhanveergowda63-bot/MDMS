@@ -1,0 +1,43 @@
+@model Mdms.Web.ViewModels.Zone.ZoneMeterDetailsViewModel
+@{
+    var m = Model.Meter;
+    ViewData["Title"] = $"Meter {m.MeterNumber}";
+}
+<a class="btn btn--ghost back-link" href="/zone/meters">@Icons.Svg("arrow-left", 16) Back to meters</a>
+<partial name="_PageHeader" model='($"Meter {m.MeterNumber}", $"{m.Address} · {m.ZoneName}")' />
+
+<div class="grid grid--2">
+    <section class="card">
+        <h2 class="card__title">Meter</h2>
+        <dl class="details">
+            <div><dt>Status</dt><dd><partial name="_StatusBadge" model="m.Status" /></dd></div>
+            <div><dt>Tariff</dt><dd>@m.TariffCategory</dd></div>
+            <div><dt>Installed</dt><dd>@Format.Date(m.InstalledOn)</dd></div>
+            <div><dt>Last reading</dt><dd>@Format.Kwh(m.LastReadingKwh, 2)</dd></div>
+            <div><dt>Read at</dt><dd>@Format.DateTime(m.LastReadingAt)</dd></div>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Owner</h2>
+        <dl class="details">
+            <div><dt>Name</dt><dd>@Model.Owner.Name</dd></div>
+            <div><dt>Email</dt><dd>@Model.Owner.Email</dd></div>
+            <div><dt>Phone</dt><dd>@(Model.Owner.Phone ?? Format.Empty)</dd></div>
+            <div><dt>Status</dt><dd><partial name="_StatusBadge" model="Model.Owner.Status" /></dd></div>
+            <div><dt>Meters owned</dt><dd>@string.Join(", ", Model.OwnerMeters.Select(x => x.MeterNumber))</dd></div>
+        </dl>
+    </section>
+</div>
+
+<section class="card">
+    <h2 class="card__title">Alerts for this meter</h2>
+    @if (Model.Alerts.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No alerts", "This meter has no alerts.", "bell")' />
+    }
+    else
+    {
+        <partial name="_AlertTable" model='(Model.Alerts, false, (string?)null)' />
+    }
+</section>

@@ -1,0 +1,12 @@
+@model string
+@{
+    ViewData["Title"] = "Check your email";
+}
+<div class="auth-icon" aria-hidden="true">@Icons.Svg("mail", 28)</div>
+<h1 class="auth-card__title">Check your email</h1>
+@* Same wording whether or not the email exists, so the page never reveals which emails are registered. *@
+<p class="auth-message">If an account exists for <strong>@Model</strong>, we've sent a link to reset its password.</p>
+<p class="auth-note">The link is valid for 30 minutes and works once.</p>
+<a class="btn btn--primary btn--block" href="/forgot-password">Resend email</a>
+<p class="auth-center"><a class="link" href="/login">Back to Login</a></p>
+<p class="auth-center muted">Demo: <a class="link" href="/reset-password/demo-token">open the reset link</a></p>

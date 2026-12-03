@@ -1,0 +1,36 @@
+@model Mdms.Web.ViewModels.Zone.ZoneDashboardViewModel
+@{
+    ViewData["Title"] = "Zone dashboard";
+}
+<partial name="_PageHeader" model='($"{Model.Zone.Name} zone", $"{Model.Zone.Location} · PIN {Model.Zone.Pincode}")' />
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--1-2">
+    <partial name="_Donut" model="Model.MeterStatus" />
+
+    <section class="card">
+        <div class="card__head">
+            <h2 class="card__title">Recent alerts</h2>
+            <a class="link" href="/zone/alerts">View all</a>
+        </div>
+        @if (Model.RecentAlerts.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No alerts", "Nothing needs attention right now.", "bell")' />
+        }
+        else
+        {
+            <partial name="_AlertTable" model='(Model.RecentAlerts, false, (string?)null)' />
+        }
+    </section>
+</div>
+
+<section class="card quick-actions">
+    <h2 class="card__title">Quick actions</h2>
+    <div class="row">
+        <a class="btn btn--secondary" href="/zone/meters">Manage meters</a>
+        <a class="btn btn--secondary" href="/zone/users">Manage customers</a>
+        <a class="btn btn--secondary" href="/zone/reports">Open reports</a>
+        <a class="btn btn--secondary" href="/zone/settings">Alert thresholds</a>
+    </div>
+</section>

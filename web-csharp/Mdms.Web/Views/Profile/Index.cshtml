@@ -1,0 +1,79 @@
+@model Mdms.Web.ViewModels.Profile.ProfilePageViewModel
+@using Mdms.Web.ViewModels.Account
+@{
+    ViewData["Title"] = "Profile & Settings";
+    var a = Model.Account;
+    (string Id, string Label)[] tabs = [("profile", "Profile"), ("security", "Security"), ("notifications", "Notifications")];
+}
+<partial name="_PageHeader" model='("Profile & Settings", $"{a.Name} · {Roles.Label(a.Role)}{(a.ZoneName is null ? "" : $" · {a.ZoneName}")}")' />
+
+<section class="card">
+    <nav class="tabs" aria-label="Profile sections">
+        @foreach (var t in tabs)
+        {
+            <a class="tabs__tab @(Model.Tab == t.Id ? "tabs__tab--active" : "")" href="/profile?tab=@t.Id" aria-current="@(Model.Tab == t.Id ? "page" : null)">@t.Label</a>
+        }
+    </nav>
+
+    @if (Model.Tab == "profile")
+    {
+        <form method="post" action="/profile/profile" asp-antiforgery="true" novalidate>
+            <div class="form-grid">
+                <label class="field">
+                    <span class="field__label">Full name</span>
+                    <input class="field__input" asp-for="Profile.Name" autocomplete="name" />
+                    <span class="field__error" asp-validation-for="Profile.Name"></span>
+                </label>
+                <label class="field">
+                    <span class="field__label">Email</span>
+                    <input class="field__input" asp-for="Profile.Email" type="email" autocomplete="email" />
+                    <span class="field__error" asp-validation-for="Profile.Email"></span>
+                </label>
+                <label class="field">
+                    <span class="field__label">Phone</span>
+                    <input class="field__input" asp-for="Profile.Phone" type="tel" autocomplete="tel" />
+                    <span class="field__error" asp-validation-for="Profile.Phone"></span>
+                </label>
+            </div>
+            <div class="row">
+                <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Save changes</button>
+                <a class="btn btn--secondary" href="/profile">Reset</a>
+            </div>
+        </form>
+    }
+    else if (Model.Tab == "security")
+    {
+        <form method="post" action="/profile/security" asp-antiforgery="true" novalidate class="narrow">
+            <label class="field">
+                <span class="field__label">Current password</span>
+                <input class="field__input" asp-for="Security.Current" autocomplete="current-password" />
+                <span class="field__error" asp-validation-for="Security.Current"></span>
+            </label>
+            <label class="field">
+                <span class="field__label">New password</span>
+                <input class="field__input" asp-for="Security.Password" autocomplete="new-password" data-password-rules />
+                <span class="field__error" asp-validation-for="Security.Password"></span>
+            </label>
+            <ul class="rules" aria-label="Password rules">
+                @foreach (var rule in ResetPasswordViewModel.Rules)
+                {
+                    <li data-rule="@rule.Label">@rule.Label</li>
+                }
+            </ul>
+            <label class="field">
+                <span class="field__label">Confirm new password</span>
+                <input class="field__input" asp-for="Security.Confirm" autocomplete="new-password" />
+                <span class="field__error" asp-validation-for="Security.Confirm"></span>
+            </label>
+            <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Update password</button>
+        </form>
+    }
+    else
+    {
+        <form method="post" action="/profile/notifications" asp-antiforgery="true" class="narrow">
+            <label class="toggle"><input type="checkbox" asp-for="Notifications.Email" /> <span>Email notifications — bills, payment reminders and account updates</span></label>
+            <label class="toggle"><input type="checkbox" asp-for="Notifications.Sms" /> <span>SMS notifications — due dates, outages and high-usage alerts</span></label>
+            <button type="submit" class="btn btn--primary" data-busy-text="Saving…">Save preferences</button>
+        </form>
+    }
+</section>

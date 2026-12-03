@@ -1,0 +1,4 @@
+@{
+    // Signed-in pages get the header and sidebar; the rest (login, errors when signed out) get the plain layout.
+    Layout = User.Identity?.IsAuthenticated == true ? "_Layout" : "_AuthLayout";
+}
