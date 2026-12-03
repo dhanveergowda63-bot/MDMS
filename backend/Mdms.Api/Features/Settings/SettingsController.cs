@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Mdms.Contracts.Settings;
 using Mdms.Data;
 using Mdms.Data.Entities;
@@ -63,5 +64,41 @@ public sealed class SettingsController(SettingsQueries queries, MdmsDbContext db
             await db.SaveChangesAsync(ct);
         
         return (await queries.GetZoneAsync(zoneId, ct))!;
+    }
+
+    [HttpPut("enterprise-settings")]
+    [Authorize(Policy = Policies.Enterprise)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EnterpriseSettingsDto>> UpdateEnterprise(UpdateEnterpriseSettingsRequest request, CancellationToken ct)
+    {
+        if(!TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out _))
+        {
+            ModelState.AddModelError(nameof(request.TimeZone), "Unknown time zone.");
+        }
+        if (!request.Email && !request.Sms && !request.InApp)
+        {
+            ModelState.AddModelError(nameof(request.InApp), "Keep at least one notification channel on.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+        
+        var dto = new EnterpriseSettingsDto
+        {
+            DataRetention = new DataRetentionDto { MeterReadingsMonths = request.MeterReadingsMonths!.Value, AlertsMonths = request.AlertsMonths!.Value },
+            Policies = new PoliciesDto { AutoLogoutMinutes = request.AutoLogoutMinutes!.Value, AuditLogRetentionDays = request.AuditLogRetentionDays!.Value },
+            Localisation = new LocalisationDto { TimeZone = request.TimeZone, DefaultLanguage = request.DefaultLanguage, Currency = request.Currency },
+            NotificationDefaults = new ChannelsDto { Email = request.Email, Sms = request.Sms, InApp = request.InApp },
+        };
+        
+        var row = await db.EnterpriseSettings.FirstOrDefaultAsync(ct);
+        if (row is null) { row = new EnterpriseSettings(); db.EnterpriseSettings.Add(row); }
+        
+        row.Settings = JsonSerializer.Serialize(dto, JsonSerializerOptions.Web);
+        await db.SaveChangesAsync(ct);
+        
+        return dto;
     }
 }
