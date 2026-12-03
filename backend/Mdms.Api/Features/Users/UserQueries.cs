@@ -1,3 +1,4 @@
+using Mdms.Api.Common;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Users;
 using Mdms.Data;
@@ -10,6 +11,18 @@ namespace Mdms.Api.Features.Users;
 
 public sealed class UserQueries(MdmsDbContext db, ICurrentUser user)
 {
+    private static readonly SortMap<UserDto> Sorts = new()
+    {
+        ["id"] = u => u.Id,
+        ["name"] = u => u.Name,
+        ["email"] = u => u.Email,
+        ["phone"] = u => u.Phone,
+        ["role"] = u => u.Role,
+        ["zoneId"] = u => u.ZoneId,
+        ["status"] = u => u.Status,
+        ["meterCount"] = u => u.MeterCount,
+        ["createdAt"] = u => u.CreatedAt
+    };
     public IQueryable<UserDto> Project()
     {
         IQueryable<User> users = db.Users.AsNoTracking();
@@ -65,11 +78,7 @@ public sealed class UserQueries(MdmsDbContext db, ICurrentUser user)
 
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<UserDto> ordered = q.Sort switch
-        {
-            "-createdAt" => query.OrderByDescending(u => u.CreatedAt),
-            _ => query.OrderBy(u => u.Name)
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "name");
 
         var items = await ordered
             .ThenBy(u => u.Id)

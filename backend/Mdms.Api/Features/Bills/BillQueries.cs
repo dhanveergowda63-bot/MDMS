@@ -5,11 +5,21 @@ using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Mdms.Security.CurrentUser;
 using Mdms.Security.Authorization;
+using Mdms.Api.Common;
 
 namespace Mdms.Api.Features.Bills;
 
 public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
 {
+    private static readonly SortMap<BillDto> Sorts = new()
+    {
+        ["month"] = b => b.Month,
+        ["unitsKwh"] = b => b.UnitsKwh,
+        ["amount"] = b => b.Amount,
+        ["dueDate"] = b => b.DueDate,
+        ["status"] = b => b.Status,
+        ["paidOn"] = b => b.PaidOn ?? new DateOnly(1970,1,1),
+    };
     public IQueryable<BillDto> Project()
     {
         IQueryable<Bill> bills = db.Bills.AsNoTracking();
@@ -55,12 +65,7 @@ public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
 
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<BillDto> ordered = q.Sort switch
-        {
-            "month" => query.OrderBy(b => b.Month),
-            "-paidOn" => query.OrderBy(b => b.PaidOn == null).ThenByDescending(b => b.PaidOn),
-            _ => query.OrderByDescending(b => b.Month)
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "-month");
 
         var items = await ordered
             .ThenBy(b => b.Id)

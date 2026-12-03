@@ -3,11 +3,21 @@ using Mdms.Contracts.AuditLogs;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
 using Mdms.Data.Entities;
+using Mdms.Api.Common;
 
 namespace Mdms.Api.Features.AuditLogs;
 
 public sealed class AuditLogQueries(MdmsDbContext db)
 {
+    private static readonly SortMap<AuditLogDto> Sorts = new()
+    {
+        ["id"] = a => a.Id,
+        ["loggedAt"] = a => a.LoggedAt,
+        ["userName"] = a => a.UserName,
+        ["actionType"] = a => a.ActionType,
+        ["resourceType"] = a => a.ResourceType,
+        ["status"] = a => a.Status
+    };
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
 
     private static DateTimeOffset IstMidnightUtc(DateOnly day) =>
@@ -62,12 +72,7 @@ public sealed class AuditLogQueries(MdmsDbContext db)
         
         int total = await query.CountAsync(ct);
 
-        IOrderedQueryable<AuditLogDto> ordered = q.Sort switch
-        {
-            "loggedAt" => query
-                .OrderBy(l => l.LoggedAt),
-            _ => query.OrderByDescending(l => l.LoggedAt)
-        };
+        var ordered = query.SortBy(q.Sort, Sorts, "-loggedAt");
 
         var items = await ordered
             .ThenBy(l => l.Id)
