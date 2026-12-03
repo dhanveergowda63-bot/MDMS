@@ -1,28 +1,48 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
 using Mdms.Data;
+using Mdms.Data.Entities;
+using Mdms.Security.CurrentUser;
+using Mdms.Security.Authorization;
 using Microsoft.EntityFrameworkCore;
+
 
 namespace Mdms.Api.Features.Meters;
 
-public sealed class MeterQueries(MdmsDbContext db)
+public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
 {
-    public IQueryable<MeterDto> Project() =>
-        db.Meters.AsNoTracking().Select(m => new MeterDto
+    public IQueryable<MeterDto> Project()
+    {
+        IQueryable<Meter> meters = db.Meters.AsNoTracking();
+
+        if (user.IsInRole(Roles.ZoneAdmin))
         {
-            Id = m.MeterId,
-            MeterNumber = m.MeterNumber,
-            OwnerId = m.OwnerId,
-            OwnerName = m.Owner.Name,
-            ZoneId = m.ZoneId,
-            ZoneName = m.Zone.Name,
-            Address = m.Address,
-            Status = m.Status,
-            TariffCategory = m.TariffCategory,
-            InstalledOn = m.InstalledOn,
-            LastReadingKwh = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (decimal?)r.RegisterKwh).FirstOrDefault(),
-            LastReadingAt = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (DateTimeOffset?)r.ReadAt).FirstOrDefault(),
+            int zoneId = user.RequireZoneId();
+            meters = meters.Where(m => m.ZoneId == zoneId);
+        }
+        else if (user.IsInRole(Roles.Customer))
+        {
+            int userId = user.UserId;
+            meters = meters.Where(m => m.OwnerId == userId);
+        }
+
+        return meters.Select(m => new MeterDto {
+                Id = m.MeterId,
+                MeterNumber = m.MeterNumber,
+                OwnerId = m.OwnerId,
+                OwnerName = m.Owner.Name,
+                ZoneId = m.ZoneId,
+                ZoneName = m.Zone.Name,
+                Address = m.Address,
+                Status = m.Status,
+                TariffCategory = m.TariffCategory,
+                InstalledOn = m.InstalledOn,
+                LastReadingKwh = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (decimal?)r.RegisterKwh).FirstOrDefault(),
+                LastReadingAt = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (DateTimeOffset?)r.ReadAt).FirstOrDefault(),
         });
+    }
+    
+
 
     public async Task<PagedResult<MeterDto>> ListAsync(MeterListQuery q, CancellationToken ct)
     {

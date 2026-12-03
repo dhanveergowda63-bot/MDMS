@@ -2,14 +2,25 @@ using Mdms.Contracts.Common;
 using Mdms.Contracts.Zones;
 using Mdms.Data;
 using Mdms.Data.Entities;
+using Mdms.Security.Authorization;
+using Mdms.Security.CurrentUser;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Zones;
 
-public sealed class ZoneQueries(MdmsDbContext db)
+public sealed class ZoneQueries(MdmsDbContext db, ICurrentUser user)
 {
-    private IQueryable<ZoneDto> Project() =>
-        db.Zones.AsNoTracking().Select(z => new ZoneDto
+    public IQueryable<ZoneDto> Project()
+    {
+        IQueryable<Zone> zones = db.Zones.AsNoTracking();
+
+        if (!user.IsInRole(Roles.Enterprise))
+        {
+            int zoneId = user.RequireZoneId();
+            zones = zones.Where(z => z.ZoneId == zoneId);
+        }
+
+        return zones.Select(z => new ZoneDto
         {
             Id = z.ZoneId,
             Name = z.Name,
@@ -24,6 +35,7 @@ public sealed class ZoneQueries(MdmsDbContext db)
             TotalMeters = z.Meters.Count(),
             TotalUsers = z.Users.Count(u => u.Role == RoleValues.Customer)
         });
+    }
 
     public async Task<PagedResult<ZoneDto>> ListAsync(ZoneListQuery q, CancellationToken ct)
     {
