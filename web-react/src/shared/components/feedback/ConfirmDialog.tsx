@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   message: ReactNode;
   confirmLabel?: string;
   danger?: boolean;
+  busy?: boolean; // disables the buttons while the action runs
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -18,6 +19,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel = "Confirm",
   danger,
+  busy,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -29,8 +31,8 @@ export default function ConfirmDialog({
       size="sm"
       footer={
         <>
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+          <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy}>
             {confirmLabel}
           </Button>
         </>

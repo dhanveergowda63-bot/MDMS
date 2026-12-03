@@ -63,7 +63,7 @@ export default function UserManagement() {
     {
       label: (u) => (u.status === "Active" ? "Deactivate" : "Activate"),
       danger: (u) => u.status === "Active",
-      onClick: (u) => setStatusTarget({ kind: "customer", id: u.id, name: u.name, activate: u.status !== "Active" }),
+      onClick: (u) => setStatusTarget({ kind: "customer", ids: [u.id], name: u.name, activate: u.status !== "Active" }),
     },
   ];
 
