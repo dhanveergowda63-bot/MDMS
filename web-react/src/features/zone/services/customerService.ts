@@ -49,3 +49,9 @@ export interface CustomerCreateRequest {
 
 export const createCustomer = async (body: CustomerCreateRequest): Promise<User> =>
   mapUser((await API.post<UserDto>(`${V1}/users`, body)).data);
+
+// POST /api/v1/users/status: one request for one or many customers of the zone; all or nothing.
+export async function setCustomerStatus(userIds: string[], status: "Active" | "Deactivated"): Promise<number> {
+  const res = await API.post<{ updated: number }>(`${V1}/users/status`, { userIds: userIds.map(Number), status });
+  return res.data.updated;
+}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import ConfirmDialog from "../../../shared/components/feedback/ConfirmDialog";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { errorMessage } from "../../../shared/utils/format";
-import { NOT_SAVED_NOTE } from "../constants";
+import { setCustomerStatus } from "../services/customerService";
 import { setMeterStatus } from "../services/meterService";
 
 export interface StatusChangeTarget {
@@ -19,7 +19,7 @@ interface StatusChangeDialogProps {
 }
 
 // Confirmation for Activate / Deactivate, for one row or the checked rows.
-// Meters are saved (POST /meters/status); customers wait for their endpoint.
+// Saved with POST /meters/status or POST /users/status.
 export default function StatusChangeDialog({ target, onClose, onDone }: StatusChangeDialogProps) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
@@ -34,19 +34,16 @@ export default function StatusChangeDialog({ target, onClose, onDone }: StatusCh
         ? "They will start reporting readings again."
         : "They will stop reporting readings and won't raise alerts."
       : target.activate
-        ? "The customer will be able to sign in again."
-        : "The customer won't be able to sign in. Their meters stay in the zone.";
+        ? "They will be able to sign in again."
+        : "They won't be able to sign in. Their meters stay in the zone.";
 
   const confirm = async () => {
-    if (target.kind === "customer") {
-      showToast(`${verb} ${target.ids[0]} confirmed. ${NOT_SAVED_NOTE}`, "info");
-      onClose();
-      return;
-    }
     setBusy(true);
     try {
-      const updated = await setMeterStatus(target.ids, target.activate ? "Active" : "Deactivated");
-      showToast(`${verb}d ${updated} meter${updated === 1 ? "" : "s"}.`, "success");
+      const status = target.activate ? "Active" : "Deactivated";
+      const updated =
+        target.kind === "meter" ? await setMeterStatus(target.ids, status) : await setCustomerStatus(target.ids, status);
+      showToast(`${verb}d ${updated} ${target.kind}${updated === 1 ? "" : "s"}.`, "success");
       onDone?.();
       onClose();
     } catch (error) {
