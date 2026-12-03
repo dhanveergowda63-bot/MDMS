@@ -115,7 +115,9 @@ export default function UserManagement() {
       />
 
       {viewing && <CustomerDetailsModal key={viewing.id} customer={viewing} onClose={() => setViewing(null)} />}
-      {adding && <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} />}
+      {adding && (
+        <CustomerFormModal zoneName={zoneName} onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />
+      )}
       <StatusChangeDialog target={statusTarget} onClose={() => setStatusTarget(null)} />
       {importing && (
         <CsvImportModal

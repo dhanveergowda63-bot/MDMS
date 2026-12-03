@@ -163,7 +163,9 @@ export default function MeterManagement() {
         emptyMessage="Try another search or status filter."
       />
 
-      {adding && <MeterFormModal zoneId={zoneId} zoneName={zoneName} onClose={closeAdd} />}
+      {adding && (
+        <MeterFormModal zoneId={zoneId} zoneName={zoneName} onClose={closeAdd} onSaved={() => setVersion((v) => v + 1)} />
+      )}
       {editing && (
         <MeterFormModal
           key={editing.id}
