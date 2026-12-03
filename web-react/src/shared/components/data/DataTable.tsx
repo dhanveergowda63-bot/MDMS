@@ -19,6 +19,7 @@ export interface RowAction<T> {
   label: string | ((row: T) => string);
   onClick: (row: T) => void;
   danger?: boolean | ((row: T) => boolean);
+  hidden?: (row: T) => boolean; // not offered for this row
 }
 
 export interface DataTableProps<T> {
@@ -49,6 +50,7 @@ export interface DataTableProps<T> {
   selection?: {
     selected: Set<string>;
     onChange: (selected: Set<string>) => void;
+    canSelect?: (row: T) => boolean; // rows without a checkbox (default: every row)
   };
   caption?: string;
 }
@@ -78,7 +80,7 @@ export default function DataTable<T>({
   caption,
 }: DataTableProps<T>) {
   const colCount = columns.length + (selection ? 1 : 0) + (rowActions?.length ? 1 : 0);
-  const pageKeys = rows.map(rowKey);
+  const pageKeys = rows.filter((r) => selection?.canSelect?.(r) ?? true).map(rowKey);
   const allSelected = !!selection && pageKeys.length > 0 && pageKeys.every((k) => selection.selected.has(k));
 
   const toggleAll = () => {
@@ -134,16 +136,19 @@ export default function DataTable<T>({
     body = rows.map((row) => {
       const key = rowKey(row);
       const selected = selection?.selected.has(key);
+      const actions = rowActions?.filter((a) => !a.hidden?.(row)) ?? [];
       return (
         <tr key={key} className={selected ? "is-selected" : undefined}>
           {selection && (
             <td className="data-table__check">
-              <input
-                type="checkbox"
-                checked={selected}
-                onChange={() => toggleRow(key)}
-                aria-label={`Select ${key}`}
-              />
+              {(selection.canSelect?.(row) ?? true) && (
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={() => toggleRow(key)}
+                  aria-label={`Select ${key}`}
+                />
+              )}
             </td>
           )}
           {columns.map((col) => (
@@ -153,7 +158,7 @@ export default function DataTable<T>({
           ))}
           {rowActions?.length ? (
             <td className="data-table__actions">
-              <RowActionsMenu row={row} actions={rowActions} />
+              {actions.length > 0 && <RowActionsMenu row={row} actions={actions} />}
             </td>
           ) : null}
         </tr>
