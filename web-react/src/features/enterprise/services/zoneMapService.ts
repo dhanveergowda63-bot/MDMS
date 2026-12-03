@@ -21,7 +21,7 @@ export interface ZoneMapData {
 // and open critical alerts for each active zone.
 export async function getZoneMapStats(signal?: AbortSignal): Promise<ZoneMapData> {
   // "This month" = the newest month with readings, so the map is never empty.
-  const latest = await getLatestDataDate(signal);
+  const latest = await getLatestDataDate();
   const month = latest.slice(0, 7);
   const [{ zones: allZones, rows: days }, alerts] = await Promise.all([
     getAllZonesDaily(Number(latest.slice(8, 10)), signal), // the 1st of the month up to the latest day

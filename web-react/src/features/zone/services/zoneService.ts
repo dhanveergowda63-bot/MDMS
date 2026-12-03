@@ -30,6 +30,6 @@ export async function getLatestZoneConsumption(
   days: number,
   signal?: AbortSignal,
 ): Promise<ZoneDailyConsumption[]> {
-  const to = await getLatestDataDate(signal);
+  const to = await getLatestDataDate();
   return getZoneConsumptionInRange(zoneId, shiftDate(to, -(days - 1)), to, signal);
 }

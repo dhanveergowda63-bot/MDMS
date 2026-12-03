@@ -58,19 +58,20 @@ export const getZoneActiveMeters = async (zoneId: string, signal?: AbortSignal):
 // paging and sorting the readings table does not reload them.
 const readingsCache = new Map<string, Promise<MeterReading[]>>();
 
-async function loadAllReadings(meterId: string, signal?: AbortSignal): Promise<MeterReading[]> {
-  const meter = await getMeterByNumber(meterId, signal);
+// No AbortSignal here: the promise is shared through the cache (see getLatestDataDate).
+async function loadAllReadings(meterId: string): Promise<MeterReading[]> {
+  const meter = await getMeterByNumber(meterId);
   const last = meterLastDate(meter);
   if (!last) return [];
   const twoYearsBack = shiftDate(last, -730);
   const from = meter.installedDate > twoYearsBack ? meter.installedDate : twoYearsBack;
-  return getMeterDailyReadings(meterId, from, last, signal, meter.zoneId);
+  return getMeterDailyReadings(meterId, from, last, undefined, meter.zoneId);
 }
 
-function allReadings(meterId: string, signal?: AbortSignal) {
+function allReadings(meterId: string) {
   let rows = readingsCache.get(meterId);
   if (!rows) {
-    rows = loadAllReadings(meterId, signal);
+    rows = loadAllReadings(meterId);
     readingsCache.set(meterId, rows);
     rows.catch(() => readingsCache.delete(meterId));
   }
@@ -85,7 +86,8 @@ export async function getMeterReadingsPage(
   sort: SortState,
   signal?: AbortSignal,
 ): Promise<Paginated<MeterReading>> {
-  const rows = [...(await allReadings(meterId, signal))];
+  const rows = [...(await allReadings(meterId))];
+  signal?.throwIfAborted(); // the shared load is not cancelled; this caller just stops here
   const key = sort.field as keyof MeterReading;
   const dir = sort.direction === "desc" ? -1 : 1;
   rows.sort((a, b) => (a[key] < b[key] ? -dir : a[key] > b[key] ? dir : 0));
