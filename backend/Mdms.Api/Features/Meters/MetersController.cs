@@ -71,4 +71,29 @@ public sealed class MetersController(MeterQueries queries, MdmsDbContext db, Use
         var created = await queries.GetAsync(meter.MeterId, ct);
         return CreatedAtAction(nameof(Get), new { id = meter.MeterId }, created);
     }
+
+    [HttpPost("status")]
+    [Authorize(Policy = Policies.ZoneAdmin)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> ChangeStatus(ChangeMeterStatusRequest request, CancellationToken ct)
+    {
+        var ids = request.MeterIds.Distinct().ToList();
+        
+        int mine = await queries.Project().CountAsync(m => ids.Contains(m.Id), ct);
+        if(mine != ids.Count)
+        {
+            return NotFound();
+        }
+
+        DateTimeOffset? deactivatedAt = request.Status == MeterStatus.Deactivated ? DateTimeOffset.UtcNow : null;
+
+        int updated = await db.Meters
+            .Where(m => ids.Contains(m.MeterId))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.Status, request.Status)
+                .SetProperty(m => m.DeactivatedAt, deactivatedAt), ct);
+    
+        return Ok(new { updated });
+    }
 }
