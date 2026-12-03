@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** and use the **role links** under the login form to enter the End-user, Zone admin or Enterprise area.
+Open **http://localhost:5173** and sign in with one of the [demo accounts](#demo-accounts).
 
 | Runs on | What | Started with |
 |---|---|---|
@@ -76,10 +76,17 @@ Run these from `web-react/`.
 
 ## Demo accounts
 
-There is no real login in Phase 1, so each area shows a fixed account from `db.json` (set in `web-react/src/shared/session/demoAccounts.ts`):
+Sign in with any seeded user. You land on that role's dashboard, and every page uses the signed-in user (a zone admin only sees their own zone).
 
-| Area | Account | Start page |
+| Area | Email | Zone |
 |---|---|---|
+| End-user | `aatmaja.ahuja10@example.com` | Mangalore |
+| Zone admin | `chatur.acharya2@example.com` (zones 2–6: users 3–7) | Mangalore |
+| Enterprise | `divya.kapoor1@example.com` | all |
+
+Until the API login endpoint is ready, the dev build signs in by email only and any password works (`VITE_AUTH_MODE` unset in `web-react/.env.local`).
+
+---|---|---|
 | End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |
 | Zone admin | Chatur Acharya (`U-002`), zone Mangalore | `/zone/dashboard` |
 | Enterprise | Divya Kapoor (`U-001`) | `/enterprise/dashboard` |

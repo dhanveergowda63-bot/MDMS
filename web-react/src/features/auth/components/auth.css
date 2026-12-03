@@ -114,66 +114,6 @@
   border-radius: 8px;
 }
 
-.role-switcher {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-  text-align: center;
-}
-.role-switcher__title {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.role-switcher__links {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.role-switcher__zone-links {
-  margin-top: 8px;
-  display: grid;
-  gap: 8px;
-  max-height: 180px;
-  overflow-y: auto;
-  text-align: left;
-}
-.role-switcher__zone-link {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--primary);
-  font-size: 13px;
-  text-decoration: none;
-}
-.role-switcher__button {
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.auth-link.role-switcher__button {
-  border: none;
-  padding: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.role-switcher__zone-link:hover {
-  background: var(--surface-hover);
-}
-.role-switcher__status,
-.role-switcher__error {
-  margin: 8px 0;
-  font-size: 13px;
-}
-.role-switcher__status {
-  color: var(--text-muted);
-}
-.role-switcher__error {
-  color: var(--danger);
-}
-
 .auth-rules {
   list-style: none;
   margin: 0 0 20px;

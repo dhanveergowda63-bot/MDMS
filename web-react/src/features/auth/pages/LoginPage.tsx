@@ -4,8 +4,6 @@ import { safeReturnTo } from "../../../shared/auth/redirect";
 import { homePath } from "../../../shared/auth/types";
 import AuthLayout from "../components/AuthLayout";
 import LoginForm from "../components/LoginForm";
-import RoleSwitcher from "../components/RoleSwitcher";
-import { authMode } from "../services/authService";
 
 export default function LoginPage() {
   const { user } = useAuth();
@@ -19,7 +17,6 @@ export default function LoginPage() {
   return (
     <AuthLayout title="Login" subtitle="Sign in to your MDMS account">
       <LoginForm />
-      {authMode === "mock" && <RoleSwitcher />}
     </AuthLayout>
   );
 }

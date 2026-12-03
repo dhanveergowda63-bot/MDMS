@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { setUnauthorizedHandler } from "../../services/http";
-import { authMode, login as loginRequest } from "../../features/auth/services/authService";
-import { setZoneDemoAccount } from "../session/demoAccounts";
+import { login as loginRequest } from "../../features/auth/services/authService";
 import { AuthContext } from "./auth-context";
 import type { AuthContextValue } from "./auth-context";
 import { clearSession, loadSession, saveSession } from "./session";
@@ -29,15 +28,6 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string, remember: boolean) => {
     const next = await loginRequest(email, password);
     saveSession(next, remember);
-    // TEMPORARY: zone pages still read the zone from the demo account (Phase 1).
-    if (authMode === "mock" && next.user.role === "zone_admin") {
-      setZoneDemoAccount({
-        userId: next.user.id,
-        name: next.user.name,
-        email: next.user.email,
-        zoneId: next.user.zoneId,
-      });
-    }
     setSignedOutByUser(false);
     setSession(next);
     return next;
