@@ -13,8 +13,9 @@ public static class DataServiceCollectionExtensions
     {
         string connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException(
-                $"ConnectionStrings:{ConnectionStringName} is not set. Use dotnet user-secrets or the ConnectionStrings__Mdms env var.");
+                $"ConnectionStrings:{ConnectionStringName} is not set. Put ConnectionStrings__Mdms in the repo-root .env (see .env.example) or in user-secrets.");
 
+        connectionString = MdmsConnectionString.Normalize(connectionString);
         services.AddDbContext<MdmsDbContext>(options => Configure(options, connectionString));
         return services;
     }
