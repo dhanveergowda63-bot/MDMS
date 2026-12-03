@@ -11,7 +11,7 @@ import { updateProfile } from "../services/profileService";
 import { validateProfile } from "../utils/validation";
 
 // Profile tab: name and phone are saved with PUT /me; the email is the login and stays read-only.
-export default function ProfileForm({ initial }: { initial: ProfileFormValues }) {
+export default function ProfileForm({ initial, onSaved }: { initial: ProfileFormValues; onSaved: () => void }) {
   const { showToast } = useToast();
   const { updateUser } = useAuth();
   const [saved, setSaved] = useState(initial);
@@ -26,6 +26,7 @@ export default function ProfileForm({ initial }: { initial: ProfileFormValues })
       setSaved(next);
       reset(next);
       updateUser({ name: user.name });
+      onSaved();
       showToast("Profile saved.", "success");
     } catch (error) {
       showToast(errorMessage(error), "error");

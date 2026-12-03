@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
@@ -32,13 +33,15 @@ export default function ProfilePage() {
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab: ProfileTab = isTab(tabParam) ? tabParam : "profile";
+  // Bumped after a save, so switching tabs does not show the details loaded before it.
+  const [version, setVersion] = useState(0);
 
   const data = useApi(
     async (signal) => {
       const [user, prefs] = await Promise.all([getProfile(signal), getNotificationDefaults(signal)]);
       return { user, prefs };
     },
-    `profile:${account.id}`,
+    `profile:${account.id}:${version}`,
   );
 
   let content;
@@ -56,7 +59,7 @@ export default function ProfilePage() {
   } else if (tab === "profile") {
     const { name, email, phone } = data.data.user;
     // key: start a fresh form if a different account is shown.
-    content = <ProfileForm key={account.id} initial={{ name, email, phone }} />;
+    content = <ProfileForm key={account.id} initial={{ name, email, phone }} onSaved={() => setVersion((v) => v + 1)} />;
   } else if (tab === "security") {
     content = <SecurityForm />;
   } else {
