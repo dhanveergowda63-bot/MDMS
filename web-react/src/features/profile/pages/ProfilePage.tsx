@@ -7,12 +7,12 @@ import Tabs from "../../../shared/components/ui/Tabs";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useLayoutContext } from "../../../shared/layout/layout-context";
 import { roleLabels } from "../../../shared/layout/menuConfig";
-import { demoAccounts } from "../../../shared/session/demoAccounts";
+import { useCurrentUser } from "../../../shared/auth/auth-context";
 import { errorMessage } from "../../../shared/utils/format";
 import NotificationsForm from "../components/NotificationsForm";
 import ProfileForm from "../components/ProfileForm";
 import SecurityForm from "../components/SecurityForm";
-import { getNotificationDefaults, getProfile } from "../services/profileService";
+import { getNotificationPrefs, getProfile } from "../services/profileService";
 import type { ProfileTab } from "../types/profile";
 import "../components/profile.css";
 
@@ -24,10 +24,10 @@ const tabs: { id: ProfileTab; label: string }[] = [
 const isTab = (value: string | null): value is ProfileTab => tabs.some((t) => t.id === value);
 
 // One page for all three roles. AppLayout tells us which role area we came from,
-// and the demo account of that role is shown (no real login in Phase 1).
+// and the signed-in user's own profile is shown.
 export default function ProfilePage() {
   const { role } = useLayoutContext();
-  const account = demoAccounts[role];
+  const account = useCurrentUser();
 
   // The open tab lives in the address (/profile?tab=notifications), so links can open a tab.
   const [params, setParams] = useSearchParams();
@@ -36,10 +36,10 @@ export default function ProfilePage() {
 
   const data = useApi(
     async (signal) => {
-      const [user, prefs] = await Promise.all([getProfile(account.userId, signal), getNotificationDefaults(signal)]);
+      const [user, prefs] = await Promise.all([getProfile(account.id, signal), getNotificationPrefs(account.id, signal)]);
       return { user, prefs };
     },
-    `profile:${account.userId}`,
+    `profile:${account.id}`,
   );
 
   let content;
@@ -57,18 +57,18 @@ export default function ProfilePage() {
   } else if (tab === "profile") {
     const { name, email, phone } = data.data.user;
     // key: start a fresh form if a different account is shown.
-    content = <ProfileForm key={account.userId} initial={{ name, email, phone }} />;
+    content = <ProfileForm key={account.id} userId={account.id} initial={{ name, email, phone }} />;
   } else if (tab === "security") {
     content = <SecurityForm />;
   } else {
-    content = <NotificationsForm key={account.userId} initial={data.data.prefs} />;
+    content = <NotificationsForm key={account.id} userId={account.id} initial={data.data.prefs} />;
   }
 
   return (
     <div className="page">
       <PageHeader
         title="Profile & settings"
-        subtitle={`${account.name} · ${roleLabels[role]}${data.data ? ` · ${data.data.user.id}` : ""}`}
+        subtitle={`${data.data?.user.name ?? account.name} · ${roleLabels[role]}${data.data ? ` · ${data.data.user.id}` : ""}`}
       />
       <section className="card">
         <Tabs<ProfileTab>

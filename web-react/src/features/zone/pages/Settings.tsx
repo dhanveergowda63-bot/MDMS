@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { CircleAlert, RotateCcw, Save } from "lucide-react";
+import { apiFieldErrors } from "../../../services/api";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
@@ -9,9 +11,8 @@ import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useForm } from "../../../shared/hooks/useForm";
 import { errorMessage } from "../../../shared/utils/format";
-import { NOT_SAVED_NOTE } from "../constants";
 import { useCurrentZone } from "../hooks/useCurrentZone";
-import { getZoneSettings } from "../services/zoneService";
+import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import { validateSettingsForm } from "../utils/validation";
 import type { SettingsFormValues, ZoneSettings } from "../types/zone";
 import "./zone.css";
@@ -30,10 +31,30 @@ const unit = (text: string) => <span className="field__adornment field__unit">{t
 
 function SettingsForm({ settings }: { settings: ZoneSettings }) {
   const { showToast } = useToast();
-  const initial = toFormValues(settings);
-  const { values, errors, setField, handleSubmit, reset } = useForm<SettingsFormValues>(initial, validateSettingsForm);
+  // The last saved values: "Reset changes" goes back to these.
+  const [initial, setInitial] = useState(() => toFormValues(settings));
+  const [saving, setSaving] = useState(false);
+  const { values, errors, setField, handleSubmit, reset, setServerErrors } = useForm<SettingsFormValues>(
+    initial,
+    validateSettingsForm,
+  );
 
-  const submit = handleSubmit(() => showToast(`Settings are valid. ${NOT_SAVED_NOTE}`, "info"));
+  // PUT /api/v1/zones/{zoneId}/settings; the API checks the same rules again.
+  const submit = handleSubmit(async (v) => {
+    setSaving(true);
+    try {
+      const next = toFormValues(await saveZoneSettings(settings.zoneId, v));
+      setInitial(next);
+      reset(next);
+      showToast("Zone settings saved.", "success");
+    } catch (error) {
+      const fieldErrors = apiFieldErrors(error);
+      if (fieldErrors) setServerErrors(fieldErrors);
+      else showToast("Could not save the settings. Please try again.", "error");
+    } finally {
+      setSaving(false);
+    }
+  });
 
   return (
     <form className="page" onSubmit={submit} noValidate>
@@ -111,11 +132,11 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
       </section>
 
       <div className="row settings__actions">
-        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)}>
+        <Button icon={<RotateCcw size={16} />} onClick={() => reset(initial)} disabled={saving}>
           Reset changes
         </Button>
-        <Button variant="primary" type="submit" icon={<Save size={16} />}>
-          Save settings
+        <Button variant="primary" type="submit" icon={<Save size={16} />} disabled={saving}>
+          {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
     </form>
