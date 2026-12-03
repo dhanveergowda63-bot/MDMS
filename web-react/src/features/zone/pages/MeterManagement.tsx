@@ -190,6 +190,7 @@ export default function MeterManagement() {
           zoneName={zoneName}
           meter={editing}
           onClose={() => setEditing(null)}
+          onSaved={() => setVersion((v) => v + 1)}
         />
       )}
       <StatusChangeDialog

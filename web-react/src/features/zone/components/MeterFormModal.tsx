@@ -7,10 +7,9 @@ import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useForm } from "../../../shared/hooks/useForm";
 import type { Meter } from "../../../shared/types/models";
-import { NOT_SAVED_NOTE } from "../constants";
 import { errorMessage } from "../../../shared/utils/format";
 import { getZoneCustomerOptions } from "../services/customerService";
-import { createMeter } from "../services/meterService";
+import { createMeter, updateMeter } from "../services/meterService";
 import { validateMeterForm } from "../utils/validation";
 import type { MeterFormValues } from "../types/zone";
 
@@ -28,7 +27,7 @@ interface MeterFormModalProps {
   onSaved?: () => void; // reload the list
 }
 
-// Add meter: POST /meters. Edit: validates only until PUT /meters/{id} exists.
+// Add meter: POST /meters. Edit: PUT /meters/{id}.
 export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSaved }: MeterFormModalProps) {
   const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
@@ -52,25 +51,22 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
     ownerOptions.unshift({ value: meter.ownerId, label: `${meter.ownerName} (${meter.ownerId})` });
 
   const submit = handleSubmit(async (v) => {
-    if (editing) {
-      showToast(`Meter ${v.meterId.trim()}: details are valid. ${NOT_SAVED_NOTE}`, "info");
-      onClose();
-      return;
-    }
     setSaving(true);
     try {
-      const created = await createMeter({
-        meterNumber: v.meterId.trim().toUpperCase(),
+      const fields = {
         ownerId: Number(v.ownerId),
         address: v.address.trim(),
         tariffCategory: v.tariffCategory,
         installedOn: v.installedDate,
-      });
-      showToast(`Meter ${created.id} added.`, "success");
+      };
+      const saved = editing
+        ? await updateMeter(meter.id, fields)
+        : await createMeter({ meterNumber: v.meterId.trim().toUpperCase(), ...fields });
+      showToast(`Meter ${saved.id} ${editing ? "saved" : "added"}.`, "success");
       onSaved?.();
       onClose();
     } catch (error) {
-      // e.g. 409: the meter number is taken
+      // e.g. 409: the meter number is taken; 400: the owner was deactivated meanwhile
       showToast(errorMessage(error), "error");
       setSaving(false);
     }
@@ -85,7 +81,7 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
         <>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
           <Button variant="primary" type="submit" form="meter-form" disabled={saving}>
-            {saving ? "Adding…" : editing ? "Save changes" : "Add meter"}
+            {saving ? "Saving…" : editing ? "Save changes" : "Add meter"}
           </Button>
         </>
       }

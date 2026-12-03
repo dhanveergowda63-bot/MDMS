@@ -134,3 +134,9 @@ export async function setMeterStatus(meterNumbers: string[], status: "Active" | 
   const res = await API.post<{ updated: number }>(`${V1}/meters/status`, { meterIds, status });
   return res.data.updated;
 }
+
+// PUT /api/v1/meters/{id}: owner, address, tariff and install date; number and zone stay.
+export async function updateMeter(meterNumber: string, body: Omit<MeterCreateRequest, "meterNumber">): Promise<Meter> {
+  const id = await resolveMeterId(meterNumber);
+  return mapMeter((await API.put<MeterDto>(`${V1}/meters/${id}`, body)).data);
+}
