@@ -16,6 +16,7 @@ import {
   getAverageDailyByZone,
   getRecentCriticalAlerts,
 } from "../services/dashboardService";
+import ZoneMap from "../components/ZoneMap";
 
 const CHART_DAYS = 30;
 const RECENT_ALERTS = 5;
@@ -57,7 +58,7 @@ export default function EnterpriseDashboard() {
           link={{ to: "/enterprise/alerts", label: "Alerts" }}
         />
       </div>
-
+      <ZoneMap />
       <div className="grid grid--2">
         <ChartCard
           title="Average consumption per zone"

@@ -14,9 +14,17 @@ const looks: Record<NotificationType, { icon: ReactNode; tone: string }> = {
   Maintenance: { icon: <Wrench size={18} />, tone: "neutral" },
 };
 
-// One row of the Alerts list. Unread items get a highlight, bold title and a dot.
-export default function NotificationItem({ notification: n }: { notification: UserNotification }) {
-  const look = looks[n.type];
+interface NotificationItemProps {
+  notification: UserNotification;
+  onMarkRead?: (id: string) => void;
+  busy?: boolean;
+}
+
+// One row of the Alerts list. Unread items get a highlight, bold title, a dot
+// and a "Mark as read" button.
+export default function NotificationItem({ notification: n, onMarkRead, busy }: NotificationItemProps) {
+  // Types that are not in the list above get a neutral look instead of crashing.
+  const look = looks[n.type] ?? { icon: <CircleAlert size={18} />, tone: "neutral" };
   return (
     <li className={`notification ${n.read ? "" : "notification--unread"}`}>
       <span className={`notification__icon notification__icon--${look.tone}`} aria-hidden="true">
@@ -32,7 +40,21 @@ export default function NotificationItem({ notification: n }: { notification: Us
           {n.type} · {formatDateTime(n.createdAt)}
         </p>
       </div>
-      {!n.read && <span className="notification__dot" aria-hidden="true" />}
+      {!n.read && (
+        <div className="notification__actions">
+          {onMarkRead && (
+            <button
+              type="button"
+              className="notification__mark"
+              onClick={() => onMarkRead(n.id)}
+              disabled={busy}
+            >
+              Mark as read
+            </button>
+          )}
+          <span className="notification__dot" aria-hidden="true" />
+        </div>
+      )}
     </li>
   );
 }
