@@ -7,7 +7,7 @@ namespace Mdms.Api.Features.Meters;
 
 public sealed class MeterQueries(MdmsDbContext db)
 {
-    private IQueryable<MeterDto> Project() =>
+    public IQueryable<MeterDto> Project() =>
         db.Meters.AsNoTracking().Select(m => new MeterDto
         {
             Id = m.MeterId,

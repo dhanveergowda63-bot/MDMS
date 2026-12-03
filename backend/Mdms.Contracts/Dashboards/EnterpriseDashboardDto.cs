@@ -1,0 +1,25 @@
+using Mdms.Contracts.Alerts;
+
+namespace Mdms.Contracts.Dashboards;
+
+public sealed record EnterpriseDashboardDto
+{
+    public int TotalZones { get; init; }
+    public int TotalMeters { get; init; }
+
+    // Critical alerts that are Open or Acknowledged.
+    public int CriticalAlerts { get; init; }
+
+    // Average kWh per day of each zone over the last 30 days with data. Every zone is listed.
+    public IReadOnlyList<ZoneAverageDto> AverageDailyByZone { get; init; } = [];
+
+    // The 5 newest unresolved critical alerts.
+    public IReadOnlyList<AlertDto> RecentCriticalAlerts { get; init; } = [];
+}
+
+public sealed record ZoneAverageDto
+{
+    public int ZoneId { get; init; }
+    public string ZoneName { get; init; } = string.Empty;
+    public decimal AvgDailyKwh { get; init; }
+}
