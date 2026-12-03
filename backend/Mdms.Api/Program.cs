@@ -1,8 +1,11 @@
 using Mdms.Api.Features.Alerts;
 using Mdms.Api.Features.AuditLogs;
 using Mdms.Api.Features.Bills;
+using Mdms.Api.Features.Consumption;
+using Mdms.Api.Features.Dashboards;
 using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Notifications;
+using Mdms.Api.Features.Readings;
 using Mdms.Api.Features.Settings;
 using Mdms.Api.Features.Users;
 using Mdms.Api.Features.Zones;
@@ -25,6 +28,9 @@ builder.Services.AddScoped<AlertQueries>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();
 builder.Services.AddScoped<SettingsQueries>();
+builder.Services.AddScoped<ReadingQueries>();
+builder.Services.AddScoped<ConsumptionQueries>();
+builder.Services.AddScoped<DashboardQueries>();
 
 var app = builder.Build();
 if(args.Contains("--seed"))

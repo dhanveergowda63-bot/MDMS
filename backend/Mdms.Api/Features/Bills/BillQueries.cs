@@ -7,7 +7,7 @@ namespace Mdms.Api.Features.Bills;
 
 public sealed class BillQueries(MdmsDbContext db)
 {
-    private IQueryable<BillDto> Project() =>
+    public IQueryable<BillDto> Project() =>
         db.Bills.AsNoTracking().Select(b => new BillDto
         {
            Id = b.BillId,
