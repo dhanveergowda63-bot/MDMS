@@ -133,3 +133,33 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
 }
+
+/* "Mark as read" next to an unread notification */
+.notification__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notification__actions .notification__dot {
+  margin-top: 0;
+}
+.notification__mark {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.notification__mark:hover {
+  background: var(--surface-hover);
+}
+.notification__mark:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}

@@ -7,7 +7,7 @@ import Select from "../../../shared/components/forms/Select";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useTableState } from "../../../shared/hooks/useTableState";
-import { demoAccounts } from "../../../shared/session/demoAccounts";
+import { useCurrentUser } from "../../../shared/auth/auth-context";
 import { errorMessage, formatCurrency, formatDate, formatKwh } from "../../../shared/utils/format";
 import { getBills } from "../services/billService";
 import type { Bill, BillStatus } from "../types/endUser";
@@ -46,7 +46,7 @@ const columns: Column<Bill>[] = [
 ];
 
 export default function BillsPage() {
-  const customerId = demoAccounts.user.userId;
+  const customerId = useCurrentUser().id; // the logged-in customer
   const table = useTableState({
     sort: { field: "month", direction: "desc" }, // latest first
     filters: { status: "" as BillStatus | "" },

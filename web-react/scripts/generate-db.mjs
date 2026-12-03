@@ -49,12 +49,14 @@ const zoneSeeds = [
     name: "Mangalore",
     location: "Mangaluru, Dakshina Kannada",
     pincode: "575001",
+    latitude: 12.8698,
+    longitude: 74.843,
   },
-  { name: "Udupi", location: "Udupi, Karnataka", pincode: "576101" },
-  { name: "Surathkal", location: "Surathkal, Mangaluru", pincode: "575014" },
-  { name: "Mulki", location: "Mulki, Dakshina Kannada", pincode: "574154" },
-  { name: "Padil", location: "Padil, Mangaluru", pincode: "575007" },
-  { name: "Bajpe", location: "Bajpe, Mangaluru", pincode: "574142" },
+  { name: "Udupi", location: "Udupi, Karnataka", pincode: "576101", latitude: 13.3409, longitude: 74.7421 },
+  { name: "Surathkal", location: "Surathkal, Mangaluru", pincode: "575014", latitude: 13.0108, longitude: 74.7943 },
+  { name: "Mulki", location: "Mulki, Dakshina Kannada", pincode: "574154", latitude: 13.091, longitude: 74.7937 },
+  { name: "Padil", location: "Padil, Mangaluru", pincode: "575007", latitude: 12.8784, longitude: 74.8862 },
+  { name: "Bajpe", location: "Bajpe, Mangaluru", pincode: "574142", latitude: 12.979, longitude: 74.881 },
 ];
 
 const zones = zoneSeeds.map((seed, i) => {
@@ -621,14 +623,34 @@ for (const days of [3, 40])
     createdAt: at(dateOnly(addDays(NOW, -days)), "07:00:00"),
   });
 
-const notifications = notes
-  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+// Admins are told about alerts in their area: a zone admin about Critical and Warning alerts in their zone, the enterprise admin about every Critical alert.
+const adminNotes = [];
+for (const admin of users.filter((u) => u.role === "zone_admin" || u.role === "enterprise")) {
+  const mine = alerts.filter((a) =>
+    admin.role === "enterprise" ? a.severity === "Critical" : a.zoneId === admin.zoneId && a.severity !== "Info",
+  );
+  for (const a of mine)
+    adminNotes.push({
+      userId: admin.id,
+      type: "Alert",
+      title: `${a.severity} alert: ${a.type}`,
+      message: a.message,
+      createdAt: a.createdAt,
+    });
+}
+
+const notifications = [...notes.map((n) => ({ userId: demoCustomer.id, ...n })), ...adminNotes]
+  .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   .map((n, i) => ({
     id: `NT-${pad(i + 1)}`,
-    userId: demoCustomer.id,
     ...n,
     read: new Date(n.createdAt) < addDays(NOW, -7), // last week is unread
   }));
+
+// When each deactivated user was deactivated (null while active), for the yearly donut.
+for (const u of users)
+  u.deactivatedAt =
+    u.status === "Deactivated" ? dateOnly(faker.date.between({ from: u.joinedOn, to: NOW })) : null;
 
 // ---------- checks for the system rules ----------
 const userById = new Map(users.map((u) => [u.id, u]));
