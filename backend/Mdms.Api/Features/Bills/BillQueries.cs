@@ -1,16 +1,33 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Bills;
 using Mdms.Data;
+using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Mdms.Security.CurrentUser;
+using Mdms.Security.Authorization;
 
 namespace Mdms.Api.Features.Bills;
 
-public sealed class BillQueries(MdmsDbContext db)
+public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
 {
-    public IQueryable<BillDto> Project() =>
-        db.Bills.AsNoTracking().Select(b => new BillDto
+    public IQueryable<BillDto> Project()
+    {
+        IQueryable<Bill> bills = db.Bills.AsNoTracking();
+
+        if (user.IsInRole(Roles.ZoneAdmin))
         {
-           Id = b.BillId,
+            int zoneId = user.RequireZoneId();
+            bills = bills.Where(b => b.Customer.ZoneId == zoneId);
+        }
+        else if (user.IsInRole(Roles.Customer))
+        {
+            int userId = user.UserId;
+            bills = bills.Where(b => b.CustomerId == userId);
+        }
+
+        return bills.Select(b => new BillDto
+        {
+            Id = b.BillId,
            CustomerId = b.CustomerId,
            CustomerName = b.Customer.Name,
            Month = b.BillingMonth,
@@ -21,6 +38,7 @@ public sealed class BillQueries(MdmsDbContext db)
            Status = b.Status,
            PaidOn = b.PaidOn
         });
+    }
 
     public async Task<PagedResult<BillDto>> ListAsync(BillListQuery q, CancellationToken ct)
     {

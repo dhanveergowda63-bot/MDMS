@@ -1,5 +1,5 @@
 import type { FormErrors } from "../../../shared/hooks/useForm";
-import { passwordRules, validateEmail } from "../../auth/utils/validation";
+import { passwordRules } from "../../auth/utils/validation";
 import type { ProfileFormValues, SecurityFormValues } from "../types/profile";
 
 // Indian mobile number, with or without +91: "+91 9876543210" or "9876543210".
@@ -11,9 +11,6 @@ export function validateProfile(v: ProfileFormValues): FormErrors<ProfileFormVal
   if (!name) errors.name = "Name is required";
   else if (name.length < 2) errors.name = "Name must be at least 2 characters";
   else if (!/^[A-Za-z .'-]+$/.test(name)) errors.name = "Use letters, spaces, dots, hyphens or apostrophes only";
-
-  const emailError = validateEmail(v.email);
-  if (emailError) errors.email = emailError;
 
   if (!v.phone.trim()) errors.phone = "Phone number is required";
   else if (!PHONE_PATTERN.test(v.phone.replace(/\s+/g, " ").trim()))

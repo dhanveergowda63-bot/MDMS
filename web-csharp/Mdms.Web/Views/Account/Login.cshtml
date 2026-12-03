@@ -23,19 +23,5 @@
     <div class="row row--between">
         <a class="link" href="/forgot-password">Forgot password?</a>
     </div>
-    <button type="submit" class="btn btn--primary btn--block">Log in</button>
+    <button type="submit" class="btn btn--primary btn--block" data-busy-text="Logging in…">Log in</button>
 </form>
-
-@* Phase 1 role switcher: signs in as each role's demo account in one click. *@
-<div class="role-switcher">
-    <p class="muted">Demo accounts (temporary, until the API has a login endpoint)</p>
-    <div class="role-switcher__links">
-        @foreach (var (role, label) in new[] { (Roles.Customer, "End-user"), (Roles.ZoneAdmin, "Zone admin"), (Roles.Enterprise, "Enterprise") })
-        {
-            <form method="post" action="/login/demo/@role">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn--secondary btn--sm">@label</button>
-            </form>
-        }
-    </div>
-</div>

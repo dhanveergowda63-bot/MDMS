@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** and use the **role links** under the login form to enter the End-user, Zone admin or Enterprise area.
+Open **http://localhost:5173** and sign in with one of the [demo accounts](#demo-accounts).
 
 | Runs on | What | Started with |
 |---|---|---|
@@ -76,10 +76,19 @@ Run these from `web-react/`.
 
 ## Demo accounts
 
-There is no real login in Phase 1, so each area shows a fixed account from `db.json` (set in `web-react/src/shared/session/demoAccounts.ts`):
+Sign in with any seeded user. You land on that role's dashboard, and every page uses the signed-in user (a zone admin only sees their own zone).
 
-| Area | Account | Start page |
+| Area | Email | Zone |
 |---|---|---|
+| End-user | `aatmaja.ahuja10@example.com` | Mangalore |
+| Zone admin | `chatur.acharya2@example.com` (zones 2–6: users 3–7) | Mangalore |
+| Enterprise | `divya.kapoor1@example.com` | all |
+
+The password is the seed password from the team's password manager (the same for every seeded user). `VITE_AUTH_MODE=mock` (any password) only works while the API runs with `Security:RequireAuthentication=false`: the mock login has no token, so with auth on every request gets 401.
+
+The API checks the token and scopes data by role: a zone admin sees only their zone, a customer only their own meters, bills and notifications, the enterprise dashboard and audit logs are enterprise-only. The C# MVC frontend logs in the same way and sends the token with every API call.
+
+---|---|---|
 | End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |
 | Zone admin | Chatur Acharya (`U-002`), zone Mangalore | `/zone/dashboard` |
 | Enterprise | Divya Kapoor (`U-001`) | `/enterprise/dashboard` |

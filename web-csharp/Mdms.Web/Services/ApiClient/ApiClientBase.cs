@@ -5,27 +5,45 @@ using System.Text.Json;
 namespace Mdms.Web.Services.ApiClient;
 
 /// <summary>
-/// Shared GET and PUT logic for the typed API clients. Turns network failures and
+/// Shared GET, POST and PUT logic for the typed API clients. Turns network failures and
 /// error statuses into <see cref="ApiException"/>s, so pages can show a controlled error.
+/// The token is added by <see cref="BearerTokenHandler"/>.
 /// </summary>
 public abstract class ApiClientBase(HttpClient http, ILogger logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    protected Task<T> GetAsync<T>(string path, QueryParams? query, CancellationToken ct)
+    protected async Task<T> GetAsync<T>(string path, QueryParams? query, CancellationToken ct)
     {
         string url = query is null ? path : path + query.ToQueryString();
-        return SendAsync<T>(HttpMethod.Get, url, null, ct);
+        using var response = await SendAsync(HttpMethod.Get, url, null, ct);
+        return await ReadAsync<T>(response, ct);
     }
 
     /// <summary>
     /// Saves with PUT. A 400 becomes <see cref="ApiValidationException"/> (errors per field)
     /// and a 409 becomes <see cref="ApiConflictException"/>, so forms can show them.
     /// </summary>
-    protected Task<T> PutAsync<T>(string path, object body, CancellationToken ct) =>
-        SendAsync<T>(HttpMethod.Put, path, JsonContent.Create(body, options: Json), ct);
+    protected async Task<T> PutAsync<T>(string path, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Put, path, JsonContent.Create(body, options: Json), ct);
+        return await ReadAsync<T>(response, ct);
+    }
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
+    /// <summary>PUT for endpoints that answer 204 No Content.</summary>
+    protected async Task PutAsync(string path, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Put, path, JsonContent.Create(body, options: Json), ct);
+    }
+
+    protected async Task<T> PostAsync<T>(string path, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Post, path, JsonContent.Create(body, options: Json), ct);
+        return await ReadAsync<T>(response, ct);
+    }
+
+    /// <summary>Sends the request; returns the response only when it succeeded, otherwise throws.</summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, url) { Content = content };
         HttpResponseMessage response;
@@ -44,31 +62,41 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
             throw new ApiUnavailableException(ex);
         }
 
+        if (response.IsSuccessStatusCode) return response;
+
         using (response)
         {
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            switch (response.StatusCode)
             {
-                throw new ApiNotFoundException(url);
+                case HttpStatusCode.NotFound:
+                    throw new ApiNotFoundException(url);
+                case HttpStatusCode.Unauthorized:
+                    throw new ApiUnauthorizedException();
+                case HttpStatusCode.Forbidden:
+                    logger.LogWarning("MDMS API refused {Method} {Path} for this role", method, url);
+                    throw new ApiForbiddenException();
+                case HttpStatusCode.TooManyRequests:
+                    throw new ApiRateLimitedException();
+                case HttpStatusCode.BadRequest when method != HttpMethod.Get:
+                {
+                    var problem = await ReadProblemAsync(response, ct);
+                    throw new ApiValidationException(problem?.Errors ?? new Dictionary<string, string[]>());
+                }
+                case HttpStatusCode.Conflict:
+                {
+                    var problem = await ReadProblemAsync(response, ct);
+                    throw new ApiConflictException(problem?.Detail ?? "This change conflicts with existing data.");
+                }
+                default:
+                    logger.LogWarning("MDMS API returned {Status} for {Method} {Path}", (int)response.StatusCode, method, url);
+                    throw new ApiException((int)response.StatusCode);
             }
-            if (response.StatusCode == HttpStatusCode.BadRequest && method != HttpMethod.Get)
-            {
-                var problem = await ReadProblemAsync(response, ct);
-                throw new ApiValidationException(problem?.Errors ?? new Dictionary<string, string[]>());
-            }
-            if (response.StatusCode == HttpStatusCode.Conflict)
-            {
-                var problem = await ReadProblemAsync(response, ct);
-                throw new ApiConflictException(problem?.Detail ?? "This change conflicts with existing data.");
-            }
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("MDMS API returned {Status} for {Method} {Path}", (int)response.StatusCode, method, url);
-                throw new ApiException((int)response.StatusCode);
-            }
-            return await response.Content.ReadFromJsonAsync<T>(Json, ct)
-                ?? throw new ApiException(500, "The MDMS API returned an empty response.");
         }
     }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
+        await response.Content.ReadFromJsonAsync<T>(Json, ct)
+            ?? throw new ApiException(500, "The MDMS API returned an empty response.");
 
     private static async Task<ProblemBody?> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)
     {

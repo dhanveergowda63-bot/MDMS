@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FileSpreadsheet, FileText, Plus } from "lucide-react";
+import { FileSpreadsheet, FileText, Plus, Upload } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
 import Select from "../../../shared/components/forms/Select";
@@ -15,6 +15,7 @@ import { downloadTextFile, toCsv } from "../../../shared/utils/download";
 import { useCurrentZone } from "../hooks/useCurrentZone";
 import { getAllZoneMeters, getZoneMeters } from "../services/meterService";
 import MeterFormModal from "../components/MeterFormModal";
+import CsvImportModal from "../components/CsvImportModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
 
@@ -36,6 +37,9 @@ export default function MeterManagement() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Meter | null>(null);
   const [statusTarget, setStatusTarget] = useState<StatusChangeTarget | null>(null);
+  const [importing, setImporting] = useState(false);
+  // Bumped after a save so the table reloads without a manual refresh.
+  const [version, setVersion] = useState(0);
 
   // "Add meter" on the dashboard links here with ?add=1
   const adding = searchParams.get("add") === "1";
@@ -55,7 +59,7 @@ export default function MeterManagement() {
     search: table.debouncedSearch,
     status: table.filters.status,
   };
-  const meters = useApi((s) => getZoneMeters(zoneId, params, s), `meters:${zoneId}:${JSON.stringify(params)}`);
+  const meters = useApi((s) => getZoneMeters(zoneId, params, s), `meters:${zoneId}:${version}:${JSON.stringify(params)}`);
   
   const { showToast } = useToast();
   const [exporting, setExporting] = useState(false);
@@ -117,6 +121,9 @@ export default function MeterManagement() {
             >
               Add meter
             </Button>
+            <Button icon={<Upload size={16} />} onClick={() => setImporting(true)}>
+              Import CSV
+            </Button>
             <Button icon={<FileSpreadsheet size={16} />} onClick={exportCsv} disabled={exporting}>
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
@@ -167,6 +174,15 @@ export default function MeterManagement() {
         />
       )}
       <StatusChangeDialog target={statusTarget} onClose={() => setStatusTarget(null)} />
+      {importing && (
+        <CsvImportModal
+          kind="meters"
+          zoneId={zoneId}
+          zoneName={zoneName}
+          onClose={() => setImporting(false)}
+          onImported={() => setVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 }

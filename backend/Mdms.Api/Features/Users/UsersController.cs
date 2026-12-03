@@ -9,43 +9,8 @@ namespace Mdms.Api.Features.Users;
 [ApiController]
 [Produces("application/json")]
 [Route("api/v1/users")]
-public sealed class UsersController(UserQueries queries, UserCommands commands) : ControllerBase
+public sealed class UsersController(UserQueries queries) : ControllerBase
 {
-    /// <summary>Saves name, email and phone. 409 when another account already uses the email.</summary>
-    [HttpPut("{id:int:min(1)}/profile")]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<UserDto>> UpdateProfile(int id, UpdateProfileRequest request, CancellationToken ct)
-    {
-        var (result, _) = await commands.UpdateProfileAsync(id, request, ct);
-        return result switch
-        {
-            ProfileUpdateResult.NotFound => NotFound(),
-            ProfileUpdateResult.EmailTaken => Problem(
-                title: "Email already in use",
-                detail: "Another account already uses this email.",
-                statusCode: StatusCodes.Status409Conflict),
-            _ => (await queries.GetAsync(id, ct))!,
-        };
-    }
-
-    [HttpGet("{id:int:min(1)}/notification-preferences")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<NotificationPreferencesDto>> GetPreferences(int id, CancellationToken ct)
-    {
-        var prefs = await commands.GetPreferencesAsync(id, ct);
-        return prefs is null ? NotFound() : prefs;
-    }
-
-    [HttpPut("{id:int:min(1)}/notification-preferences")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<NotificationPreferencesDto>> UpdatePreferences(int id, NotificationPreferencesDto request, CancellationToken ct)
-    {
-        var prefs = await commands.UpdatePreferencesAsync(id, request, ct);
-        return prefs is null ? NotFound() : prefs;
-    }
-
     [HttpGet]
     public async Task<ActionResult<PagedResult<UserDto>>> List([FromQuery] UserListQuery query, CancellationToken ct) =>
         await queries.ListAsync(query, ct);

@@ -3,18 +3,17 @@ using Mdms.Contracts.Users;
 
 namespace Mdms.Web.ViewModels.Profile;
 
+// Same rules as PUT /api/v1/me (Mdms.Contracts.Profile.UpdateProfileRequest). The email is the login, so it is shown but not edited.
 public sealed class ProfileForm
 {
     [Required(ErrorMessage = "Name is required")]
-    [StringLength(80, MinimumLength = 2, ErrorMessage = "Enter a name of 2 to 80 characters")]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "Enter a name of 2 to 100 characters")]
+    [RegularExpression(@"^[A-Za-z .'\-]+$", ErrorMessage = "Use letters, spaces, dots, hyphens or apostrophes only")]
     public string Name { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Email is required")]
-    [EmailAddress(ErrorMessage = "Enter a valid email address")]
-    public string Email { get; set; } = string.Empty;
-
+    [Required(ErrorMessage = "Phone is required")]
     [RegularExpression(@"^(\+91[\s-]?)?[6-9]\d{9}$", ErrorMessage = "Enter a 10-digit Indian mobile number, e.g. +91 9876543210")]
-    public string? Phone { get; set; }
+    public string Phone { get; set; } = string.Empty;
 }
 
 public sealed class SecurityForm : IValidatableObject

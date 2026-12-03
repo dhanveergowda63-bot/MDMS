@@ -8,8 +8,8 @@ import { saveNotificationPrefs } from "../services/profileService";
 import type { NotificationPrefs } from "../types/profile";
 
 // Notifications tab: which channels the user hears from us on.
-// Saved with PUT /api/v1/users/{id}/notification-preferences, so they load back next time.
-export default function NotificationsForm({ userId, initial }: { userId: string; initial: NotificationPrefs }) {
+// Saved with PUT /api/v1/me/notification-preferences, so they load back next time.
+export default function NotificationsForm({ initial }: { initial: NotificationPrefs }) {
   const { showToast } = useToast();
   const [saved, setSaved] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -19,7 +19,7 @@ export default function NotificationsForm({ userId, initial }: { userId: string;
   const submit = handleSubmit(async (v) => {
     setSaving(true);
     try {
-      const next = await saveNotificationPrefs(userId, v);
+      const next = await saveNotificationPrefs(v);
       setSaved(next);
       reset(next);
       showToast("Notification preferences saved.", "success");

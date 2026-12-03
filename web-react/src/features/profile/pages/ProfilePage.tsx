@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
@@ -23,8 +24,7 @@ const tabs: { id: ProfileTab; label: string }[] = [
 ];
 const isTab = (value: string | null): value is ProfileTab => tabs.some((t) => t.id === value);
 
-// One page for all three roles. AppLayout tells us which role area we came from,
-// and the signed-in user's own profile is shown.
+// One page for all three roles: the signed-in user's own profile.
 export default function ProfilePage() {
   const { role } = useLayoutContext();
   const account = useCurrentUser();
@@ -33,13 +33,15 @@ export default function ProfilePage() {
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab: ProfileTab = isTab(tabParam) ? tabParam : "profile";
+  // Bumped after a save, so switching tabs does not show the details loaded before it.
+  const [version, setVersion] = useState(0);
 
   const data = useApi(
     async (signal) => {
-      const [user, prefs] = await Promise.all([getProfile(account.id, signal), getNotificationPrefs(account.id, signal)]);
+      const [user, prefs] = await Promise.all([getProfile(signal), getNotificationPrefs(signal)]);
       return { user, prefs };
     },
-    `profile:${account.id}`,
+    `profile:${account.id}:${version}`,
   );
 
   let content;
@@ -57,18 +59,18 @@ export default function ProfilePage() {
   } else if (tab === "profile") {
     const { name, email, phone } = data.data.user;
     // key: start a fresh form if a different account is shown.
-    content = <ProfileForm key={account.id} userId={account.id} initial={{ name, email, phone }} />;
+    content = <ProfileForm key={account.id} initial={{ name, email, phone }} onSaved={() => setVersion((v) => v + 1)} />;
   } else if (tab === "security") {
     content = <SecurityForm />;
   } else {
-    content = <NotificationsForm key={account.id} userId={account.id} initial={data.data.prefs} />;
+    content = <NotificationsForm key={account.id} initial={data.data.prefs} />;
   }
 
   return (
     <div className="page">
       <PageHeader
         title="Profile & settings"
-        subtitle={`${data.data?.user.name ?? account.name} · ${roleLabels[role]}${data.data ? ` · ${data.data.user.id}` : ""}`}
+        subtitle={`${account.name} · ${roleLabels[role]}${data.data ? ` · ${data.data.user.id}` : ""}`}
       />
       <section className="card">
         <Tabs<ProfileTab>

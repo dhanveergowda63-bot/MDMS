@@ -16,6 +16,12 @@ public static class ApiClientServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        // Every client sends the signed-in user's token.
+        services.AddHttpContextAccessor();
+        services.AddTransient<BearerTokenHandler>();
+
+        Add<AuthApiClient>(services);
+        Add<ProfileApiClient>(services);
         Add<ZonesApiClient>(services);
         Add<MetersApiClient>(services);
         Add<UsersApiClient>(services);
@@ -33,5 +39,5 @@ public static class ApiClientServiceCollectionExtensions
             ApiSettings settings = sp.GetRequiredService<IOptions<ApiSettings>>().Value;
             client.BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
-        });
+        }).AddHttpMessageHandler<BearerTokenHandler>();
 }

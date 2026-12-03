@@ -1,4 +1,5 @@
-import { getAll, getCount, getPage, shiftDate, toPaginated, toSort } from "../../../services/api";
+import API from "../../../services/http";
+import { V1, getAll, getCount, getPage, shiftDate, toPaginated, toSort } from "../../../services/api";
 import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate } from "../../../services/mdms";
 import type { MeterDto } from "../../../services/mdms";
 import type { Paginated, SortState } from "../../../shared/types/api";
@@ -112,3 +113,17 @@ export async function getLatestMeterReadings(
 
 export const getMeterReadingsInRange = (meterId: string, from: string, to: string, signal?: AbortSignal) =>
   getMeterDailyReadings(meterId, from, to, signal);
+
+// ---- writes ----
+// Agreed contract: POST /api/v1/meters -> 201 MeterDto; 409 when the meter number exists,
+// 400 when the owner is not an active customer of the admin's zone.
+export interface MeterCreateRequest {
+  meterNumber: string;
+  ownerId: number;
+  address: string;
+  tariffCategory: string;
+  installedOn: string; // YYYY-MM-DD
+}
+
+export const createMeter = async (body: MeterCreateRequest): Promise<Meter> =>
+  mapMeter((await API.post<MeterDto>(`${V1}/meters`, body)).data);

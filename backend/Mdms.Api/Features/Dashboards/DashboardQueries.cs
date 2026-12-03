@@ -8,11 +8,12 @@ using Mdms.Data;
 using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Mdms.Contracts.Consumption;
-
+using Mdms.Api.Features.Users;
+using Mdms.Api.Features.Zones;
 
 namespace Mdms.Api.Features.Dashboards;
 
-public sealed class DashboardQueries(MdmsDbContext db,AlertQueries alerts, MeterQueries meters, BillQueries bills, ReadingQueries readings, ConsumptionQueries consumption)
+public sealed class DashboardQueries(MdmsDbContext db, UserQueries users, ZoneQueries zones, AlertQueries alerts, MeterQueries meters, BillQueries bills, ReadingQueries readings, ConsumptionQueries consumption)
 {
     private static DateTimeOffset IstMidnightUtc(DateOnly day) =>
         new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime();
@@ -21,8 +22,8 @@ public sealed class DashboardQueries(MdmsDbContext db,AlertQueries alerts, Meter
     public async Task<CustomerDashboardDto?> GetCustomerAsync(int customerId, CancellationToken ct)
     {
         // 1. The customer's name; null when there is no such customer -> 404.
-        var name = await db.Users
-            .Where(u => u.UserId == customerId && u.Role == RoleValues.Customer)
+        var name = await users.Project()
+            .Where(u => u.Id == customerId && u.Role == RoleValues.Customer)
             .Select(u => u.Name)
             .FirstOrDefaultAsync(ct);
         if (name is null)
@@ -80,8 +81,8 @@ public sealed class DashboardQueries(MdmsDbContext db,AlertQueries alerts, Meter
 
     public async Task<ZoneDashboardDto?> GetZoneAsync(int zoneId, CancellationToken ct)
     {
-        var name = await db.Zones
-            .Where(z => z.ZoneId == zoneId)
+        var name = await zones.Project()
+            .Where(z => z.Id == zoneId)
             .Select(z => z.Name)
             .FirstOrDefaultAsync(ct);   // like the customer's name: db.Zones, Where ZoneId, Select Name
         if(name is null)

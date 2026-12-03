@@ -1,4 +1,6 @@
 using Mdms.Contracts.Dashboards;
+using Mdms.Security.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Mdms.Api.Features.Dashboards;
@@ -23,8 +25,8 @@ public sealed class DashboardsController(DashboardQueries queries) : ControllerB
         return dashboard is null ? NotFound() : dashboard;
     }
 
-    [HttpGet("enterprize")]
-        [HttpGet("enterprise")]
+    [HttpGet("enterprise")]
+    [Authorize(Policy = Policies.Enterprise)]
     public async Task<ActionResult<EnterpriseDashboardDto>> GetEnterprise(CancellationToken ct) =>
         await queries.GetEnterpriseAsync(ct);
 }

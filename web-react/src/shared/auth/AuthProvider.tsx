@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { setUnauthorizedHandler } from "../../services/http";
-import { authMode, login as loginRequest } from "../../features/auth/services/authService";
-import { setZoneDemoAccount } from "../session/demoAccounts";
+import { login as loginRequest } from "../../features/auth/services/authService";
 import { AuthContext } from "./auth-context";
 import type { AuthContextValue } from "./auth-context";
-import { clearSession, loadSession, saveSession } from "./session";
+import { clearSession, loadSession, replaceSession, saveSession } from "./session";
 import type { AuthSession } from "./types";
 
 // setTimeout cannot wait longer than this.
@@ -29,18 +28,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string, remember: boolean) => {
     const next = await loginRequest(email, password);
     saveSession(next, remember);
-    // TEMPORARY: zone pages still read the zone from the demo account (Phase 1).
-    if (authMode === "mock" && next.user.role === "zone_admin") {
-      setZoneDemoAccount({
-        userId: next.user.id,
-        name: next.user.name,
-        email: next.user.email,
-        zoneId: next.user.zoneId,
-      });
-    }
     setSignedOutByUser(false);
     setSession(next);
     return next;
+  }, []);
+
+  const updateUser = useCallback((changes: Pick<AuthSession["user"], "name">) => {
+    setSession((current) => {
+      if (!current) return current;
+      const next = { ...current, user: { ...current.user, ...changes } };
+      replaceSession(next);
+      return next;
+    });
   }, []);
 
   // Sign out when the token expires; RequireAuth then sends the user to Login.
@@ -65,8 +64,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user: session?.user ?? null, signedOutByUser, login, logout }),
-    [session, signedOutByUser, login, logout],
+    () => ({ user: session?.user ?? null, signedOutByUser, login, logout, updateUser }),
+    [session, signedOutByUser, login, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

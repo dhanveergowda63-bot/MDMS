@@ -378,9 +378,6 @@ details > summary::-webkit-details-marker { display: none; }
 .auth-note { text-align: center; color: var(--text-muted); font-size: 13px; }
 .auth-center { text-align: center; }
 .auth-icon { justify-self: center; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
-.role-switcher { margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; display: grid; gap: 8px; font-size: 13px; }
-.role-switcher__links { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.role-switcher form { margin: 0; }
 .error-page { display: grid; justify-items: center; gap: 10px; padding: 40px 16px; text-align: center; }
 .error-page__icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); }
 .error-page__code { font-size: 14px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.1em; }

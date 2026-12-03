@@ -8,13 +8,12 @@ import type { User } from "../../../shared/types/models";
 import type { ApiRole, AuthSession } from "../../../shared/auth/types";
 
 /**
- * "api": POST /api/v1/auth/login on the C# backend.
- * "mock": TEMPORARY dev-only login by email against GET /api/v1/users (any password) until the backend
- * login endpoint exists. Production builds always use "api". Set VITE_AUTH_MODE=api in
- * web-react/.env to use the real endpoint in dev.
+ * "api" (default): POST /api/v1/auth/login on the C# backend.
+ * "mock": dev-only login by email via GET /api/v1/users, any password. Only when
+ * VITE_AUTH_MODE=mock is set in web-react/.env.local; production builds always use "api".
  */
 export const authMode: "api" | "mock" =
-  import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE !== "api" ? "mock" : "api";
+  import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === "mock" ? "mock" : "api";
 
 export type LoginErrorKind = "invalid" | "rate_limited" | "network" | "server";
 

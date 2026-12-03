@@ -18,13 +18,12 @@ dotnet run --project backend/Mdms.Api --launch-profile http
 dotnet run --project web-csharp/Mdms.Web --launch-profile http
 ```
 
-Open **http://localhost:5210** and use one of the **demo account** buttons under the login form, or log in with any seeded user's email.
+Open **http://localhost:5210** and log in with a seeded user's email and password (the seed password is the `Seed:DevPassword` used when the database was seeded).
 
 | Setting | Where | Default |
 |---|---|---|
 | `ApiSettings:BaseUrl` | `appsettings.json` | `http://localhost:5184/` |
 | `ApiSettings:TimeoutSeconds` | `appsettings.json` | `15` |
-| `DemoAccounts:Customer` / `ZoneAdmin` / `Enterprise` | `appsettings.json` | the seeded demo emails |
 
 ## Folder structure
 
@@ -37,7 +36,7 @@ Mdms.Web/
   ViewModels/           page models per area (never API or database entities straight from the database)
     Shared/  Account/  EndUser/  Zone/  Enterprise/  Profile/
   ViewComponents/       NotificationBell (the header bell with the real unread count)
-  Services/ApiClient/   typed HttpClients: Zones, Meters, Users, Bills, Alerts, Notifications, AuditLogs, Settings
+  Services/ApiClient/   typed HttpClients: Auth, Profile (/me), Zones, Meters, Users, Bills, Alerts, Notifications, AuditLogs, Settings; BearerTokenHandler
   Infrastructure/       sign-in (Auth/) and ApiExceptionFilter (API errors -> friendly pages)
   Ui/                   formatting (₹, kWh, India dates), URL state, status colours, icons, menus, charts
   Options/              ApiSettings
@@ -56,10 +55,10 @@ Example: `/zone/meters?status=Active&sort=-lastReadingAt&page=2` → `ZoneContro
 
 ## Sign-in and roles
 
-- Signing in stores the user's id, name, role and zone in an **encrypted, HttpOnly cookie** (`mdms.auth`).
+- Login calls `POST /api/v1/auth/login`. The user's id, name, role, zone and the API's **token** are stored in an **encrypted, HttpOnly cookie** (`mdms.auth`); the browser's JavaScript never sees the token. The cookie ends when the token does.
+- `BearerTokenHandler` adds `Authorization: Bearer <token>` to every API call. If the API answers 401 (token expired) the user is signed out and sent to Login; 403 shows **Access denied**.
 - Each area has its own authorization policy. A customer opening `/zone/...` or `/enterprise/...` gets **Access denied**; a signed-out visitor goes to **Login** and is sent back to the page afterwards.
 - Zone pages always use the zone from the cookie, never from the URL. A zone admin opening another zone's meter gets **404**, and so does a customer opening someone else's bill.
-- **Temporary:** the API has no login endpoint yet, so sign-in finds the account by email and does not check the password, like the React app's demo login. When `POST /api/v1/auth/login` exists, only `AccountController.FindAccountAsync` changes, and the JWT goes into the same cookie.
 
 ## Error handling
 
@@ -72,19 +71,19 @@ Example: `/zone/meters?status=Active&sort=-lastReadingAt&page=2` → `ZoneContro
 
 ## Saving
 
-These forms save through the API (PUT). Field errors from the API (400) show under the matching field, and a taken email (409) shows under Email:
+These forms save through the API (PUT). Field errors from the API (400) show under the matching field:
 
 | Form | API call |
 |---|---|
-| Zone admin → Settings | `PUT /api/v1/zones/{zoneId}/settings` (always the admin's own zone) |
-| Enterprise → Settings & Configuration | `PUT /api/v1/enterprise-settings` |
-| Profile → Profile | `PUT /api/v1/users/{id}/profile` (the header updates straight away) |
-| Profile → Notifications | `GET` / `PUT /api/v1/users/{id}/notification-preferences` |
+| Zone admin → Settings | `PUT /api/v1/zones/{zoneId}/settings` (the API only lets a zone admin save their own zone) |
+| Enterprise → Settings & Configuration | `PUT /api/v1/enterprise-settings` (enterprise role only) |
+| Profile → Profile | `PUT /api/v1/me` (name and phone; the email is the login and is read-only; the header updates straight away) |
+| Profile → Security | `PUT /api/v1/me/password` (wrong current password or a weak new one shows under the field) |
+| Profile → Notifications | `GET` / `PUT /api/v1/me/notification-preferences` |
 
-Every save also writes an "Edit" entry to the audit log.
+Every save also writes an "Edit" entry to the audit log, with the user who saved it.
 
 ## Not done yet (waiting for the API)
 
-- **Changing the password**: needs the API's login endpoints. The form validates and says so.
 - **Consumption charts from readings**: there is no readings endpoint yet. The customer pages use the daily rows of each bill; zone and enterprise reports use counts.
 - **Forgot/reset password emails**: the screens are ready; sending needs the API endpoints that use `Mdms.Messaging`.
