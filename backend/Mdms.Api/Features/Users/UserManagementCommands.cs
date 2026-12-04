@@ -1,3 +1,4 @@
+using Mdms.Messaging.PasswordReset;
 using System.Security.Cryptography;
 using Mdms.Api.Common;
 using Mdms.Api.Features.AuditLogs;
@@ -17,7 +18,8 @@ namespace Mdms.Api.Features.Users;
 /// never enterprise accounts. Scope comes from UserQueries.Project().
 /// </summary>
 public sealed class UserManagementCommands(
-    MdmsDbContext db, UserQueries queries, ICurrentUser user, IPasswordHasher hasher, AuditWriter audit)
+    MdmsDbContext db, UserQueries queries, ICurrentUser user, IPasswordHasher hasher, AuditWriter audit,
+    IServiceProvider services, ILogger<UserManagementCommands> logger)
 {
     /// <summary>A customer in the caller's zone, with a random password nobody knows (set through email).</summary>
     public async Task<CommandResult<UserDto>> CreateCustomerAsync(CreateCustomerRequest request, CancellationToken ct)
@@ -48,7 +50,8 @@ public sealed class UserManagementCommands(
         // After the first save: the audit entry needs the new user id.
         audit.Add("Add customer", "User", customer.UserId, customer.ZoneId);
         await db.SaveChangesAsync(ct);
-
+        // The new customer chooses their own password from the emailed link.
+        await SendSetupEmailAsync(customer.Email, ct);
         return CommandResult<UserDto>.Ok((await queries.GetAsync(customer.UserId, ct))!);
     }
 
@@ -115,4 +118,24 @@ public sealed class UserManagementCommands(
         user.IsInRole(Roles.Enterprise) ? [RoleValues.Customer, RoleValues.ZoneAdmin] : [RoleValues.Customer];
 
     private static string RoleNoun(string role) => role == RoleValues.ZoneAdmin ? "zone admin" : "customer";
+    // Emails a single-use "choose your password" link. A failed email never undoes the new
+    // account: the customer can still use Forgot password.
+    private async Task SendSetupEmailAsync(string email, CancellationToken ct)
+    {
+        var resets = services.GetService<PasswordResetService>();
+        if (resets is null)
+        {
+            logger.LogWarning("Email is not configured; the new customer must use Forgot password.");
+            return;
+        }
+
+        try
+        {
+            await resets.RequestResetAsync(email, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Could not send the password setup email to the new customer.");
+        }
+    }
 }
