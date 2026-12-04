@@ -14,13 +14,15 @@ namespace Mdms.Web.Controllers;
 /// Login checks the email and password with POST /api/v1/auth/login and keeps the
 /// returned token in the encrypted sign-in cookie; every API call then sends it.
 /// </summary>
-[AllowAnonymous]
+[Authorize]
 public sealed class AccountController(AuthApiClient auth, ILogger<AccountController> logger) : Controller
 {
+    [AllowAnonymous]
     [HttpGet("/")]
     public IActionResult Home() =>
         User.Identity?.IsAuthenticated == true ? Redirect(Roles.HomePath(User.Role())) : RedirectToAction(nameof(Login));
 
+    [AllowAnonymous]
     [HttpGet("/login")]
     public IActionResult Login(string? returnUrl)
     {
@@ -28,6 +30,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
+    [AllowAnonymous]
     [HttpPost("/login")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model, CancellationToken ct)
@@ -63,7 +66,6 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
     }
 
-    [Authorize]
     [HttpPost("/logout")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
@@ -72,13 +74,16 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         return RedirectToAction(nameof(Login));
     }
 
+    [AllowAnonymous]
     [HttpGet("/forgot-password")]
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
 
+    [AllowAnonymous]
     [HttpGet("/check-email")]
     public IActionResult CheckEmail(string? email) => View(model: email ?? "your email");
 
+    [AllowAnonymous]
     [HttpPost("/forgot-password")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken ct)
@@ -102,6 +107,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         return RedirectToAction(nameof(CheckEmail), new { email = model.Email.Trim() });
     }
 
+    [AllowAnonymous]
     [HttpGet("/reset-password/{token}")]
     public async Task<IActionResult> ResetPassword(string token, CancellationToken ct)
     {
@@ -110,6 +116,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         return View(new ResetPasswordViewModel { Token = token });
     }
 
+    [AllowAnonymous]
     [HttpPost("/reset-password/{token}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResetPassword(string token, ResetPasswordViewModel model, CancellationToken ct)
@@ -145,6 +152,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         _ => "This reset link is not valid. Please request a new one.",
     };
 
+    [AllowAnonymous]
     [HttpGet("/password-updated")]
     public IActionResult PasswordUpdated() => View();
 }
