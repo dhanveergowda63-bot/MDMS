@@ -1,4 +1,4 @@
-import { getCount, getPage, sortFields, toSort } from "../../../services/api";
+import { getAll, getCount, getPage, sortFields, toSort } from "../../../services/api";
 import { mapAlert } from "../../../services/mdms";
 import type { AlertDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
@@ -42,3 +42,6 @@ export const getZoneAlerts = (zoneId: string, p: AlertListParams, signal?: Abort
 // Open and Acknowledged alerts.
 export const countPendingAlerts = (zoneId: string, signal?: AbortSignal) =>
   getCount("/alerts", { zoneId, unresolved: true }, signal);
+
+export const getUnresolvedZoneAlerts = async (zoneId: string, signal: AbortSignal) =>
+  (await getAll<AlertDto>("/alerts", { zoneId, unresolved: true, sort: "id" }, signal)).map(mapAlert);

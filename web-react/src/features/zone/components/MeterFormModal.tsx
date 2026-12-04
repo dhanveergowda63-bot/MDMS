@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { isAxiosError } from "axios";
+import { apiFieldErrors, isConflict } from "../../../services/api";
 import Modal from "../../../shared/components/feedback/Modal";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
@@ -6,12 +9,16 @@ import Select from "../../../shared/components/forms/Select";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useForm } from "../../../shared/hooks/useForm";
-import type { Meter } from "../../../shared/types/models";
+import LocationPicker from "../../../shared/maps/LocationPicker";
+import { hasCoordinates, parseCoordinate, roundCoordinate } from "../../../shared/maps/geography";
+import type { Coordinates } from "../../../shared/maps/geography";
+import type { Meter, User } from "../../../shared/types/models";
 import { errorMessage } from "../../../shared/utils/format";
-import { getZoneCustomerOptions } from "../services/customerService";
+import { createCustomer, getZoneCustomerOptions } from "../services/customerService";
 import { createMeter, updateMeter } from "../services/meterService";
-import { validateMeterForm } from "../utils/validation";
-import type { MeterFormValues } from "../types/zone";
+import { normalizeMeterNumber, validateCustomerForm, validateMeterForm } from "../utils/validation";
+import type { CustomerFormValues, MeterFormValues } from "../types/zone";
+import "./meterForm.css";
 
 const tariffOptions = [
   { value: "Domestic", label: "Domestic" },
@@ -19,22 +26,69 @@ const tariffOptions = [
   { value: "Industrial", label: "Industrial" },
 ];
 
+type MeterForm = MeterFormValues & CustomerFormValues & { ownerMode: "existing" | "new" };
+type SaveStage = "customer" | "meter";
+
+function responseError(error: unknown) {
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  if (status === 401) return "Your session has expired. Sign in again.";
+  if (status === 403) return "You do not have permission to complete this operation.";
+  if (status && status >= 500) return `The server could not complete the save (${status}).`;
+  return errorMessage(error);
+}
+
+function writeFieldErrors(error: unknown, stage: SaveStage, editing: boolean) {
+  const fields = apiFieldErrors(error) ?? {};
+  if (stage === "customer") {
+    if (isConflict(error)) fields.email = responseError(error);
+    return Object.fromEntries(Object.entries(fields).filter(([field]) => ["name", "email", "phone"].includes(field)));
+  }
+  if (fields.installedOn) fields.installedDate = fields.installedOn;
+  if (!editing && fields.meterNumber) fields.meterId = fields.meterNumber;
+  if (!editing && isConflict(error)) fields.meterId = responseError(error);
+  return Object.fromEntries(Object.entries(fields).filter(([field]) =>
+    ["meterId", "ownerId", "address", "tariffCategory", "installedDate", "latitude", "longitude"].includes(field),
+  ));
+}
+
 interface MeterFormModalProps {
   zoneId: string;
   zoneName: string;
+  zoneCenter?: Coordinates;
   meter?: Meter; // edit mode when given
   onClose: () => void;
-  onSaved?: () => void; // reload the list
+  onSaved: (meter: Meter) => void;
 }
 
 // Add meter: POST /meters. Edit: PUT /meters/{id}.
-export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSaved }: MeterFormModalProps) {
+export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, onClose, onSaved }: MeterFormModalProps) {
   const { showToast } = useToast();
-  const [saving, setSaving] = useState(false);
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const writeInFlight = useRef(false);
+  const [stage, setStage] = useState<SaveStage | null>(null);
+  const [saveError, setSaveError] = useState<string>();
+  const [focusRequest, requestFocus] = useState(0);
+  const [createdCustomer, setCreatedCustomer] = useState<User>();
+  const [customerVersion, setCustomerVersion] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const editing = meter !== undefined;
-  const customers = useApi((s) => getZoneCustomerOptions(zoneId, s), `customer-options:${zoneId}`);
+  const saving = stage !== null;
+  const saveLabel = stage === "customer" ? "Creating customer…" : stage === "meter" ?
+    (editing ? "Saving…" : "Registering meter…") : editing ? "Save changes" : "Add meter";
+  const refreshCustomers = () => setCustomerVersion((version) => version + 1);
+  const customers = useApi((s) => getZoneCustomerOptions(zoneId, s), `customer-options:${zoneId}:${customerVersion}`);
+  const ownerOptions = (customers.data ?? [])
+    .filter((customer) => customer.zoneId === zoneId && customer.role === "customer" && customer.status === "Active")
+    .map((customer) => ({ value: customer.id, label: `${customer.name} (${customer.id})` }));
+  if (meter && !ownerOptions.some((option) => option.value === meter.ownerId)) {
+    ownerOptions.unshift({ value: meter.ownerId, label: `${meter.ownerName} (${meter.ownerId})` });
+  }
+  if (createdCustomer && (customers.loading || customers.error) && !ownerOptions.some((option) => option.value === createdCustomer.id)) {
+    ownerOptions.unshift({ value: createdCustomer.id, label: `${createdCustomer.name} (${createdCustomer.id})` });
+  }
 
-  const { values, errors, setField, handleSubmit } = useForm<MeterFormValues>(
+  const { values, errors, setField, setFields, handleSubmit, setServerErrors } = useForm<MeterForm>(
     {
       meterId: meter?.id ?? "",
       ownerId: meter?.ownerId ?? "",
@@ -43,115 +97,234 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
       installedDate: meter?.installedDate ?? "",
       latitude: meter?.latitude?.toString() ?? "",
       longitude: meter?.longitude?.toString() ?? "",
+      ownerMode: "existing",
+      name: "",
+      email: "",
+      phone: "",
     },
-    (v) => validateMeterForm(v, !editing),
+    (v) => {
+      const existingOwner = v.ownerMode === "existing";
+      const found = validateMeterForm(v, { requireCoordinates: !editing, requireOwner: existingOwner, editing });
+      if (existingOwner && v.ownerId && !ownerOptions.some((option) => option.value === v.ownerId)) {
+        found.ownerId = "Choose an active customer in this zone.";
+      }
+      return !existingOwner && !createdCustomer ? { ...found, ...validateCustomerForm(v) } : found;
+    },
   );
+  const point = { latitude: parseCoordinate(values.latitude), longitude: parseCoordinate(values.longitude) };
 
-  // The current owner stays selectable even if the account is deactivated
-  const ownerOptions = (customers.data ?? []).map((c) => ({ value: c.id, label: `${c.name} (${c.id})` }));
-  if (meter && !ownerOptions.some((o) => o.value === meter.ownerId))
-    ownerOptions.unshift({ value: meter.ownerId, label: `${meter.ownerName} (${meter.ownerId})` });
+  useEffect(() => {
+    if (!focusRequest) return;
+    const form = formRef.current;
+    const target = form?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ??
+      form?.querySelector<HTMLElement>("[data-save-error]");
+    target?.focus();
+  }, [focusRequest]);
 
-  const submit = handleSubmit(async (v) => {
-    setSaving(true);
+  const focusError = () => requestFocus((request) => request + 1);
+  const close = () => {
+    if (!writeInFlight.current) onClose();
+  };
+
+  async function save(v: MeterForm) {
+    writeInFlight.current = true;
+    setSaveError(undefined);
+    let customer = createdCustomer;
+    let saveStage: SaveStage = v.ownerMode === "new" && !customer ? "customer" : "meter";
+    setStage(saveStage);
+    let saved: Meter;
+    const location = { latitude: parseCoordinate(v.latitude), longitude: parseCoordinate(v.longitude) };
+    const coordinates = hasCoordinates(location)
+      ? { latitude: roundCoordinate(location.latitude), longitude: roundCoordinate(location.longitude) }
+      : { latitude: null, longitude: null };
     try {
+      if (saveStage === "customer") {
+        customer = await createCustomer({ name: v.name.trim(), email: v.email.trim(), phone: v.phone });
+        setCreatedCustomer(customer);
+        refreshCustomers();
+        saveStage = "meter";
+        setStage(saveStage);
+      }
+      const ownerId = Number(v.ownerMode === "new" ? customer?.id : v.ownerId);
+      if (!Number.isInteger(ownerId) || ownerId < 1 || ownerId > 2_147_483_647) {
+        setSaveError("The customer ID could not be confirmed. Choose the saved customer from the list and retry.");
+        focusError();
+        return;
+      }
       const fields = {
-        ownerId: Number(v.ownerId),
+        ownerId,
         address: v.address.trim(),
         tariffCategory: v.tariffCategory,
         installedOn: v.installedDate,
-        latitude: v.latitude.trim() ? Number(v.latitude) : null,
-        longitude: v.longitude.trim() ? Number(v.longitude) : null,
+        ...coordinates,
       };
-      const saved = editing
+      saved = editing
         ? await updateMeter(meter.id, fields)
-        : await createMeter({ meterNumber: v.meterId.trim().toUpperCase(), ...fields });
-      showToast(`Meter ${saved.id} ${editing ? "saved" : "added"}.`, "success");
-      onSaved?.();
-      onClose();
+        : await createMeter({ meterNumber: normalizeMeterNumber(v.meterId), ...fields });
     } catch (error) {
-      // e.g. 409: the meter number is taken; 400: the owner was deactivated meanwhile
-      showToast(errorMessage(error), "error");
-      setSaving(false);
+      const fieldErrors = writeFieldErrors(error, saveStage, editing);
+      setServerErrors(fieldErrors);
+      const duplicateCustomer = saveStage === "customer" && isConflict(error);
+      const detail = duplicateCustomer ? "If the customer is in this zone, choose Existing customer to look them up." :
+        v.ownerMode === "new" && fieldErrors.ownerId ? fieldErrors.ownerId :
+        Object.keys(fieldErrors).length ? "Check the highlighted fields and retry." : responseError(error);
+      const prefix = saveStage === "customer" ? "The customer could not be created." :
+        customer ? "The customer was created, but the meter could not be saved." : "The meter could not be saved.";
+      setSaveError(`${prefix} ${detail}`);
+      if (fieldErrors.ownerId || duplicateCustomer) refreshCustomers();
+      focusError();
+      return;
+    } finally {
+      writeInFlight.current = false;
+      setStage(null);
     }
-  });
+
+    const action = editing ? "saved" : "added";
+    const message = `Meter ${saved.id} ${action}.`;
+    if (coordinates.latitude !== null && (saved.latitude !== coordinates.latitude || saved.longitude !== coordinates.longitude)) {
+      showToast(`${message} The API did not confirm the selected installation location.`, "info");
+    } else {
+      showToast(customer && saved.ownerId === customer.id ? `${message} Customer ${customer.name} created.` : message, "success");
+    }
+    onSaved(saved);
+    onClose();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!writeInFlight.current) handleSubmit(save, focusError)(event);
+  }
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title={editing ? `Edit meter ${meter.id}` : "Add meter"}
       footer={
         <>
-          <Button onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button variant="primary" type="submit" form="meter-form" disabled={saving}>
-            {saving ? "Saving…" : editing ? "Save changes" : "Add meter"}
+          <Button onClick={close} disabled={saving}>Cancel</Button>
+          <Button variant="primary" type="submit" form={formId} disabled={saving}>
+            {saveLabel}
           </Button>
         </>
       }
     >
-      <form id="meter-form" onSubmit={submit} noValidate>
-        <Input
-          label="Meter ID"
-          placeholder="M-1234"
-          value={values.meterId}
-          onChange={(e) => setField("meterId", e.target.value)}
-          error={errors.meterId}
-          readOnly={editing}
-        />
-        <Select
-          label="Owner (customer)"
-          placeholder={customers.loading ? "Loading customers…" : "Select a customer"}
-          options={ownerOptions}
-          value={values.ownerId}
-          onChange={(e) => setField("ownerId", e.target.value)}
-          error={errors.ownerId}
-        />
-        <Input
-          label="Installation address"
-          placeholder="House no., street, area"
-          value={values.address}
-          onChange={(e) => setField("address", e.target.value)}
-          error={errors.address}
-        />
-        <div className="form-grid">
-          <Select
-            label="Tariff category"
-            placeholder="Select a category"
-            options={tariffOptions}
-            value={values.tariffCategory}
-            onChange={(e) => setField("tariffCategory", e.target.value as MeterFormValues["tariffCategory"])}
-            error={errors.tariffCategory}
-          />
+      <form id={formId} ref={formRef} onSubmit={submit} noValidate>
+        {saveError && <p className="meter-form__error field__error" data-save-error role="alert" tabIndex={-1}>{saveError}</p>}
+        <fieldset className="meter-form__fields" disabled={saving}>
           <Input
-            label="Installed on"
-            type="date"
-            value={values.installedDate}
-            onChange={(e) => setField("installedDate", e.target.value)}
-            error={errors.installedDate}
+            label="Meter number"
+            placeholder="M-1234"
+            value={values.meterId}
+            onChange={(e) => setField("meterId", e.target.value)}
+            error={errors.meterId}
+            readOnly={editing}
           />
-        </div>
-        <div className="form-grid">
+          {!editing && (
+            <fieldset className="meter-form__assignment">
+              <legend className="field__label">Customer assignment</legend>
+              <div className="row">
+                <label>
+                  <input
+                    type="radio"
+                    name={`${formId}-owner`}
+                    checked={values.ownerMode === "existing"}
+                    onChange={() => setFields({ ownerMode: "existing", ownerId: values.ownerId || createdCustomer?.id || "" })}
+                  /> Existing customer
+                </label>
+                <label><input type="radio" name={`${formId}-owner`} checked={values.ownerMode === "new"} onChange={() => setField("ownerMode", "new")} /> Create a new customer</label>
+              </div>
+            </fieldset>
+          )}
+          {values.ownerMode === "existing" ? (
+            <>
+              <Select
+                label="Owner (customer)"
+                placeholder={customers.loading ? "Loading customers…" : "Select a customer"}
+                options={ownerOptions}
+                value={values.ownerId}
+                onChange={(e) => setField("ownerId", e.target.value)}
+                error={errors.ownerId}
+              />
+              {Boolean(customers.error) && (
+                <p className="field__error" role="alert">Could not load customers. <Button size="sm" onClick={refreshCustomers}>Retry customers</Button></p>
+              )}
+            </>
+          ) : createdCustomer ? (
+            <p className="field__hint" role="status">Customer <strong>{createdCustomer.name} ({createdCustomer.id})</strong> was created. The meter will be assigned to this account.</p>
+          ) : (
+            <>
+              <Input label="Full name" value={values.name} onChange={(e) => setField("name", e.target.value)} error={errors.name} autoComplete="off" />
+              <div className="form-grid">
+                <Input label="Email" type="email" value={values.email} onChange={(e) => setField("email", e.target.value)} error={errors.email} autoComplete="off" />
+                <Input label="Phone" type="tel" value={values.phone} onChange={(e) => setField("phone", e.target.value)} error={errors.phone} autoComplete="off" />
+              </div>
+              <p className="field__hint">The customer joins <strong>{zoneName}</strong> and sets their password through the existing account setup email.</p>
+            </>
+          )}
           <Input
-            label="Latitude"
-            inputMode="decimal"
-            placeholder="12.9141"
-            value={values.latitude}
-            onChange={(e) => setField("latitude", e.target.value)}
-            error={errors.latitude}
+            label="Installation address"
+            placeholder="House no., street, area"
+            value={values.address}
+            onChange={(e) => setField("address", e.target.value)}
+            error={errors.address}
           />
-          <Input
-            label="Longitude"
-            inputMode="decimal"
-            placeholder="74.8560"
-            value={values.longitude}
-            onChange={(e) => setField("longitude", e.target.value)}
-            error={errors.longitude}
-          />
-        </div>
-        <p className="field__hint">
-          The meter belongs to zone <strong>{zoneName}</strong>. A meter has exactly one owner and one zone.
-        </p>
+          <div className="form-grid">
+            <Select
+              label="Tariff category"
+              placeholder="Select a category"
+              options={tariffOptions}
+              value={values.tariffCategory}
+              onChange={(e) => setField("tariffCategory", e.target.value as MeterFormValues["tariffCategory"])}
+              error={errors.tariffCategory}
+            />
+            <Input
+              label="Installed on"
+              type="date"
+              value={values.installedDate}
+              onChange={(e) => setField("installedDate", e.target.value)}
+              error={errors.installedDate}
+            />
+          </div>
+          <div className="form-grid">
+            <Input
+              label="Latitude"
+              inputMode="decimal"
+              placeholder="12.9141"
+              required={!editing}
+              value={values.latitude}
+              onChange={(e) => setField("latitude", e.target.value)}
+              error={errors.latitude}
+            />
+            <Input
+              label="Longitude"
+              inputMode="decimal"
+              placeholder="74.8560"
+              required={!editing}
+              value={values.longitude}
+              onChange={(e) => setField("longitude", e.target.value)}
+              error={errors.longitude}
+            />
+          </div>
+          <div className="mdms-location-picker" inert={saving}>
+            {meter && !hasCoordinates(meter) && <p className="field__hint">This meter has no mapped installation location.</p>}
+            <Button onClick={() => setPickerOpen(!pickerOpen)} aria-expanded={pickerOpen}>
+              {pickerOpen ? "Hide location picker" : "Choose on map"}
+            </Button>
+            {pickerOpen && (
+              <>
+                <p className="field__hint">Click the map or drag the marker to set the coordinates.</p>
+                <LocationPicker
+                  label="Select meter installation location"
+                  initialCenter={zoneCenter}
+                  point={hasCoordinates(point) ? point : null}
+                  onPick={({ latitude, longitude }) => setFields({ latitude: String(latitude), longitude: String(longitude) })}
+                />
+              </>
+            )}
+          </div>
+          <p className="field__hint">Assigned zone <strong>{zoneName}</strong></p>
+        </fieldset>
       </form>
     </Modal>
   );

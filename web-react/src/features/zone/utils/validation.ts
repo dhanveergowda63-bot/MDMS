@@ -1,4 +1,6 @@
+import { istDate } from "../../../services/api";
 import type { FormErrors } from "../../../shared/hooks/useForm";
+import { parseCoordinate } from "../../../shared/maps/geography";
 import type { CustomerFormValues, MeterFormValues, SettingsFormValues } from "../types/zone";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -6,24 +8,31 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(\+91[\s-]?)?[6-9]\d{9}$/;
 const METER_ID_RE = /^M-\d{4,}$/;
 const NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
+const METER_TARIFFS = ["Domestic", "Commercial", "Industrial"];
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const normalizeMeterNumber = (value: string) => value.trim().toUpperCase();
+export const normalizeCustomerPhone = (value: string) => value.trim().replace(/\s+/g, " ");
 
 function coordinateError(value: string, label: string, limit: number): string | undefined {
-  const n = Number(value.trim());
+  const n = parseCoordinate(value);
   if (!Number.isFinite(n)) return `${label} must be a number.`;
   if (Math.abs(n) > limit) return `${label} must be between -${limit} and ${limit}.`;
   return undefined;
 }
 
-// requireCoordinates: the Add form asks for them; edit and CSV import may leave both empty.
-export function validateMeterForm(v: MeterFormValues, requireCoordinates = false): FormErrors<MeterFormValues> {
+export function validateMeterForm(
+  v: MeterFormValues,
+  { requireCoordinates = false, requireOwner = true, editing = false } = {},
+): FormErrors<MeterFormValues> {
   const errors: FormErrors<MeterFormValues> = {};
-  const id = v.meterId.trim();
-  if (!id) errors.meterId = "Meter ID is required.";
-  else if (!METER_ID_RE.test(id)) errors.meterId = "Use the format M-1234.";
+  if (!editing) {
+    const id = normalizeMeterNumber(v.meterId);
+    if (!id) errors.meterId = "Meter number is required.";
+    else if (!METER_ID_RE.test(id)) errors.meterId = "Use M- followed by at least four digits, for example M-1234.";
+    else if (id.length > 20) errors.meterId = "Meter number must be 20 characters or fewer.";
+  }
 
-  if (!v.ownerId) errors.ownerId = "Choose the customer who owns this meter.";
+  if (requireOwner && !v.ownerId) errors.ownerId = "Choose the customer who owns this meter.";
 
   const address = v.address.trim();
   if (!address) errors.address = "Installation address is required.";
@@ -31,16 +40,24 @@ export function validateMeterForm(v: MeterFormValues, requireCoordinates = false
   else if (address.length > 120) errors.address = "Keep the address under 120 characters.";
 
   if (!v.tariffCategory) errors.tariffCategory = "Choose a tariff category.";
+  else if (!METER_TARIFFS.includes(v.tariffCategory)) errors.tariffCategory = "Choose Domestic, Commercial or Industrial.";
 
-  if (!v.installedDate) errors.installedDate = "Installation date is required.";
-  else if (v.installedDate > today()) errors.installedDate = "Installation date cannot be in the future.";
+  const installedDate = v.installedDate;
+  const installedAt = new Date(`${installedDate}T00:00:00Z`);
+  if (!installedDate) errors.installedDate = "Installation date is required.";
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(installedDate) || !Number.isFinite(installedAt.getTime()) ||
+    installedAt.toISOString().slice(0, 10) !== installedDate || installedDate.startsWith("0000-")) {
+    errors.installedDate = "Enter a valid installation date.";
+  } else if (installedDate > istDate(new Date().toISOString())) errors.installedDate = "Installation date cannot be in the future.";
 
   const lat = v.latitude.trim();
   const lng = v.longitude.trim();
-  if (lat) errors.latitude = coordinateError(lat, "Latitude", 90);
-  else if (requireCoordinates || lng) errors.latitude = "Latitude is required.";
-  if (lng) errors.longitude = coordinateError(lng, "Longitude", 180);
-  else if (requireCoordinates || lat) errors.longitude = "Longitude is required.";
+  const latitudeError = lat ? coordinateError(lat, "Latitude", 90) : undefined;
+  const longitudeError = lng ? coordinateError(lng, "Longitude", 180) : undefined;
+  if (latitudeError) errors.latitude = latitudeError;
+  else if (!lat && (requireCoordinates || lng)) errors.latitude = "Enter a latitude or choose a point on the map.";
+  if (longitudeError) errors.longitude = longitudeError;
+  else if (!lng && (requireCoordinates || lat)) errors.longitude = "Enter a longitude or choose a point on the map.";
 
   return errors;
 }
@@ -55,8 +72,9 @@ export function validateCustomerForm(v: CustomerFormValues): FormErrors<Customer
   const email = v.email.trim();
   if (!email) errors.email = "Email is required.";
   else if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address.";
+  else if (email.length > 254) errors.email = "Email must be 254 characters or fewer.";
 
-  const phone = v.phone.replace(/\s+/g, " ").trim();
+  const phone = normalizeCustomerPhone(v.phone);
   if (!phone) errors.phone = "Phone number is required.";
   else if (!PHONE_RE.test(phone)) errors.phone = "Enter a 10-digit mobile number, e.g. +91 9876543210.";
 

@@ -4,6 +4,7 @@ import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
 import type { User, UserStatus } from "../../../shared/types/models";
+import { normalizeCustomerPhone } from "../utils/validation";
 
 export interface CustomerListParams {
   page: number;
@@ -59,7 +60,7 @@ export interface CustomerCreateRequest {
 }
 
 export const createCustomer = async (body: CustomerCreateRequest): Promise<User> =>
-  mapUser((await API.post<UserDto>(`${V1}/users`, body)).data);
+  mapUser((await API.post<UserDto>(`${V1}/users`, { ...body, phone: normalizeCustomerPhone(body.phone) })).data);
 
 // PUT /api/v1/users/{id}: name, email and phone. A zone admin edits customers of the zone; the
 // enterprise edits customers and zone admins. 409 when the email belongs to another user.

@@ -22,6 +22,8 @@ export function parseCoordinate(value: string): number {
   return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(value.trim()) ? Number(value) : NaN;
 }
 
+export const roundCoordinate = (value: number): number => Number(value.toFixed(6));
+
 // Constrain the camera to the Mercator basemap. Pass the original coordinates to markers.
 export const mapLatitude = (latitude: number) => Math.max(-85.051129, Math.min(85.051129, latitude));
 

@@ -1,0 +1,11 @@
+.meter-form__fields,
+.meter-form__assignment {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.meter-form__assignment { margin-bottom: 12px; }
+.meter-form__assignment input { accent-color: var(--action); }
+.meter-form__error { margin: 0 0 14px; }

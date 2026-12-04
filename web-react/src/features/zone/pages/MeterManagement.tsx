@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FileSpreadsheet, FileText, Plus, Upload } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import Button from "../../../shared/components/ui/Button";
@@ -8,6 +8,7 @@ import MeterTable from "../../../shared/components/meters/MeterTable";
 import type { RowAction } from "../../../shared/components/data/DataTable";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useTableState } from "../../../shared/hooks/useTableState";
+import { hasCoordinates } from "../../../shared/maps/geography";
 import { errorMessage } from "../../../shared/utils/format";
 import type { Meter, MeterStatus } from "../../../shared/types/models";
 import { useToast } from "../../../shared/components/feedback/toast-context";
@@ -28,7 +29,8 @@ const statusOptions = [
 export default function MeterManagement() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { zoneId, zoneName } = useCurrentZone();
+  const { zoneId, zoneName, zone } = useCurrentZone();
+  const zoneCenter = zone && hasCoordinates(zone) ? zone : undefined;
 
   const table = useTableState({
     sort: { field: "id", direction: "asc" },
@@ -40,6 +42,12 @@ export default function MeterManagement() {
   const [importing, setImporting] = useState(false);
   // Bumped after a save so the table reloads without a manual refresh.
   const [version, setVersion] = useState(0);
+  const [lastSaved, setLastSaved] = useState<string>();
+  const refreshMeters = () => setVersion((v) => v + 1);
+  const meterSaved = (saved: Meter) => {
+    setLastSaved(saved.id);
+    refreshMeters();
+  };
 
   // "Add meter" on the dashboard links here with ?add=1
   const adding = searchParams.get("add") === "1";
@@ -145,8 +153,8 @@ export default function MeterManagement() {
       <MeterTable
         rows={meters.data?.data ?? []}
         loading={meters.loading}
-        error={meters.error ? errorMessage(meters.error) : undefined}
-        meterLink={(m) => `/zone/meters/${m.id}`}
+        error={meters.error ? `${lastSaved ? `Meter ${lastSaved} was saved. ` : ""}The meter list could not be refreshed. ${errorMessage(meters.error)}` : undefined}
+        meterLink={(m) => `/zone/meters/${encodeURIComponent(m.id)}`}
         sort={table.sort}
         onSortChange={table.setSort}
         search={{ value: table.search, onChange: table.setSearch, placeholder: "Search by meter ID or owner" }}
@@ -160,6 +168,8 @@ export default function MeterManagement() {
               value={table.filters.status}
               onChange={(e) => table.setFilter("status", e.target.value as MeterStatus | "")}
             />
+            {Boolean(meters.error) && <Button size="sm" onClick={refreshMeters}>Retry meter list</Button>}
+            {lastSaved && <Link className="link" to={`/zone/meters/${encodeURIComponent(lastSaved)}`}>View {lastSaved}</Link>}
             {selected.size > 0 && (
               <>
                 <Button
@@ -189,16 +199,17 @@ export default function MeterManagement() {
       />
 
       {adding && (
-        <MeterFormModal zoneId={zoneId} zoneName={zoneName} onClose={closeAdd} onSaved={() => setVersion((v) => v + 1)} />
+        <MeterFormModal zoneId={zoneId} zoneName={zoneName} zoneCenter={zoneCenter} onClose={closeAdd} onSaved={meterSaved} />
       )}
       {editing && (
         <MeterFormModal
           key={editing.id}
           zoneId={zoneId}
           zoneName={zoneName}
+          zoneCenter={zoneCenter}
           meter={editing}
           onClose={() => setEditing(null)}
-          onSaved={() => setVersion((v) => v + 1)}
+          onSaved={meterSaved}
         />
       )}
       <StatusChangeDialog
@@ -206,7 +217,7 @@ export default function MeterManagement() {
         onClose={() => setStatusTarget(null)}
         onDone={() => {
           setSelected(new Set());
-          setVersion((v) => v + 1);
+          refreshMeters();
         }}
       />
       {importing && (
@@ -215,7 +226,7 @@ export default function MeterManagement() {
           zoneId={zoneId}
           zoneName={zoneName}
           onClose={() => setImporting(false)}
-          onImported={() => setVersion((v) => v + 1)}
+          onImported={refreshMeters}
         />
       )}
     </div>
