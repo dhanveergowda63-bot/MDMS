@@ -1,0 +1,4 @@
+name,email,phone
+Kiran Pai,kiran.pai.demo@example.com,+91 9876500011
+Bad Row,not-an-email,12345
+Asha Rao,asha.rao.demo@example.com,+91 9876543210

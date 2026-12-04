@@ -4,107 +4,216 @@ A web app for an electricity provider to manage smart-meter data across three le
 
 | Role | Who | What they can do |
 |---|---|---|
-| **End-user** | A customer | See usage, bills, meter readings and notifications |
-| **Zone admin** | Runs one zone (e.g. Mangalore) | Manage the zone's meters and customers, reports, alerts, settings |
-| **Enterprise** | Runs all zones | Manage zones, view meters, users, alerts and audit logs everywhere |
+| **End-user** | A customer | See usage, bills (PDF), meter readings and notifications |
+| **Zone admin** | Runs one zone (e.g. Mangalore) | Manage the zone's meters and customers (incl. CSV import/export), reports and PDF, alerts, settings |
+| **Enterprise** | Runs all zones | Manage zones, meters and users everywhere, map, reports, alerts, audit logs (CSV/PDF), settings |
 
-**Built with:** React 19 · TypeScript · Vite · React Router · Axios · Recharts · ASP.NET Core 10 · EF Core · PostgreSQL
+**Built with:** ASP.NET Core 10 Web API · EF Core · PostgreSQL · JWT · ASP.NET Core MVC + Razor · Chart.js · MapLibre · QuestPDF · MailKit · React 19 · TypeScript · Vite
 
-> **Phase 1:** the app is read-only. Pages load data from the C# API; forms validate but do not save, and there is no real login yet.
+> **Phase 2:** one C# API (`backend/`) with real sign-in (JWT), role and zone checks, saving, CSV import/export, PDFs and email. Two frontends use it: the C# MVC app (`web-csharp/`) and the React app (`web-react/`). See [Known limitations](#known-limitations) for what comes in Phase 3.
 
 ---
 
-## Quick start
+## Contents
 
-**You need:** [Node.js](https://nodejs.org) 20.19+ or 22.12+, the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Git.
+- [Set up and run](#set-up-and-run)
+- [Email (Ethereal or real SMTP)](#email-ethereal-or-real-smtp)
+- [Demo accounts](#demo-accounts)
+- [Security checks](#security-checks)
+- [Known limitations](#known-limitations)
+- [Pages](#pages) · [Project structure](#project-structure) · [CSV import](#csv-import-zone-admin--all-or-nothing)
+- [Troubleshooting](#troubleshooting) · [Working on the code](#working-on-the-code)
+- Demo script for the presentation: [docs/DEMO.md](docs/DEMO.md)
 
-```bash
-# 1. Get the code
-git clone https://github.com/dhanveergowda63-bot/MDMS.git
-cd MDMS
+---
 
-# 2. Point the API at a database: copy .env.example to .env (git-ignored) and set ConnectionStrings__Mdms
-cp .env.example .env
+## Set up and run
 
-# 3. Start the API (keep this terminal open)
-dotnet run --project backend/Mdms.Api
+**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org) 20.19+ or 22.12+, Git, and PostgreSQL 18 (or [Docker](https://www.docker.com/) to run it). Install the EF Core tool once:
 
-# 4. In a second terminal, start the React app
-cd web-react
-npm install
-npm run dev
+```powershell
+dotnet tool install -g dotnet-ef
 ```
 
-Open **http://localhost:5173** and sign in with one of the [demo accounts](#demo-accounts).
+### 1. Create `.env`
 
-| Runs on | What | Started with |
-|---|---|---|
-| http://localhost:5184 | The C# API (`/scalar` for the API docs) | `dotnet run --project backend/Mdms.Api` |
-| http://localhost:5173 | The React app | `npm run dev` |
+Copy `.env.example` to `.env` in the repo root. `.env` is git-ignored: **never commit it** and never paste its values in chats or screenshots. The API, `dotnet ef` and Docker all read it.
 
-### Which database the API uses
-
-One value decides it: `ConnectionStrings__Mdms` in the repo-root `.env`. Change it and restart the API. The startup log prints `Database: <host>/<db>` so you can see which one is in use.
-
-| Database | Value |
+| Name | What it is |
 |---|---|
-| Shared cloud DB (Prisma Postgres) | the URL from the team's password manager, pasted as is: `postgres://USER:PASSWORD@pooled.db.prisma.io:5432/postgres?sslmode=require` |
-| Your local PostgreSQL | `Host=localhost;Port=5432;Database=mdms;Username=mdms;Password=...` |
+| `Jwt__SigningKey` | Key that signs the login tokens: at least 32 random characters (`.env.example` shows how to generate one) |
+| `Cors__AllowedOrigins__0` | The React dev server's origin, so the browser may call the API |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | The local Docker database and its user (Docker creates them) |
+| `ConnectionStrings__Mdms` | **The database the API and `dotnet ef` use.** A `Host=...;Port=...;Database=...;Username=...;Password=...` string or a `postgres://` URL |
+| `Email__Username`, `Email__Password` | SMTP login (see [Email](#email-ethereal-or-real-smtp)) |
+| `Email__AppBaseUrl` *(optional)* | Which frontend the email links open: React `http://localhost:5173` (default) or the C# app `http://localhost:5210` |
+| `Security__RequireAuthentication` *(optional)* | Leave unset (= `true`). `false` is refused outside Development |
 
-- Both formats work: a `postgres://` URL or an Npgsql `Host=...;` string.
-- For `*.prisma.io` the API keeps at most 3 connections and requires SSL: the free tier is shared by the whole team (200k queries a month), so stop the API when you are not using it.
-- `.env` is git-ignored. Never commit it or paste the cloud URL in chats or screenshots.
-- A real environment variable or `dotnet user-secrets` value also works; a real env var wins over `.env`, and `.env` wins over user-secrets.
-- `dotnet ef` reads the same `.env`. Only Alex applies migrations to the shared cloud DB.
+For the React app, copy `web-react/.env.example` to `web-react/.env.local` if you need to change `VITE_API_URL` (default `http://localhost:5184`) or `VITE_MAP_STYLE_URL`. These values reach the browser, so never put secrets there.
+
+**Which database?** One value decides it: `ConnectionStrings__Mdms`. The API logs `Database: <host>/<db>` at start-up, so you can always see which one it uses. A real environment variable wins over `.env`, and `.env` wins over user-secrets.
+
+- **Your own local database** (recommended for development and for the demo): steps 2–4 below.
+- **The shared cloud database** (Prisma Postgres): paste the URL from the team's password manager. It is already migrated and seeded. Only Alex applies migrations to it. It is a free tier shared by the whole team (200k queries a month), so stop the API when you are not using it.
+
+### 2. Start a local database
+
+```powershell
+docker compose up -d db        # PostgreSQL 18 on 127.0.0.1:5432, using POSTGRES_* from .env
+```
+
+Or use a PostgreSQL you installed yourself (see [backend/Mdms.Data/README.md](backend/Mdms.Data/README.md)).
+
+### 3. Run the migrations
+
+With `ConnectionStrings__Mdms` pointing at your local database:
+
+```powershell
+dotnet ef database update --project backend/Mdms.Data
+```
+
+### 4. Seed the dev accounts and data
+
+The seed fills an **empty** database from `web-react/db.json` (zones, users, meters, readings, bills, alerts, notifications). Every seeded user gets the same dev password, which you choose:
+
+```powershell
+cd backend/Mdms.Api
+dotnet user-secrets set "Seed:DevPassword" "<a dev password>"
+cd ../..
+dotnet run --project backend/Mdms.Api -- --seed
+```
+
+It prints `Seed done.`, or `Database already has data; seed skipped.` (seeding never overwrites data). `--seed` only works in Development.
+
+### 5. Start the API, the C# app and the React app
+
+Use one terminal for each:
+
+```powershell
+dotnet run --project backend/Mdms.Api --launch-profile http        # API      http://localhost:5184  (API docs: /scalar)
+dotnet run --project web-csharp/Mdms.Web --launch-profile http     # C# app   http://localhost:5210
+cd web-react; npm install; npm run dev                             # React    http://localhost:5173
+```
+
+Sign in to either frontend with a [demo account](#demo-accounts). Both frontends get all their data from the API; the C# app never connects to the database.
+
+| Runs on | What |
+|---|---|
+| http://localhost:5184 | The API (`/scalar` for the API docs, Development only) |
+| http://localhost:5210 | The C# MVC app (settings in `web-csharp/Mdms.Web/appsettings.json`, `ApiSettings:BaseUrl`) |
+| http://localhost:5173 | The React app |
 
 ---
 
-## Scripts
+## Email (Ethereal or real SMTP)
 
-Run these from `web-react/`.
+The API sends two emails: the "set your password" email for new customers and zone admins (also after a CSV import), and the password-reset link (valid 30 minutes, works once). The connection is always encrypted (STARTTLS on 587, or TLS on 465). More detail: [backend/Mdms.Messaging/README.md](backend/Mdms.Messaging/README.md).
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the app with hot reload |
-| `npm run server` | Start the old JSON Server mock on port 3000 (not used by the app any more) |
-| `npm run seed` | Rebuild `db.json` from the data script — see [web-react/scripts/README.md](web-react/scripts/README.md) |
-| `npm run build` | Type-check and build for production into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Check the code with ESLint |
+| Setting | Development (Ethereal) | Real SMTP |
+|---|---|---|
+| `Email:Host` | `smtp.ethereal.email` (already in `appsettings.Development.json`) | your provider's SMTP host |
+| `Email:Port` / `Email:UseSslOnConnect` | `587` / `false` | `587` / `false` (STARTTLS) or `465` / `true` (TLS) |
+| `Email__Username`, `Email__Password` | from your Ethereal account, in `.env` | your SMTP login, in `.env` or user-secrets |
+| `Email:FromAddress`, `Email:FromName` | `no-reply@mdms.local`, `MDMS` | an address your provider lets you send from |
+| `Email__AppBaseUrl` | `http://localhost:5173` (React) or `http://localhost:5210` (C# app) | the public address of the frontend |
+
+**Ethereal** is a fake SMTP service: emails are caught and never reach real people. Create an account at https://ethereal.email, put its username and password in `.env`, and read the sent mail under **Messages** on the Ethereal site.
+
+Without `Email__Password` the API still starts; only forgot/reset password answers `503`.
 
 ---
 
 ## Demo accounts
 
-Sign in with any seeded user. You land on that role's dashboard, and every page uses the signed-in user (a zone admin only sees their own zone).
+Every seeded user has the seed password you set in step 4. On the shared database, use the seed password from the team's password manager.
 
-| Area | Email | Zone |
-|---|---|---|
-| End-user | `aatmaja.ahuja10@example.com` | Mangalore |
-| Zone admin | `chatur.acharya2@example.com` (zones 2–6: users 3–7) | Mangalore |
-| Enterprise | `divya.kapoor1@example.com` | all |
+| Role | Email | Zone | Lands on |
+|---|---|---|---|
+| End-user | `aatmaja.ahuja10@example.com` | Mangalore | `/user/dashboard` |
+| Zone admin | `chatur.acharya2@example.com` | Mangalore (zone 1) | `/zone/dashboard` |
+| Enterprise | `divya.kapoor1@example.com` | all | `/enterprise/dashboard` |
 
-The password is the seed password from the team's password manager (the same for every seeded user). `VITE_AUTH_MODE=mock` (any password) only works while the API runs with `Security:RequireAuthentication=false`: the mock login has no token, so with auth on every request gets 401.
+Other zone admins: users 3–7 (zones 2–6). The seed also has deactivated users (for example `acaryatanaya.acharya51@example.com`), who cannot log in.
 
-The API checks the token and scopes data by role: a zone admin sees only their zone, a customer only their own meters, bills and notifications, the enterprise dashboard and audit logs are enterprise-only. The C# MVC frontend logs in the same way and sends the token with every API call.
+**How access works:** every API request needs a valid token (except login and password reset). The API takes the user, role and zone **from the token, never from the URL or body**. A zone admin only sees their own zone, and a customer only their own meters, bills and notifications. Asking for someone else's record answers `404`, as if it did not exist. The C# app keeps the token in an encrypted HttpOnly cookie, so browser scripts never see it.
 
----|---|---|
-| End-user | Aatmaja Ahuja (`U-010`), zone Mangalore | `/user/dashboard` |
-| Zone admin | Chatur Acharya (`U-002`), zone Mangalore | `/zone/dashboard` |
-| Enterprise | Divya Kapoor (`U-001`) | `/enterprise/dashboard` |
+---
+
+## Security checks
+
+`scripts/security-check.ps1` runs 35 checks against the API and prints PASS/FAIL for each:
+
+- a missing, malformed, tampered, unsigned (`alg=none`) or expired token gets `401`;
+- the wrong role gets `403`;
+- a zone admin using another zone's meter, user, zone, settings or consumption gets `404`;
+- a customer opening another customer's bill, meter, readings, profile or dashboard gets `404`;
+- a deactivated user cannot log in (`401`).
+
+It changes no data: every write it tries must be refused. It only accepts an API on `localhost`.
+
+**Run it against a throwaway database, never the shared one.** In a separate PowerShell window, so the variables don't stay in your normal terminal:
+
+```powershell
+# 1. A throwaway PostgreSQL on port 5433 (separate from your normal database)
+docker run -d --name mdms-sectest -e POSTGRES_USER=mdms_test -e POSTGRES_PASSWORD=<pick one> -e POSTGRES_DB=mdms_sectest -p 127.0.0.1:5433:5432 postgres:18
+
+# 2. Point this window at it (a real env var wins over .env), migrate and seed
+$env:ConnectionStrings__Mdms = "Host=localhost;Port=5433;Database=mdms_sectest;Username=mdms_test;Password=<the same>"
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:Seed__DevPassword = "<a test password>"
+dotnet ef database update --project backend/Mdms.Data
+dotnet run --project backend/Mdms.Api --no-launch-profile -- --seed     # check the log says: Database: localhost/mdms_sectest
+
+# 3. Start that API on port 5299
+$env:ASPNETCORE_URLS = "http://localhost:5299"
+dotnet run --project backend/Mdms.Api --no-launch-profile
+
+# 4. In another window
+./scripts/security-check.ps1 -Password "<the test password>"     # ends with: 35 checks, 0 failed
+
+# 5. Afterwards
+docker rm -f mdms-sectest
+```
+
+The expired-token check signs a token with your local `Jwt__SigningKey` (read from `.env`), so the token is genuine and only its expiry is wrong.
+
+The same checks by hand with `curl.exe`:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}\n" http://localhost:5299/api/v1/me                                    # 401 (no token)
+curl.exe -s -o NUL -w "%{http_code}\n" -H "Authorization: Bearer abc.def" http://localhost:5299/api/v1/me # 401 (malformed)
+$t = (Invoke-RestMethod http://localhost:5299/api/v1/auth/login -Method Post -ContentType application/json `
+      -Body '{"email":"aatmaja.ahuja10@example.com","password":"<test password>"}').token
+curl.exe -s -o NUL -w "%{http_code}\n" -H "Authorization: Bearer $t" http://localhost:5299/api/v1/audit-logs   # 403 (customer)
+curl.exe -s -o NUL -w "%{http_code}\n" -H "Authorization: Bearer $t" http://localhost:5299/api/v1/bills/24     # 404 (another customer's bill)
+```
+
+---
+
+## Known limitations
+
+- **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
+- **No live readings and no billing run (Phase 3).** Readings, bills, alerts and notifications come from the seed data (readings up to 24 Nov 2026). Nothing new arrives while the app runs, and bills are not calculated, so charts and reports end at the latest seeded reading.
+- **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
+- **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
+- **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.
+- **The map needs internet:** map tiles come from OpenFreeMap.
+- **The shared cloud database is a free tier** (3 connections, 200k queries a month).
+- **Translations:** the language menu (EN / हिन्दी / ಕನ್ನಡ) is layout only.
 
 ---
 
 ## Pages
 
-| Area | Routes |
-|---|---|
-| **Auth** | `/login` · `/forgot-password` · `/reset-password/:token` |
-| **End-user** | `/user/dashboard` · `/user/bills` · `/user/bills/:billId` · `/user/meter-data` · `/user/alerts` |
-| **Zone admin** | `/zone/dashboard` · `/zone/meters` · `/zone/meters/:meterId` · `/zone/users` · `/zone/reports` · `/zone/alerts` · `/zone/settings` |
-| **Enterprise** | `/enterprise/dashboard` · `/enterprise/zones` · `/enterprise/zones/:zoneId` · `/enterprise/meters` · `/enterprise/users` · `/enterprise/reports` · `/enterprise/alerts` · `/enterprise/audit-logs` · `/enterprise/settings` |
-| **Shared** | `/profile` (Profile & Settings, all roles) |
-| **Utility** | Any unknown address shows the 404 page; a crash shows the 500 page |
+| Area | C# app (http://localhost:5210) | React (http://localhost:5173) |
+|---|---|---|
+| **Auth** | `/login` · `/forgot-password` · `/reset-password/{token}` | `/login` · `/forgot-password` · `/reset-password/:token` |
+| **End-user** | `/user/dashboard` · `/user/bills` · `/user/bills/{id}` (+ `/pdf`) · `/user/meter-data` · `/user/alerts` | `/user/dashboard` · `/user/bills` · `/user/bills/:billId` · `/user/meter-data` · `/user/alerts` |
+| **Zone admin** | `/zone/dashboard` · `/zone/meters` (new, edit, export, import) · `/zone/users` · `/zone/reports` (+ `/pdf`) · `/zone/alerts` · `/zone/settings` · `/zone/import` | `/zone/dashboard` · `/zone/meters` · `/zone/meters/:meterId` · `/zone/users` · `/zone/reports` · `/zone/alerts` · `/zone/settings` |
+| **Enterprise** | `/enterprise/dashboard` (map) · `/enterprise/zones` · `/enterprise/meters` · `/enterprise/users` · `/enterprise/reports` · `/enterprise/alerts` · `/enterprise/audit-logs` (+ CSV/PDF) · `/enterprise/settings` | the same routes |
+| **Shared** | `/profile` · `/notifications` | `/profile` |
+
+More about the C# app: [web-csharp/README.md](web-csharp/README.md).
 
 ---
 
@@ -112,34 +221,30 @@ The API checks the token and scopes data by role: a zone admin sees only their z
 
 ```
 MDMS/
-├── backend/                # ASP.NET Core Web API (Phase 2), shared by both frontends
-├── web-csharp/             # C# server-rendered web app (Phase 2)
-└── web-react/              # the React app below
+├── backend/
+│   ├── Mdms.Api/           # ASP.NET Core Web API: one folder per feature (controller + queries/commands)
+│   ├── Mdms.Contracts/     # request/response shapes shared by the API and the C# app
+│   ├── Mdms.Data/          # EF Core: entities, migrations, seed (see its README)
+│   ├── Mdms.Security/      # JWT, password hashing, roles/policies, rate limits
+│   └── Mdms.Messaging/     # email (MailKit) and password reset
+├── web-csharp/Mdms.Web/    # C# MVC + Razor frontend (typed API clients, never the database)
+├── web-react/              # React frontend
+├── scripts/                # security-check.ps1
+└── docs/DEMO.md            # 10-minute demo script
 ```
 
 ```
 web-react/
-├── db.json                 # data served by JSON Server (generated — don't edit by hand)
-├── scripts/
-│   └── generate-db.mjs     # builds db.json  →  see scripts/README.md
+├── db.json                 # seed data for the database (generated — don't edit by hand)
+├── scripts/generate-db.mjs # builds db.json  →  see scripts/README.md
 └── src/
     ├── app/routes.tsx      # every route in one place (lazy-loaded pages)
-    ├── services/           # http.ts (one Axios instance) and query.ts (server-side filter/sort/paging)
-    ├── features/           # one folder per area, each with pages/, components/, services/, types/
-    │   ├── auth/
-    │   ├── end-user/
-    │   ├── zone/
-    │   ├── enterprise/
-    │   └── profile/
-    └── shared/             # used by every area
-        ├── components/     # DataTable, StatCard, ChartCard, StatusBadge, form fields, Modal, Toast…
-        ├── layout/         # AppLayout, Header, Sidebar, menuConfig (sidebar items per role)
-        ├── hooks/          # useApi, useTableState, useForm
-        ├── theme/          # light / dark theme
-        └── utils/          # formatting (dates, kWh, ₹)
+    ├── services/           # http.ts (one Axios instance with the token) and query.ts (filter/sort/paging)
+    ├── features/           # auth, end-user, zone, enterprise, profile: pages/, components/, services/, types/
+    └── shared/             # components, layout, hooks, theme, utils
 ```
 
-**How a page gets its data:** page → `useApi(...)` → a typed function in `features/<area>/services/` → `services/query.ts` → JSON Server. Filtering, sorting and pagination are done by the server, not in the browser.
+**How a page gets its data:** React page → `useApi(...)` → a typed function in `features/<area>/services/` → the API. C# page → controller → typed API client → the API. Filtering, sorting and paging are always done by the API.
 
 ---
 
@@ -168,10 +273,14 @@ A zone admin can import customers and meters from a CSV file, into **their own z
 
 | Problem | Fix |
 |---|---|
-| `EADDRINUSE: address already in use :::3000` | The data server is already running — use it, or close the other terminal and run `npm run server` again |
-| Pages show *"Cannot reach the data server"* | Start `npm run server` in a second terminal |
+| Not sure which database the API uses | Look for `Database: <host>/<db>` in the API's start-up log |
+| Every page says *"Cannot reach the MDMS API"* (C# app) or shows a network error (React) | Start the API; check `ApiSettings:BaseUrl` / `VITE_API_URL` |
+| Login answers 401 for every user | Wrong seed password, or the database was seeded with a different `Seed:DevPassword` |
+| `dotnet build` fails with *"file is locked by Mdms.Api / Mdms.Web"* | That app is still running: stop it (Ctrl+C), then build |
+| Charts are blank after an update | Rebuild and restart the C# app, then hard-refresh the browser (Ctrl+F5) |
+| Forgot password answers 503 | `Email__Password` is not set |
+| The map stays grey | No internet, or the tile server is slow; the rest of the dashboard still works |
 | `npm` or `node` is not recognised | Install Node.js, then open a new terminal |
-| Data looks old after pulling changes | Run `npm run seed`, then restart `npm run server` |
 
 ---
 
@@ -179,5 +288,8 @@ A zone admin can import customers and meters from a CSV file, into **their own z
 
 1. `git checkout main && git pull` before you start.
 2. Create a branch per task, e.g. `git checkout -b feature/zone-meter-table`.
-3. Commit small and often, push, and open a pull request — a teammate reviews it before it is merged.
-4. Before pushing, run `npm run lint` and `npm run build` in `web-react/`.
+3. API changes must be **additive** (new endpoints or new optional fields), so the React app never breaks.
+4. Before pushing:
+   - `dotnet build backend/Mdms.Api` and `dotnet build web-csharp/Mdms.Web`
+   - in `web-react/`: `npx tsc -b` and `npx eslint src`
+5. Push and open a pull request. A teammate reviews it before it is merged.
