@@ -17,11 +17,16 @@ internal sealed class MeterConfiguration : IEntityTypeConfiguration<Meter>
         b.HasOne(m => m.Owner).WithMany(u => u.Meters).HasForeignKey(m => m.OwnerId);
         b.HasOne(m => m.Zone).WithMany(z => z.Meters).HasForeignKey(m => m.ZoneId);
         b.HasIndex(m => new { m.ZoneId, m.Status });
+        b.Property(m => m.Latitude).HasPrecision(9, 6);
+        b.Property(m => m.Longitude).HasPrecision(9, 6);
 
         b.ToTable(t =>
         {
             t.HasCheckConstraint("ck_meters_status", Sql.In("status", MeterStatus.All));
             t.HasCheckConstraint("ck_meters_tariff", Sql.In("tariff_category", TariffCategory.All));
+            t.HasCheckConstraint("ck_meters_latitude", "latitude BETWEEN -90 AND 90");
+            t.HasCheckConstraint("ck_meters_longitude", "longitude BETWEEN -180 AND 180");
+            t.HasCheckConstraint("ck_meters_coordinates", "(latitude IS NULL) = (longitude IS NULL)");
         });
     }
 }
