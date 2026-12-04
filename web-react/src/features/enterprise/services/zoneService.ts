@@ -65,6 +65,12 @@ export async function setZoneStatus(zoneIds: string[], status: "Active" | "Deact
   return res.data.updated;
 }
 
+// DELETE /api/v1/zones/{id} -> 204. Only a deactivated zone without meters and customers;
+// otherwise 409 with the reason. Its settings and zone admin accounts go with it.
+export async function deleteZone(id: string): Promise<void> {
+  await API.delete(`${V1}/zones/${encodeURIComponent(id)}`);
+}
+
 export interface ZoneImpact {
   activeMeters: number;
   activeCustomers: number;

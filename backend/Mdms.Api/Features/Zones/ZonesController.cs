@@ -53,6 +53,14 @@ public sealed class ZonesController(ZoneQueries queries, ZoneCommands commands) 
     public async Task<ActionResult<ZoneDto>> Update(int id, ZoneDetailsRequest request, CancellationToken ct) =>
         this.ToActionResult(await commands.UpdateAsync(id, request, ct));
 
+    [HttpDelete("{id:int:min(1)}")]
+    [Authorize(Policy = Policies.Enterprise)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        this.ToNoContentResult(await commands.DeleteAsync(id, ct));
+
     [HttpPost("status")]
     [Authorize(Policy = Policies.Enterprise)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
