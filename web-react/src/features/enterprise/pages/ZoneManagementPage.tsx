@@ -18,7 +18,7 @@ import { eq } from "../../../services/query";
 import type { ListQuery } from "../../../services/query";
 import { errorMessage } from "../../../shared/utils/format";
 import type { Zone } from "../../../shared/types/models";
-import { getZones } from "../services/zoneService";
+import { getZoneImpact, getZones, setZoneStatus } from "../services/zoneService";
 import ZoneFormModal from "../components/ZoneFormModal";
 
 const columns: Column<Zone>[] = [
@@ -55,6 +55,8 @@ export default function ZoneManagementPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Zone | null>(null);
   const [toggling, setToggling] = useState<Zone | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0); // bump to reload the list
 
   const query: ListQuery = {
     page: table.page,
@@ -68,8 +70,42 @@ export default function ZoneManagementPage() {
   };
   const zones = useApi(
     (signal) => getZones(query, signal),
-    JSON.stringify(query),
+    `${JSON.stringify(query)}#${version}`,
   );
+  const deactivating = toggling?.status === "Active";
+  // Only a deactivation needs the impact (null key = no request).
+  const impact = useApi(
+    (signal) => getZoneImpact(toggling?.id ?? "", signal),
+    deactivating ? `impact-${toggling?.id}` : null,
+  );
+
+  const changeStatus = async () => {
+    if (!toggling) return;
+    const status = deactivating ? "Deactivated" : "Active";
+    setBusy(true);
+    try {
+      await setZoneStatus([toggling.id], status);
+      showToast(
+        `${toggling.name} is ${status === "Active" ? "active" : "deactivated"}.`,
+        "success",
+      );
+      setVersion((v) => v + 1);
+      setToggling(null);
+    } catch (error) {
+      showToast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const impactText = () => {
+    if (!toggling) return "";
+    if (!deactivating) return `${toggling.name} will be marked active.`;
+    if (impact.loading || !impact.data)
+      return `${toggling.name} will be marked deactivated.`;
+    const { activeMeters, activeCustomers } = impact.data;
+    return `${toggling.name} will be marked deactivated. It has ${activeMeters} active meter(s) and ${activeCustomers} active customer(s); they keep their own status.`;
+  };
 
   const openAdd = () => {
     setEditing(null);
@@ -146,13 +182,7 @@ export default function ZoneManagementPage() {
         open={formOpen}
         zone={editing}
         onClose={() => setFormOpen(false)}
-        onValid={() => {
-          setFormOpen(false);
-          showToast(
-            "Form is valid. Saving zones comes in a later phase.",
-            "info",
-          );
-        }}
+        onSaved={() => setVersion((v) => v + 1)}
       />
 
       <ConfirmDialog
@@ -160,18 +190,12 @@ export default function ZoneManagementPage() {
         title={
           toggling?.status === "Active" ? "Deactivate zone?" : "Activate zone?"
         }
-        message={
-          toggling
-            ? `${toggling.name} will be marked ${toggling.status === "Active" ? "deactivated" : "active"}.`
-            : ""
-        }
-        confirmLabel={toggling?.status === "Active" ? "Deactivate" : "Activate"}
-        danger={toggling?.status === "Active"}
+        message={impactText()}
+        confirmLabel={deactivating ? "Deactivate" : "Activate"}
+        danger={deactivating}
+        busy={busy}
         onCancel={() => setToggling(null)}
-        onConfirm={() => {
-          setToggling(null);
-          showToast("Status changes are not saved in Phase 1.", "info");
-        }}
+        onConfirm={changeStatus}
       />
     </div>
   );

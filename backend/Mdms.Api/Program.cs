@@ -48,6 +48,7 @@ builder.Services.AddScoped<MeterCommands>();
 builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
+builder.Services.AddScoped<ZoneCommands>();
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
