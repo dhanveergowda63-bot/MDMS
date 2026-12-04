@@ -7,18 +7,21 @@ export const chartColors = {
 };
 
 export const axisProps = {
-  stroke: chartColors.grid,
+  axisLine: { stroke: chartColors.grid },
   tick: { fill: chartColors.axis, fontSize: 12 },
   tickLine: false,
+  tickMargin: 8,
 };
 
 export const tooltipProps = {
   contentStyle: {
     background: "var(--surface)",
-    border: "1px solid var(--border)",
+    border: "1px solid var(--border-strong)",
     borderRadius: 8,
     color: "var(--text)",
     fontSize: 13,
+    padding: "8px 12px",
+    boxShadow: "var(--shadow-lg)",
   },
   labelStyle: { color: "var(--text)", fontWeight: 600 },
   itemStyle: { color: "var(--text)" },

@@ -189,7 +189,13 @@ export default function DataTable<T>({
         </div>
       )}
 
-      <div className={`data-table__scroll ${loading && !showSkeleton ? "is-loading" : ""}`}>
+      <div
+        className={`data-table__scroll ${loading && !showSkeleton ? "is-loading" : ""}`}
+        role="region"
+        aria-label={caption ?? "Data table"}
+        aria-busy={loading}
+        tabIndex={0}
+      >
         <table>
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>

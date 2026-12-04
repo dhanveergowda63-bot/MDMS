@@ -15,7 +15,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Login" subtitle="Sign in to your MDMS account">
+    <AuthLayout title="Login" subtitle="Sign in to your MDMS account" splitScreen>
       <LoginForm />
     </AuthLayout>
   );

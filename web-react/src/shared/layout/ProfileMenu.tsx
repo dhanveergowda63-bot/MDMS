@@ -46,6 +46,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
       <button
         type="button"
         className="profile-menu__trigger"
+        aria-label={`Profile menu for ${account.name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

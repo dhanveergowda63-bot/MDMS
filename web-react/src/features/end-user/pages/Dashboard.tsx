@@ -67,6 +67,7 @@ export default function Dashboard() {
       <div className="grid grid--stats">
         <StatCard
           label="Current consumption"
+          tone="energy"
           icon={<Zap size={18} />}
           loading={loading}
           value={formatKwh(s?.monthToDateKwh)}
@@ -78,6 +79,7 @@ export default function Dashboard() {
         />
         <StatCard
           label="This month's bill"
+          tone="analytics"
           icon={<Receipt size={18} />}
           loading={loading}
           value={formatCurrency(s?.currentBill?.amount)}
@@ -104,6 +106,7 @@ export default function Dashboard() {
         />
         <StatCard
           label="Last payment"
+          tone={s?.lastPaidBill ? "success" : "default"}
           icon={<CreditCard size={18} />}
           loading={loading}
           value={formatCurrency(s?.lastPaidBill?.amount)}

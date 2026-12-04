@@ -7,12 +7,14 @@
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  background: linear-gradient(135deg, var(--primary-soft), var(--surface));
 }
 
 .welcome-banner__title {
   margin: 0 0 6px;
-  font-size: 1.5rem;
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
 }
 
 .welcome-banner__sub {
@@ -23,8 +25,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.875rem;
+  font-size: 13px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .welcome-banner__meta span {
@@ -62,6 +65,7 @@
   align-items: flex-start;
   padding: 14px 12px;
   border-bottom: 1px solid var(--border);
+  border-inline-start: 2px solid transparent;
   border-radius: 8px;
 }
 .notification:last-child {
@@ -70,6 +74,7 @@
 
 .notification--unread {
   background: var(--primary-soft);
+  border-inline-start-color: var(--primary);
 }
 .notification--unread .notification__title {
   font-weight: 700;
@@ -115,8 +120,9 @@
 }
 .notification__meta {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 12px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .notification__dot {
@@ -130,7 +136,7 @@
 
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 12px;
 }
 
@@ -151,7 +157,7 @@
   background: var(--surface);
   color: var(--primary);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -162,4 +168,15 @@
 .notification__mark:disabled {
   color: var(--text-muted);
   cursor: default;
+}
+
+@media (max-width: 480px) {
+  .notification {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .notification__actions {
+    grid-column: 2;
+  }
 }

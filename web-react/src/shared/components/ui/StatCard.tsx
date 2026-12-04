@@ -10,7 +10,7 @@ interface StatCardProps {
   hint?: ReactNode;
   icon?: ReactNode;
   link?: { to: string; label: string };
-  tone?: "default" | "success" | "warning" | "danger";
+  tone?: "default" | "success" | "warning" | "danger" | "energy" | "analytics";
   loading?: boolean;
 }
 

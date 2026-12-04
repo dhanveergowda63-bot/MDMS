@@ -15,7 +15,7 @@
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 0.8125rem;
+  font-size: 13px;
   color: var(--text-muted);
 }
 .profile-rules li::before {
@@ -24,6 +24,6 @@
 .profile-rules__ok {
   color: var(--success);
 }
-.profile-rules__ok::before {
-  content: "✓ " !important;
+.profile-rules .profile-rules__ok::before {
+  content: "✓ ";
 }

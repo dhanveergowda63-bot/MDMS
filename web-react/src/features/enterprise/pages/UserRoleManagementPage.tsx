@@ -65,12 +65,12 @@ export default function UserRoleManagementPage() {
             {
               name: "Active",
               value: split.data?.active ?? 0,
-              color: "var(--success)",
+              color: "var(--chart-success)",
             },
             {
               name: "Deactivated",
               value: split.data?.deactivated ?? 0,
-              color: "var(--danger)",
+              color: "var(--chart-2)",
             },
           ]}
         />
