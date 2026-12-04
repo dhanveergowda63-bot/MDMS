@@ -61,8 +61,9 @@
   --info-soft: var(--primary-soft);
   --neutral: #475569;
   --neutral-soft: var(--surface-2);
-  --energy: #0f766e;
-  --energy-soft: #f0fdfa;
+  --energy: #166534;
+  --energy-soft: #f0fdf4;
+  --energy-highlight: #4ade80;
   --analytics: #7c3aed;
   --analytics-soft: #f5f3ff;
 
@@ -115,8 +116,8 @@
   --danger-soft: #402330;
   --info: #93c5fd;
   --neutral: #cbd5e1;
-  --energy: #5eead4;
-  --energy-soft: #14363b;
+  --energy: #86efac;
+  --energy-soft: #143527;
   --analytics: #c4b5fd;
   --analytics-soft: #2a2548;
 

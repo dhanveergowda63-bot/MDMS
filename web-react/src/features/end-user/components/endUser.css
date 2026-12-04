@@ -35,6 +35,9 @@
   align-items: center;
   gap: 6px;
 }
+.welcome-banner__meta svg {
+  color: var(--energy);
+}
 
 /* Inside a .page column, keep the back link at its own width on the left. */
 .back-link {

@@ -18,11 +18,8 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: var(--text);
+  color: var(--energy);
   text-decoration: none;
-}
-.app-header__brand svg {
-  color: var(--primary);
 }
 .app-header__role {
   padding: 2px 10px;
