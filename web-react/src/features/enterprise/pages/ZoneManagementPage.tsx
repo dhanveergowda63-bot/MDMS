@@ -56,8 +56,8 @@ export default function ZoneManagementPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Zone | null>(null);
   const [toggling, setToggling] = useState<Zone | null>(null);
-  const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Zone | null>(null);
+  const [busy, setBusy] = useState(false);
   const revision = useZoneRevision();
 
   const query: ListQuery = {
@@ -145,7 +145,12 @@ export default function ZoneManagementPage() {
       danger: (zone) => zone.status === "Active",
       onClick: setToggling,
     },
-    { label: "Delete", danger: true, onClick: setDeleting },
+    {
+      label: "Delete",
+      danger: true,
+      hidden: (zone) => zone.status !== "Deactivated",
+      onClick: setDeleting,
+    },
   ];
 
   return (
@@ -214,14 +219,21 @@ export default function ZoneManagementPage() {
         onCancel={() => { if (!busy) setToggling(null); }}
         onConfirm={changeStatus}
       />
+
       <ConfirmDialog
         open={deleting !== null}
         title="Delete zone?"
-        message={`Delete ${deleting?.name ?? "this zone"} permanently? Zones with linked records can be deactivated.`}
-        confirmLabel="Delete zone"
+        message={
+          deleting
+            ? deleting.totalMeters > 0 || deleting.totalUsers > 0
+              ? `${deleting.name} still has ${deleting.totalMeters} meter(s) and ${deleting.totalUsers} customer(s). Only an empty zone can be deleted.`
+              : `${deleting.name}, its settings and its zone admin account will be deleted. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete"
         danger
         busy={busy}
-        onCancel={() => { if (!busy) setDeleting(null); }}
+        onCancel={() => setDeleting(null)}
         onConfirm={removeZone}
       />
     </div>

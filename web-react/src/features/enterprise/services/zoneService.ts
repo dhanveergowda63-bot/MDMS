@@ -78,6 +78,7 @@ export async function setZoneStatus(zoneIds: string[], status: "Active" | "Deact
   return res.data.updated;
 }
 
+
 export interface ZoneImpact {
   activeMeters: number;
   activeCustomers: number;

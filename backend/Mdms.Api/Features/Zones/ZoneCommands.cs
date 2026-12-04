@@ -151,6 +151,52 @@ public sealed class ZoneCommands(
         return CommandResult<int>.Ok(updated);
     }
 
+    /// <summary>
+    /// Deletes a deactivated zone that has no meters and no customers, together with its settings
+    /// and zone admin accounts. Audit entries stay; their link to the zone and the deleted admins is cleared.
+    /// </summary>
+    public async Task<CommandResult<bool>> DeleteAsync(int id, CancellationToken ct)
+    {
+        var zone = await db.Zones.AsNoTracking().FirstOrDefaultAsync(z => z.ZoneId == id, ct);
+        if (zone is null)
+        {
+            return CommandResult<bool>.NotFound();
+        }
+        if (zone.Status != ActiveStatus.Deactivated)
+        {
+            return CommandResult<bool>.Conflict("Deactivate the zone before deleting it.");
+        }
+
+        // Meters carry readings and bills; deleting them with the zone would lose history.
+        int meters = await db.Meters.CountAsync(m => m.ZoneId == id, ct);
+        int customers = await db.Users.CountAsync(u => u.ZoneId == id && u.Role == RoleValues.Customer, ct);
+        if (meters > 0 || customers > 0)
+        {
+            return CommandResult<bool>.Conflict(
+                $"The zone still has {meters} meter(s) and {customers} customer(s). Only an empty zone can be deleted.");
+        }
+
+        var adminIds = await db.Users.Where(u => u.ZoneId == id).Select(u => u.UserId).ToListAsync(ct);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.AuditLogs.Where(a => a.ZoneId == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.ZoneId, (int?)null), ct);
+        await db.AuditLogs.Where(a => a.UserId != null && adminIds.Contains(a.UserId.Value))
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.UserId, (int?)null), ct);
+        await db.Notifications.Where(n => adminIds.Contains(n.UserId)).ExecuteDeleteAsync(ct);
+        await db.PasswordResetTokens.Where(t => adminIds.Contains(t.UserId)).ExecuteDeleteAsync(ct);
+        // password_history goes with the user (cascade).
+        await db.Users.Where(u => u.ZoneId == id).ExecuteDeleteAsync(ct);
+        await db.ZoneSettings.Where(s => s.ZoneId == id).ExecuteDeleteAsync(ct);
+        await db.Zones.Where(z => z.ZoneId == id).ExecuteDeleteAsync(ct);
+
+        audit.Add($"Delete zone {zone.Name}", "Zone", id, null);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return CommandResult<bool>.Ok(true);
+    }
+
     private static void Apply(Zone zone, ZoneDetailsRequest request)
     {
         zone.Location = request.Location.Trim();
