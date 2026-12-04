@@ -1,12 +1,12 @@
 using Mdms.Contracts.Notifications;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
-using Mdms.Web.Ui;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Mdms.Web.ViewComponents;
 
-public sealed record NotificationBellViewModel(int Unread, IReadOnlyList<NotificationDto> Latest, string AlertsPath, bool Failed);
+/// <param name="ReturnUrl">Where "Mark all as read" comes back to: this page, or /notifications after a POST.</param>
+public sealed record NotificationBellViewModel(int Unread, IReadOnlyList<NotificationDto> Latest, string ReturnUrl, bool Failed);
 
 /// <summary>
 /// The header bell: the real unread count and the newest notifications, from the API.
@@ -16,19 +16,20 @@ public sealed class NotificationBellViewComponent(NotificationsApiClient notific
 {
     public async Task<IViewComponentResult> InvokeAsync()
     {
-        var user = HttpContext.User;
-        string alertsPath = Menu.AlertsPath(user.Role());
+        var request = HttpContext.Request;
+        // A page drawn by a POST (a form with errors) cannot be reloaded with GET.
+        string returnUrl = HttpMethods.IsGet(request.Method) ? request.Path + request.QueryString : "/notifications";
         try
         {
-            int me = user.Id();
+            int me = HttpContext.User.Id();
             var unreadTask = notifications.UnreadCountAsync(me, HttpContext.RequestAborted);
             var latestTask = notifications.ListAsync(new NotificationListQuery { UserId = me, PageSize = 6 }, HttpContext.RequestAborted);
             await Task.WhenAll(unreadTask, latestTask);
-            return View(new NotificationBellViewModel(unreadTask.Result, latestTask.Result.Items, alertsPath, false));
+            return View(new NotificationBellViewModel(unreadTask.Result, latestTask.Result.Items, returnUrl, false));
         }
         catch (ApiException)
         {
-            return View(new NotificationBellViewModel(0, [], alertsPath, true));
+            return View(new NotificationBellViewModel(0, [], returnUrl, true));
         }
     }
 }

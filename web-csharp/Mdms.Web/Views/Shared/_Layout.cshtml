@@ -78,5 +78,7 @@
     </main>
 
     <script src="~/js/mdms.js" asp-append-version="true"></script>
+    @* Loads Chart.js (wwwroot/vendor) only on pages that have a chart. *@
+    <script src="~/js/charts.js" asp-append-version="true" data-chartjs="@Url.Content("~/vendor/chartjs/4.6.2/chart.umd.min.js")"></script>
 </body>
 </html>

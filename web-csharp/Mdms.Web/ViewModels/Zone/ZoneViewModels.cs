@@ -17,7 +17,8 @@ public sealed record ZoneDashboardViewModel(
 public sealed record ZoneMetersViewModel(
     string ZoneName, PagedResult<MeterDto> Meters, string? Search, string? Status, string? Tariff, string? Sort);
 
-public sealed record ZoneMeterDetailsViewModel(MeterDto Meter, UserDto Owner, IReadOnlyList<MeterDto> OwnerMeters, IReadOnlyList<AlertDto> Alerts);
+public sealed record ZoneMeterDetailsViewModel(
+    MeterDto Meter, UserDto Owner, IReadOnlyList<MeterDto> OwnerMeters, IReadOnlyList<AlertDto> Alerts, TimeChartViewModel Usage);
 
 public sealed record ZoneUsersViewModel(string ZoneName, PagedResult<UserDto> Users, string? Search, string? Status, string? Sort);
 
@@ -27,8 +28,26 @@ public sealed record ZoneReportsViewModel(
     DonutViewModel MeterStatus,
     BarChartViewModel MetersByTariff,
     BarChartViewModel AlertsBySeverity,
+    TimeChartViewModel Consumption,
+    ZoneConsumptionReportViewModel Report);
+
+/// <summary>
+/// The consumption report on Reports: a chosen period (?from=&amp;to=, at most one year) and,
+/// optionally, some meters of the zone (?meters=1&amp;meters=2). Errors are per field (from, to, meters);
+/// when there are any, no data is loaded and <see cref="Chart"/> is null.
+/// </summary>
+public sealed record ZoneConsumptionReportViewModel(
     DateOnly From,
-    DateOnly To);
+    DateOnly To,
+    IReadOnlyList<MeterDto> ZoneMeters,
+    IReadOnlyList<int> SelectedMeterIds,
+    IReadOnlyDictionary<string, string> Errors,
+    IReadOnlyList<StatCardViewModel> Cards,
+    TrendChartViewModel? Chart)
+{
+    public const int MaxMeters = 10;
+    public string? Error(string field) => Errors.GetValueOrDefault(field);
+}
 
 public sealed record ZoneAlertsViewModel(
     string ZoneName, PagedResult<AlertDto> Alerts, string? Search, string? Severity, string? Status, string? Sort);

@@ -48,7 +48,4 @@ public static class Menu
     public static bool IsActive(MenuItem item, string path) =>
         path.Equals(item.Url, StringComparison.OrdinalIgnoreCase)
         || path.StartsWith(item.Url + "/", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>The Alerts page of a role (the bell links there).</summary>
-    public static string AlertsPath(string role) => $"/{Roles.AreaOf(role)}/alerts";
 }

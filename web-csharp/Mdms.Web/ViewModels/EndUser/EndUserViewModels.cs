@@ -20,8 +20,10 @@ public sealed record BillDetailsViewModel(BillDetailsDto Details, IReadOnlyList<
 
 public sealed record MeterDataViewModel(
     IReadOnlyList<BillDto> Months,
+    IReadOnlyList<MeterDto> Meters,
+    int? MeterId,
+    TimeChartViewModel? Usage,
     BillDetailsDto? Selected,
-    IReadOnlyList<StatCardViewModel> Cards,
-    BarChartViewModel? Chart);
+    IReadOnlyList<StatCardViewModel> Cards);
 
 public sealed record AlertsViewModel(PagedResult<NotificationDto> Notifications, bool UnreadOnly, int UnreadCount);

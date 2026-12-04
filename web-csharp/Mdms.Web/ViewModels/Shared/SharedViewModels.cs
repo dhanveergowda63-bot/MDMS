@@ -13,8 +13,43 @@ public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)
 
 public sealed record ChartPoint(string Label, decimal Value);
 
-/// <summary>A simple bar chart drawn as SVG on the server (no chart library).</summary>
+/// <summary>A bar chart of categories (meters per zone, alerts by severity …), drawn by Chart.js.</summary>
 public sealed record BarChartViewModel(string Title, string Subtitle, IReadOnlyList<ChartPoint> Points, string Unit = "kWh");
+
+/// <summary>One line or set of bars in a chart.</summary>
+public sealed record ChartSeries(string Label, IReadOnlyList<decimal> Values);
+
+/// <summary>
+/// A consumption chart with the Day / Week / Month / Year switch, drawn by Chart.js.
+/// <paramref name="Type"/> is "bar" or "line"; one series per meter or zone.
+/// </summary>
+public sealed record TimeChartViewModel(
+    string Title,
+    string Subtitle,
+    Mdms.Web.Ui.ConsumptionPeriod Period,
+    string Type,
+    IReadOnlyList<ChartSeries> Series,
+    string Unit = "kWh")
+{
+    public IReadOnlyList<string> Labels => Period.Labels;
+    public bool HasData => Series.Any(s => s.Values.Any(v => v != 0));
+    public TrendChartViewModel Body => new(Title, Period.Description, Type, Labels, Series, Unit);
+}
+
+/// <summary>
+/// A chart over any labels (days of a chosen period …) without the range switch; drawn by
+/// _ChartBody.cshtml. <paramref name="Caption"/> is added to the chart's accessible name.
+/// </summary>
+public sealed record TrendChartViewModel(
+    string Title,
+    string Caption,
+    string Type,
+    IReadOnlyList<string> Labels,
+    IReadOnlyList<ChartSeries> Series,
+    string Unit = "kWh")
+{
+    public bool HasData => Series.Any(s => s.Values.Any(v => v != 0));
+}
 
 public sealed record DonutSegment(string Label, int Value, string Tone);
 

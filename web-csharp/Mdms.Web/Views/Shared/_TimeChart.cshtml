@@ -1,0 +1,29 @@
+@model TimeChartViewModel
+@{
+    var period = Model.Period;
+}
+<section class="card chart-card" id="consumption">
+    <div class="chart-card__head chart-card__head--split">
+        <div>
+            <h2 class="card__title">@Model.Title</h2>
+            <p class="muted">@Model.Subtitle · @period.Description</p>
+        </div>
+        <nav class="segmented no-print" aria-label="Period">
+            @foreach (var (value, label) in ConsumptionPeriod.Ranges)
+            {
+                bool active = value == period.Range;
+                <a class="segmented__item @(active ? "segmented__item--active" : "")"
+                   href="@(UrlState.With(Context.Request, ("range", value)))#consumption"
+                   aria-current="@(active ? "page" : null)">@label</a>
+            }
+        </nav>
+    </div>
+    @if (!Model.HasData)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No readings in this period", "Choose another period or check back later.", "chart")' />
+    }
+    else
+    {
+        <partial name="_ChartBody" model="Model.Body" />
+    }
+</section>

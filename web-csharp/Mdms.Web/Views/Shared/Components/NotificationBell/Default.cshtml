@@ -8,7 +8,16 @@
         }
     </summary>
     <div class="menu bell__panel">
-        <div class="bell__head"><strong>Notifications</strong><span class="muted">@Model.Unread unread</span></div>
+        <div class="bell__head">
+            <div class="bell__heading"><strong>Notifications</strong><span class="muted">@Model.Unread unread</span></div>
+            @if (Model.Unread > 0)
+            {
+                <form method="post" action="/notifications/read-all" asp-antiforgery="true">
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                    <button type="submit" class="btn btn--ghost btn--sm">Mark all as read</button>
+                </form>
+            }
+        </div>
         @if (Model.Failed)
         {
             <p class="bell__empty">Could not load notifications.</p>
@@ -30,6 +39,6 @@
                 }
             </ul>
         }
-        <a class="bell__footer" href="@Model.AlertsPath">View all alerts</a>
+        <a class="bell__footer" href="/notifications">View all notifications</a>
     </div>
 </details>

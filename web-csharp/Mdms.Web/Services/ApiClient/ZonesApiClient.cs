@@ -35,4 +35,9 @@ public sealed class ZonesApiClient(HttpClient http, ILogger<ZonesApiClient> logg
     public Task<IReadOnlyList<Mdms.Contracts.Consumption.ZoneDailyConsumptionDto>> ConsumptionAsync(int id, DateOnly from, DateOnly to, CancellationToken ct) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Consumption.ZoneDailyConsumptionDto>>(
             $"api/v1/zones/{id}/consumption", new QueryParams().Add("from", from).Add("to", to), ct);
+
+    /// <summary>GET /api/v1/zones/{id}/consumption/hourly: only hours with readings are returned.</summary>
+    public Task<IReadOnlyList<Mdms.Contracts.Consumption.ZoneHourlyConsumptionDto>> HourlyConsumptionAsync(int id, DateOnly date, CancellationToken ct) =>
+        GetAsync<IReadOnlyList<Mdms.Contracts.Consumption.ZoneHourlyConsumptionDto>>(
+            $"api/v1/zones/{id}/consumption/hourly", new QueryParams().Add("date", date), ct);
 }

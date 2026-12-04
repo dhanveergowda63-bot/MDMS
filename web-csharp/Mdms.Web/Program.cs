@@ -14,6 +14,7 @@ builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiExcep
 // One typed HttpClient per API area; the base URL comes from ApiSettings:BaseUrl.
 builder.Services.AddMdmsApiClients(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<Mdms.Web.Services.ConsumptionCharts>();
 
 // The signed-in user lives in an encrypted, HttpOnly cookie (id, name, role, zone).
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

@@ -14,7 +14,11 @@
     }
     else
     {
-        @Charts.Bar(Model)
+        string spec = ChartSpec.Create("bar", Model.Points.Select(p => p.Label),
+            [new ChartSeries(Model.Title, Model.Points.Select(p => p.Value).ToList())], Model.Unit);
+        <div class="chart">
+            <canvas data-chart="@spec" role="img" aria-label="@Model.Title"></canvas>
+        </div>
         @* The same numbers as a table, for screen readers. *@
         <table class="sr-only">
             <caption>@Model.Title</caption>
