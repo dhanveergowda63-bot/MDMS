@@ -20,17 +20,8 @@ const subtitles: Record<ComparePeriod, string> = {
   "12w": "Total kWh per week, last 12 weeks (week starting on the date shown)",
 };
 
-// CSS variables keep the series aligned with the shared palette in both themes.
-const zoneColors = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--primary)",
-  "var(--success)",
-  "var(--warning)",
-  "var(--info)",
-  "var(--neutral)",
-  "var(--primary-soft)",
-];
+// The categorical chart palette in its fixed order; each theme sets its own step of every hue.
+const zoneColors = Array.from({ length: 8 }, (_, i) => `var(--series-${i + 1})`);
 
 export default function ReportsPage() {
   const [period, setPeriod] = useState<ComparePeriod>("4w");
