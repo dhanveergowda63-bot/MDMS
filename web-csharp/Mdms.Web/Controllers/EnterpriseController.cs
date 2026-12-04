@@ -5,6 +5,7 @@ using Mdms.Contracts.Users;
 using Mdms.Contracts.Zones;
 using Mdms.Web.Infrastructure;
 using Mdms.Web.Infrastructure.Auth;
+using Mdms.Web.Services;
 using Mdms.Web.Services.ApiClient;
 using Mdms.Web.Ui;
 using Mdms.Web.ViewModels.Enterprise;
@@ -24,7 +25,8 @@ public sealed class EnterpriseController(
     AlertsApiClient alerts,
     AuditLogsApiClient auditLogs,
     SettingsApiClient settings,
-    TimeProvider clock) : Controller
+    TimeProvider clock,
+    ConsumptionCharts consumption) : Controller
 {
     private const int PageSize = 10;
 
@@ -186,14 +188,24 @@ public sealed class EnterpriseController(
     }
 
     [HttpGet("reports")]
-    public async Task<IActionResult> Reports(CancellationToken ct)
+    public async Task<IActionResult> Reports(string? range = null, CancellationToken ct = default)
     {
-        var allZones = await zones.AllAsync(ct);
+        var allZonesTask = zones.AllAsync(ct);
+        var latestTask = meters.LatestDayAsync(null, ct);
+        await Task.WhenAll(allZonesTask, latestTask);
+        var allZones = allZonesTask.Result;
+        var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(latestTask.Result));
+
+        // Consumption by zone: one line per zone that has meters (one API request per zone).
+        var usageTasks = allZones.Where(z => z.TotalMeters > 0)
+            .Select(async z => new ChartSeries(z.Name, await consumption.ZoneAsync(z.Id, period, ct))).ToList();
         var rowTasks = allZones.Select(async z => new ZoneComparisonRow(
             z,
             await alerts.CountAsync(z.Id, unresolved: true, ct: ct),
             await alerts.CountAsync(z.Id, "Critical", true, ct))).ToList();
         var rows = await Task.WhenAll(rowTasks);
+        var usage = new TimeChartViewModel("Consumption by zone", "All meters of each zone added up", period, "line",
+            await Task.WhenAll(usageTasks));
 
         var cards = new List<StatCardViewModel>
         {
@@ -206,7 +218,7 @@ public sealed class EnterpriseController(
             allZones.Select(z => new ChartPoint(z.Name, z.TotalMeters)).ToList(), "meters");
         var alertChart = new BarChartViewModel("Open alerts per zone", "Alerts that are not resolved yet",
             rows.Select(r => new ChartPoint(r.Zone.Name, r.OpenAlerts)).ToList(), "alerts");
-        return View(new EnterpriseReportsViewModel(cards, meterChart, alertChart, rows));
+        return View(new EnterpriseReportsViewModel(cards, meterChart, alertChart, rows, usage));
     }
 
     [HttpGet("alerts")]

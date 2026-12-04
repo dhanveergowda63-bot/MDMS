@@ -2,6 +2,7 @@ using Mdms.Contracts.Bills;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Notifications;
 using Mdms.Web.Infrastructure.Auth;
+using Mdms.Web.Services;
 using Mdms.Web.Services.ApiClient;
 using Mdms.Web.Ui;
 using Mdms.Web.ViewModels.EndUser;
@@ -21,7 +22,8 @@ public sealed class EndUserController(
     UsersApiClient users,
     MetersApiClient meters,
     BillsApiClient bills,
-    NotificationsApiClient notifications) : Controller
+    NotificationsApiClient notifications,
+    ConsumptionCharts consumption) : Controller
 {
     private const int PageSize = 10;
 
@@ -92,14 +94,34 @@ public sealed class EndUserController(
         return View(new BillDetailsViewModel(details, cards));
     }
 
-    /// <summary>Daily readings of one month, taken from that month's bill rows.</summary>
+    /// <summary>
+    /// The consumption chart of one meter (?meter=, ?range=day|week|month|year) and the
+    /// daily readings of one bill month (?bill=), taken from that month's bill rows.
+    /// </summary>
     [HttpGet("meter-data")]
-    public async Task<IActionResult> MeterData(int? bill = null, CancellationToken ct = default)
+    public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null, CancellationToken ct = default)
     {
-        var months = (await bills.ListAsync(new BillListQuery { CustomerId = User.Id(), Sort = "-month", PageSize = 12 }, ct)).Items;
+        int me = User.Id();
+        var monthsTask = bills.ListAsync(new BillListQuery { CustomerId = me, Sort = "-month", PageSize = 12 }, ct);
+        var metersTask = meters.ListAsync(new MeterListQuery { OwnerId = me, PageSize = 20 }, ct);
+        await Task.WhenAll(monthsTask, metersTask);
+        var months = monthsTask.Result.Items;
+        var myMeters = metersTask.Result.Items;
+
+        // Only the customer's own meters can be chosen (the API checks this again).
+        MeterDto? chartMeter = myMeters.FirstOrDefault(m => m.Id == meter) ?? myMeters.FirstOrDefault();
+        TimeChartViewModel? usage = null;
+        if (chartMeter is not null)
+        {
+            var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(chartMeter.LastReadingAt));
+            decimal[] values = await consumption.MeterAsync(chartMeter.Id, period, ct);
+            usage = new TimeChartViewModel("Consumption", $"Meter {chartMeter.MeterNumber}", period, "bar",
+                [new ChartSeries(chartMeter.MeterNumber, values)]);
+        }
+
         int? selectedId = bill is int wanted && months.Any(m => m.Id == wanted) ? wanted : months.FirstOrDefault()?.Id;
         if (selectedId is null)
-            return View(new MeterDataViewModel(months, null, [], null));
+            return View(new MeterDataViewModel(months, myMeters, chartMeter?.Id, usage, null, []));
 
         BillDetailsDto details = await bills.GetAsync(selectedId.Value, ct);
         var days = details.Days;
@@ -114,12 +136,7 @@ public sealed class EndUserController(
             new("Peak day", Format.Kwh(peak?.ConsumptionKwh, 2), peak is null ? null : Format.Date(peak.Day), "warning", "alert"),
             new("Lowest day", Format.Kwh(lowest?.ConsumptionKwh, 2), lowest is null ? null : Format.Date(lowest.Day), "success", "gauge"),
         };
-        var chart = new BarChartViewModel(
-            $"Daily consumption · {Format.Month(details.Bill.Month)}",
-            days.Count == 0 ? "No readings" : $"Meter {days[0].MeterNumber}",
-            days.Select(d => new ChartPoint(d.Day.Day.ToString(System.Globalization.CultureInfo.InvariantCulture), d.ConsumptionKwh)).ToList());
-
-        return View(new MeterDataViewModel(months, details, cards, chart));
+        return View(new MeterDataViewModel(months, myMeters, chartMeter?.Id, usage, details, cards));
     }
 
     [HttpGet("alerts")]

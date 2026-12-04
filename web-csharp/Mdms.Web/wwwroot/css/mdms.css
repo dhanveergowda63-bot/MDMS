@@ -393,6 +393,11 @@ details > summary::-webkit-details-marker { display: none; }
 .notification__message { margin: 2px 0 4px; }
 .notification__meta { font-size: 13px; color: var(--text-muted); }
 .notification__dot { flex: none; width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: var(--primary); }
+.notification__action { flex: none; }
+.notifications-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.notifications-toolbar .tabs { border-bottom: none; }
+.bell__head { align-items: center; gap: 8px; }
+.bell__heading { display: flex; flex-direction: column; }
 
 .empty-state { display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; }
 .empty-state__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); color: var(--text-muted); }
@@ -601,25 +606,14 @@ details > summary::-webkit-details-marker { display: none; }
   .card, .stat-card { box-shadow: none; break-inside: avoid; }
 }
 
-/* ---------- bar chart (HTML bars, see Ui/Charts.cs) ---------- */
-.bars { display: grid; grid-template-columns: auto 1fr; gap: 8px; height: 230px; }
-.bars__scale {
-  display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 22px;
-  color: var(--text-muted); font-size: 11px; text-align: right;
-}
-.bars__plot {
-  display: flex; align-items: stretch; gap: 4px; min-width: 0;
-  background: linear-gradient(var(--border) 1px, transparent 1px) 0 0 / 100% calc((100% - 22px) / 2) no-repeat,
-    linear-gradient(var(--border) 1px, transparent 1px) 0 calc((100% - 22px) / 2) / 100% 1px no-repeat;
-}
-.bars__col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-.bars__track { flex: 1; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border); }
-.bars__bar { width: 70%; max-width: 46px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--primary); }
-.bars__col:hover .bars__bar { background: var(--primary-hover); }
-.bars__label {
-  height: 22px; padding-top: 4px; color: var(--text-muted); font-size: 11px; text-align: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+/* ---------- charts (Chart.js canvas, see wwwroot/js/charts.js) ---------- */
+.chart { position: relative; height: 260px; min-width: 0; }
+.chart canvas { display: block; }
+.chart-card__head--split { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.segmented__item { padding: 4px 12px; border-radius: 6px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.segmented__item:hover { color: var(--text); }
+.segmented__item--active { color: var(--text); background: var(--surface); box-shadow: var(--shadow); }
 
 /* Shared controls and dashboard layout */
 .app-header__brand { color: var(--energy); letter-spacing: -0.025em; font-weight: 700; }
@@ -644,7 +638,6 @@ details > summary::-webkit-details-marker { display: none; }
 button, input, select, textarea { font: inherit; }
 input[type="checkbox"] { accent-color: var(--action); }
 ::placeholder { color: var(--text-muted); opacity: 1; }
-.bars__bar { background: var(--chart-1); }
 .stat-card__value { font-size: clamp(28px, 2.4vw, 32px); font-weight: 600; letter-spacing: -0.025em; }
 .stat-card--energy .stat-card__icon { color: var(--energy); background: var(--energy-soft); }
 .stat-card--analytics .stat-card__icon { color: var(--analytics); background: var(--analytics-soft); }
@@ -681,3 +674,10 @@ button.menu__item:hover { background: var(--surface-hover); }
 @media (prefers-reduced-motion: reduce) {
   .app-sidebar, .app-main { transition: none; }
 }
+.report-form { align-items: flex-start; }
+.report-form .btn { margin-top: 25px; }
+.meter-picker > summary { list-style: none; margin-top: 0; }
+.meter-picker > summary::-webkit-details-marker { display: none; }
+.meter-picker__list { left: 0; right: auto; max-height: 300px; overflow-y: auto; }
+.meter-picker__item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.meter-picker__item:hover { background: var(--surface-hover); }

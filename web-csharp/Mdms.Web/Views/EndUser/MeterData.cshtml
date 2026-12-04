@@ -3,10 +3,43 @@
     ViewData["Title"] = "Meter Data";
     var options = Model.Months.Select(m => new SelectOption(m.Id.ToString(), Format.Month(m.Month)));
     string? selected = Model.Selected?.Bill.Id.ToString();
+    string? range = Context.Request.Query["range"];
 }
-<partial name="_PageHeader" model='("Meter Data", "Your daily readings, one month at a time.")' />
+<partial name="_PageHeader" model='("Meter Data", "Your consumption by day, week, month or year, and the daily readings of each bill.")' />
+
+@if (Model.Meters.Count > 1)
+{
+    <section class="card">
+        <form method="get" class="filters">
+            <label class="field field--compact">
+                <span class="field__label">Meter</span>
+                <select class="field__input" name="meter" data-autosubmit>
+                    @foreach (var m in Model.Meters)
+                    {
+                        <option value="@m.Id" selected="@(m.Id == Model.MeterId)">@m.MeterNumber · @m.Address</option>
+                    }
+                </select>
+            </label>
+            @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
+            @if (selected is not null) { <input type="hidden" name="bill" value="@selected" /> }
+            <noscript><button type="submit" class="btn btn--secondary btn--sm">Show</button></noscript>
+        </form>
+    </section>
+}
+
+@if (Model.Usage is null)
+{
+    <section class="card">
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No meter yet", "Your consumption appears here once a meter is linked to your account.", "gauge")' />
+    </section>
+}
+else
+{
+    <partial name="_TimeChart" model="Model.Usage" />
+}
 
 <section class="card">
+    <h2 class="card__title">Readings by bill month</h2>
     <form method="get" class="filters">
         <label class="field field--compact">
             <span class="field__label">Month</span>
@@ -17,6 +50,8 @@
                 }
             </select>
         </label>
+        @if (Model.MeterId is int meterId) { <input type="hidden" name="meter" value="@meterId" /> }
+        @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
         <noscript><button type="submit" class="btn btn--secondary btn--sm">Show</button></noscript>
     </form>
 </section>
@@ -31,7 +66,6 @@ else
 {
     var days = Model.Selected.Days;
     <partial name="_StatCards" model="Model.Cards" />
-    <partial name="_BarChart" model="Model.Chart" />
 
     <section class="card">
         <h2 class="card__title">Readings</h2>

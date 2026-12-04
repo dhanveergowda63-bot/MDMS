@@ -14,6 +14,8 @@
 
 <partial name="_StatCards" model="Model.Cards" />
 
+<partial name="_TimeChart" model="Model.Consumption" />
+
 <div class="grid grid--2">
     <partial name="_BarChart" model="Model.MetersPerZone" />
     <partial name="_BarChart" model="Model.OpenAlertsPerZone" />
@@ -42,4 +44,3 @@
         </table>
     </div>
 </section>
-<p class="note">Consumption comparisons need a readings endpoint in the API; they will appear here once it exists.</p>

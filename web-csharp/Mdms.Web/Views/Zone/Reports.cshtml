@@ -14,10 +14,80 @@
 
 <partial name="_StatCards" model="Model.Cards" />
 
+<partial name="_TimeChart" model="Model.Consumption" />
+
 <div class="grid grid--1-2">
     <partial name="_Donut" model="Model.MeterStatus" />
     <partial name="_BarChart" model="Model.MetersByTariff" />
 </div>
 <partial name="_BarChart" model="Model.AlertsBySeverity" />
 
-<p class="note">Consumption trends need a readings endpoint in the API (GET /api/v1/meters/{id}/readings); they will appear here once it exists.</p>
+
+@{
+    var report = Model.Report;
+    string? range = Context.Request.Query["range"];
+}
+<section class="card" id="report">
+    <div class="chart-card__head">
+        <h2 class="card__title">Consumption report</h2>
+        <p class="muted">Choose a period of up to one year. Leave the meters empty for the whole zone.</p>
+    </div>
+    <form method="get" action="/zone/reports#report" class="filters report-form no-print" novalidate>
+        <label class="field field--compact">
+            <span class="field__label">From</span>
+            <input class="field__input" type="date" name="from" value="@report.From.ToString("yyyy-MM-dd")" required
+                   aria-invalid="@(report.Error("from") is null ? null : "true")" />
+            <span class="field__error">@report.Error("from")</span>
+        </label>
+        <label class="field field--compact">
+            <span class="field__label">To</span>
+            <input class="field__input" type="date" name="to" value="@report.To.ToString("yyyy-MM-dd")" required
+                   aria-invalid="@(report.Error("to") is null ? null : "true")" />
+            <span class="field__error">@report.Error("to")</span>
+        </label>
+        <div class="field field--compact">
+            <span class="field__label">Meters</span>
+            <details class="native-menu meter-picker">
+                <summary class="btn btn--secondary">
+                    @(report.SelectedMeterIds.Count == 0 ? "Whole zone" : $"{report.SelectedMeterIds.Count} selected") ▾
+                </summary>
+                <div class="menu meter-picker__list">
+                    @if (report.ZoneMeters.Count == 0)
+                    {
+                        <p class="muted">This zone has no meters.</p>
+                    }
+                    @foreach (var m in report.ZoneMeters)
+                    {
+                        <label class="meter-picker__item">
+                            <input type="checkbox" name="meters" value="@m.Id" checked="@report.SelectedMeterIds.Contains(m.Id)" />
+                            <span>@m.MeterNumber <span class="muted">· @m.OwnerName</span></span>
+                        </label>
+                    }
+                </div>
+            </details>
+            <span class="field__error">@report.Error("meters")</span>
+        </div>
+        @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
+        <button type="submit" class="btn btn--primary">Show report</button>
+        <a class="btn btn--ghost" href="/zone/reports#report">Reset</a>
+    </form>
+</section>
+
+@if (report.Chart is not null)
+{
+    <partial name="_StatCards" model="report.Cards" />
+    <section class="card chart-card">
+        <div class="chart-card__head">
+            <h2 class="card__title">@report.Chart.Title</h2>
+            <p class="muted">@report.Chart.Caption</p>
+        </div>
+        @if (report.Chart.HasData)
+        {
+            <partial name="_ChartBody" model="report.Chart" />
+        }
+        else
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No readings in this period", "Choose other dates or meters.", "chart")' />
+        }
+    </section>
+}

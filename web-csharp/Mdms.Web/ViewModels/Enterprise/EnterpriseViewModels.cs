@@ -39,7 +39,8 @@ public sealed record EnterpriseReportsViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
     BarChartViewModel MetersPerZone,
     BarChartViewModel OpenAlertsPerZone,
-    IReadOnlyList<ZoneComparisonRow> Rows);
+    IReadOnlyList<ZoneComparisonRow> Rows,
+    TimeChartViewModel Consumption);
 
 public sealed record EnterpriseAlertsViewModel(
     PagedResult<AlertDto> Alerts, IReadOnlyList<SelectOption> Zones,

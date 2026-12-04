@@ -46,4 +46,33 @@ public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
             })
             .ToList();
     }
+
+    /// <summary>The zone's consumption per hour of one India day; only hours with readings are returned.</summary>
+    public async Task<IReadOnlyList<ZoneHourlyConsumptionDto>?> GetZoneHourlyAsync(int zoneId, DateOnly date, CancellationToken ct)
+    {
+        if (!await zones.Project().AnyAsync(z => z.Id == zoneId, ct))
+        {
+            return null;
+        }
+
+        var start = IstMidnightUtc(date);
+        var end = IstMidnightUtc(date.AddDays(1));
+
+        var rows = await db.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.Meter.ZoneId == zoneId && r.ReadAt >= start && r.ReadAt < end)
+            .Select(r => new { r.ReadAt, r.ConsumptionKwh, r.MeterId })
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(r => r.ReadAt.ToOffset(Ist).Hour)
+            .OrderBy(g => g.Key)
+            .Select(g => new ZoneHourlyConsumptionDto
+            {
+                Hour = g.Key,
+                TotalKwh = g.Sum(r => r.ConsumptionKwh),
+                MeterCount = g.Select(r => r.MeterId).Distinct().Count(),
+            })
+            .ToList();
+    }
 }
