@@ -2,6 +2,10 @@
 (function () {
   "use strict";
   var root = document.documentElement;
+  var sidebarButton = document.querySelector(".app-header [data-sidebar-toggle]");
+  try {
+    document.body.classList.toggle("sidebar-collapsed", localStorage.getItem("mdms.sidebarCollapsed") === "true");
+  } catch (e) { }
 
   // Light / dark theme, remembered in the browser.
   document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
@@ -17,6 +21,11 @@
     el.addEventListener("click", function () {
       var small = window.matchMedia("(max-width: 900px)").matches;
       document.body.classList.toggle(small ? "sidebar-open" : "sidebar-collapsed");
+      if (small) {
+        if (sidebarButton) sidebarButton.setAttribute("aria-expanded", String(document.body.classList.contains("sidebar-open")));
+      } else {
+        try { localStorage.setItem("mdms.sidebarCollapsed", String(document.body.classList.contains("sidebar-collapsed"))); } catch (e) { }
+      }
     });
   });
 
@@ -42,6 +51,26 @@
   });
 
   // Password rules tick green while typing (the server checks them again).
+  document.querySelectorAll('input[type="password"][id]').forEach(function (input) {
+    var wrapper = document.createElement("span");
+    wrapper.className = "password-control";
+    input.before(wrapper);
+    wrapper.append(input);
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", input.id);
+    function update() {
+      var visible = input.type === "text";
+      toggle.textContent = visible ? "Hide" : "Show";
+      toggle.setAttribute("aria-label", (visible ? "Hide " : "Show ") + "password");
+    }
+    toggle.addEventListener("click", function () {
+      input.type = input.type === "password" ? "text" : "password";
+      update();
+    });
+    update();
+    wrapper.append(toggle);
+  });
   var rules = [
     function (p) { return p.length >= 8; },
     function (p) { return /[A-Z]/.test(p); },
@@ -65,6 +94,29 @@
       if (button) { button.disabled = true; button.textContent = button.dataset.busyText; }
     });
   });
+
+  var bulk = document.querySelector("[data-status-selection]");
+  if (bulk) {
+    var boxes = Array.from(document.querySelectorAll('input[form="status-selection"]'));
+    var selectPage = document.querySelector("[data-select-page]");
+    var bulkButtons = bulk.querySelectorAll("button");
+    function updateSelection() {
+      var selected = boxes.filter(function (box) { return box.checked; }).length;
+      bulkButtons.forEach(function (button) { button.disabled = selected === 0; });
+      if (selectPage) {
+        selectPage.checked = boxes.length > 0 && selected === boxes.length;
+        selectPage.indeterminate = selected > 0 && selected < boxes.length;
+        selectPage.disabled = boxes.length === 0;
+      }
+      bulk.querySelector("[data-selection-hint]").textContent = selected ? selected + " selected" : "";
+    }
+    boxes.forEach(function (box) { box.addEventListener("change", updateSelection); });
+    if (selectPage) selectPage.addEventListener("change", function () {
+      boxes.forEach(function (box) { box.checked = selectPage.checked; });
+      updateSelection();
+    });
+    updateSelection();
+  }
 
   // Toasts close by themselves after a few seconds.
   document.querySelectorAll("[data-toast]").forEach(function (toast) {

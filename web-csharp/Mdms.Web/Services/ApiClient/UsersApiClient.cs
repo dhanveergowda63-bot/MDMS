@@ -21,4 +21,19 @@ public sealed class UsersApiClient(HttpClient http, ILogger<UsersApiClient> logg
 
     public async Task<int> CountAsync(int? zoneId = null, string? role = null, string? status = null, CancellationToken ct = default) =>
         (await ListAsync(new UserListQuery { PageSize = 1, ZoneId = zoneId, Role = role, Status = status }, ct)).TotalCount;
+
+    public Task<UserDto> CreateAsync(CreateCustomerRequest request, CancellationToken ct) =>
+        PostAsync<UserDto>("api/v1/users", request, ct);
+
+    public Task<UserDto> UpdateAsync(int id, UpdateUserRequest request, CancellationToken ct) =>
+        PutAsync<UserDto>($"api/v1/users/{id}", request, ct);
+
+    public Task<UpdatedCount> SetStatusAsync(List<int> ids, string status, CancellationToken ct) =>
+        PostAsync<UpdatedCount>("api/v1/users/status", new ChangeCustomerStatusRequest { UserIds = ids, Status = status }, ct);
+
+    public Task<IReadOnlyList<UserDto>> AllAsync(int? zoneId, string? role, string? status, CancellationToken ct) =>
+        ReadAllAsync(page => ListAsync(new UserListQuery
+        {
+            ZoneId = zoneId, Role = role, Status = status, Sort = "name", Page = page, PageSize = 100
+        }, ct), ct);
 }

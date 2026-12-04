@@ -30,28 +30,83 @@ public sealed class EnterpriseController(
 
     [HttpGet("")]
     [HttpGet("dashboard")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Dashboard(CancellationToken ct)
     {
-        var zonesTask = zones.AllAsync(ct);
-        var metersTask = meters.CountAsync(ct: ct);
-        var activeMetersTask = meters.CountAsync(status: "Active", ct: ct);
-        var criticalTask = alerts.CountAsync(severity: "Critical", unresolved: true, ct: ct);
-        var customersTask = users.CountAsync(role: Roles.Customer, ct: ct);
-        var recentTask = alerts.ListAsync(new AlertListQuery { Severity = "Critical", Sort = "-createdAt", PageSize = 5 }, ct);
+        var zonesTask = ReadDashboardAsync(() => zones.AllAsync(ct));
+        var metersTask = ReadDashboardAsync(() => meters.CountAsync(ct: ct));
+        var activeMetersTask = ReadDashboardAsync(() => meters.CountAsync(status: "Active", ct: ct));
+        var criticalTask = ReadDashboardAsync(() => alerts.CountAsync(severity: "Critical", unresolved: true, ct: ct));
+        var customersTask = ReadDashboardAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
+        var recentTask = ReadDashboardAsync(() => alerts.ListAsync(
+            new AlertListQuery { Severity = "Critical", Sort = "-createdAt", PageSize = 5 }, ct));
         await Task.WhenAll(zonesTask, metersTask, activeMetersTask, criticalTask, customersTask, recentTask);
 
-        var allZones = zonesTask.Result;
+        var (zoneRows, zoneError) = zonesTask.Result;
+        var allZones = zoneRows ?? [];
+        var (meterCount, meterError) = metersTask.Result;
+        var (activeMeters, activeMeterError) = activeMetersTask.Result;
+        var (customerCount, customerError) = customersTask.Result;
+        var (criticalCount, criticalError) = criticalTask.Result;
+        var (recent, recentError) = recentTask.Result;
         var cards = new List<StatCardViewModel>
         {
-            new("Zones", Format.Number(allZones.Count), $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
-            new("Meters", Format.Number(metersTask.Result), $"{activeMetersTask.Result} active", "neutral", "gauge"),
-            new("Customers", Format.Number(customersTask.Result), "across all zones", "neutral", "users"),
-            new("Critical alerts", Format.Number(criticalTask.Result), "open and critical", criticalTask.Result > 0 ? "danger" : "success", "alert"),
+            new("Zones", CountLabel(allZones.Count, zoneError), zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
+            new("Meters", CountLabel(meterCount, meterError), meterError ?? activeMeterError ?? $"{activeMeters} active", "neutral", "gauge"),
+            new("Customers", CountLabel(customerCount, customerError), customerError ?? "across all zones", "neutral", "users"),
+            new("Critical alerts", CountLabel(criticalCount, criticalError), criticalError ?? "open or acknowledged",
+                criticalCount > 0 ? "danger" : "neutral", "alert"),
         };
         var chart = new BarChartViewModel("Meters per zone", "Total meters in each zone",
             allZones.Select(z => new ChartPoint(z.Name, z.TotalMeters)).ToList(), "meters");
-        return View(new EnterpriseDashboardViewModel(cards, chart, recentTask.Result.Items, allZones));
+        return View(new EnterpriseDashboardViewModel(cards, chart, recent?.Items ?? [], allZones,
+            ZoneMapViewModel.FromZones(allZones, zoneError), recentError));
     }
+
+    [HttpGet("dashboard/map-zones")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MapZones(CancellationToken ct)
+    {
+        var (rows, error) = await ReadDashboardAsync(() => zones.AllAsync(ct));
+        return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? []).Markers)
+            : Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    [HttpGet("dashboard/map-statistics")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MapStatistics(int zoneId, CancellationToken ct)
+    {
+        if (zoneId < 1) return BadRequest();
+        var consumptionTask = ReadDashboardAsync(() => MapConsumptionAsync(zoneId, ct));
+        var alertsTask = ReadDashboardAsync(() => alerts.ListAsync(new AlertListQuery
+        {
+            ZoneId = zoneId, Severity = "Critical", Status = "Open", PageSize = 1
+        }, ct));
+        await Task.WhenAll(consumptionTask, alertsTask);
+        var (consumption, consumptionError) = consumptionTask.Result;
+        var (openAlerts, alertsError) = alertsTask.Result;
+        return Json(new ZoneMapStatisticsViewModel(consumption, consumptionError, openAlerts?.TotalCount, alertsError));
+    }
+
+    private async Task<ZoneMapConsumptionViewModel> MapConsumptionAsync(int zoneId, CancellationToken ct)
+    {
+        var latest = await meters.LatestDayAsync(null, ct);
+        if (latest is not { } day) return new(null, null);
+        var readings = await zones.ConsumptionAsync(zoneId, new DateOnly(day.Year, day.Month, 1), day, ct);
+        return new(day.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
+            readings.Count == 0 ? null : readings.Sum(row => row.TotalKwh));
+    }
+
+    private static async Task<(T? Data, string? Error)> ReadDashboardAsync<T>(Func<Task<T>> read)
+    {
+        try { return (await read(), null); }
+        catch (ApiException ex) when (ex is not ApiUnauthorizedException and not ApiForbiddenException)
+        {
+            return (default, ex.Message);
+        }
+    }
+
+    private static string CountLabel(int count, string? error) => error is null ? Format.Number(count) : Format.Empty;
 
     [HttpGet("zones")]
     public async Task<IActionResult> Zones(int page = 1, string? search = null, string? status = null, string? sort = null, CancellationToken ct = default)

@@ -1,10 +1,19 @@
 @using Mdms.Contracts.Users
 @model (IReadOnlyList<UserDto> Users, bool ShowRoleAndZone, string? Sort)
-<div class="table-wrap">
+@{
+    string listPath = User.IsInRole(Roles.Enterprise) ? "/enterprise/users" : "/zone/users";
+    bool manage = string.Equals(Context.Request.Path.Value, listPath, StringComparison.OrdinalIgnoreCase);
+}
+@if (manage)
+{
+    <partial name="_BulkStatus" model="listPath" />
+}
+<div class="table-wrap" role="region" aria-label="Users" tabindex="0">
     <table class="table">
         <caption class="sr-only">Users</caption>
         <thead>
             <tr>
+                @if (manage) { <th scope="col"><input type="checkbox" data-select-page aria-label="Select users on this page" /></th> }
                 <partial name="_SortHeader" model='("Name", "name", Model.Sort)' />
                 <th scope="col">Email</th>
                 <th scope="col">Phone</th>
@@ -16,13 +25,15 @@
                 <th scope="col" class="num">Meters</th>
                 <partial name="_SortHeader" model='("Joined", "-createdAt", Model.Sort)' />
                 <th scope="col">Status</th>
+                @if (manage) { <th scope="col"><span class="sr-only">Actions</span></th> }
             </tr>
         </thead>
         <tbody>
             @foreach (var u in Model.Users)
             {
                 <tr>
-                    <td><strong>@u.Name</strong></td>
+                    @if (manage) { <td>@if (u.Role != Roles.Enterprise) { <input type="checkbox" form="status-selection" name="ids" value="@u.Id" aria-label="Select @u.Name" /> }</td> }
+                    <td><a class="link" href="@listPath/@u.Id">@u.Name</a></td>
                     <td>@u.Email</td>
                     <td>@(u.Phone ?? Format.Empty)</td>
                     @if (Model.ShowRoleAndZone)
@@ -33,6 +44,7 @@
                     <td class="num">@u.MeterCount</td>
                     <td>@Format.Date(u.CreatedAt)</td>
                     <td><partial name="_StatusBadge" model="u.Status" /></td>
+                    @if (manage) { <td><partial name="_ManagementActions" model="(listPath, u.Id, u.Name, u.Status, u.Role != Roles.Enterprise)" /></td> }
                 </tr>
             }
         </tbody>

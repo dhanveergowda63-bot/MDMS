@@ -59,11 +59,13 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             CurrentUser.Create(user.Id, user.Name, user.Email, user.Role, user.ZoneId, login.Token),
-            new AuthenticationProperties { ExpiresUtc = login.ExpiresAt, AllowRefresh = false });
+            new AuthenticationProperties { ExpiresUtc = login.ExpiresAt, AllowRefresh = false, IsPersistent = model.RememberMe });
         return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
     }
 
-    [HttpGet("/logout")]
+    [Authorize]
+    [HttpPost("/logout")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

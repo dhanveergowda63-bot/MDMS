@@ -1,0 +1,6 @@
+@model string
+<form id="status-selection" method="get" action="@Model/status" class="row toolbar-actions" data-status-selection>
+    <button class="btn btn--sm" type="submit" name="status" value="Active">Activate selected</button>
+    <button class="btn btn--sm" type="submit" name="status" value="Deactivated">Deactivate selected</button>
+    <span class="muted" data-selection-hint aria-live="polite"></span>
+</form>

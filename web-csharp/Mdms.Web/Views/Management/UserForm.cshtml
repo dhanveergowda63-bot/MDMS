@@ -1,0 +1,20 @@
+@model Mdms.Contracts.Users.UpdateUserRequest
+@{
+    bool adding = Context.Request.Path.Value?.EndsWith("/new", StringComparison.OrdinalIgnoreCase) == true;
+    string workspace = User.IsInRole(Roles.Enterprise) ? "enterprise" : "zone";
+    string title = adding ? "Add customer" : "Edit account";
+    ViewData["Title"] = title;
+}
+<partial name="_PageHeader" model='(title, "Name and contact information")' />
+<section class="card">
+    <form method="post" asp-antiforgery="true" novalidate class="narrow">
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+        <label class="field"><span class="field__label">Full name</span><input asp-for="Name" class="field__input" autocomplete="name" /><span asp-validation-for="Name" class="field__error"></span></label>
+        <label class="field"><span class="field__label">Email</span><input asp-for="Email" class="field__input" type="email" autocomplete="email" /><span asp-validation-for="Email" class="field__error"></span></label>
+        <label class="field"><span class="field__label">Phone</span><input asp-for="Phone" class="field__input" type="tel" autocomplete="tel" /><span asp-validation-for="Phone" class="field__error"></span></label>
+        <div class="row">
+            <button class="btn btn--primary" type="submit" data-busy-text="Saving?">@(adding ? "Add customer" : "Save changes")</button>
+            <a class="btn" href="/@workspace/users">Cancel</a>
+        </div>
+    </form>
+</section>

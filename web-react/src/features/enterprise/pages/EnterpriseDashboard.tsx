@@ -12,21 +12,33 @@ import { errorMessage, formatDateTime, formatNumber } from "../../../shared/util
 import {
   countAllMeters,
   countCriticalAlerts,
-  countZones,
-  getAverageDailyByZone,
   getRecentCriticalAlerts,
 } from "../services/dashboardService";
 import ZoneMap from "../components/ZoneMap";
+import { getDashboardConsumption, getDashboardZones, getOpenCriticalCounts } from "../services/zoneMapService";
+import { refreshZones, useZoneRevision } from "../services/zoneRefresh";
 
 const CHART_DAYS = 30;
 const RECENT_ALERTS = 5;
 
 export default function EnterpriseDashboard() {
-  const zones = useApi(countZones, "ent-dash-zones");
-  const meters = useApi(countAllMeters, "ent-dash-meters");
-  const critical = useApi(countCriticalAlerts, "ent-dash-critical");
-  const average = useApi((s) => getAverageDailyByZone(CHART_DAYS, s), `ent-dash-average:${CHART_DAYS}`);
-  const recent = useApi((s) => getRecentCriticalAlerts(RECENT_ALERTS, s), `ent-dash-recent:${RECENT_ALERTS}`);
+  const revision = useZoneRevision();
+  const zones = useApi(async (signal) => ({ revision, zones: await getDashboardZones(signal) }), `zones:${revision}`);
+  const metres = useApi(countAllMeters, `meters:${revision}`);
+  const critical = useApi(countCriticalAlerts, `critical:${revision}`);
+  const recent = useApi((signal) => getRecentCriticalAlerts(RECENT_ALERTS, signal), `recent:${revision}`);
+  const snapshot = zones.data;
+  const consumption = useApi(
+    (signal) => getDashboardConsumption(snapshot?.zones ?? [], CHART_DAYS, signal),
+    snapshot ? `consumption:${snapshot.revision}` : null,
+  );
+  const openCritical = useApi(
+    getOpenCriticalCounts,
+    snapshot?.zones.some((zone) => zone.status === "Active") ? `open-critical:${snapshot.revision}` : null,
+  );
+  const chartError = zones.error || consumption.error;
+  const failedConsumption = consumption.data?.unavailable.size ?? 0;
+  const chart = consumption.data?.chart ?? [];
 
   return (
     <div className="page">
@@ -37,14 +49,14 @@ export default function EnterpriseDashboard() {
           label="Total zones"
           icon={<Layers size={18} />}
           loading={zones.loading}
-          value={zones.error ? "—" : formatNumber(zones.data ?? 0, 0)}
+          value={snapshot ? formatNumber(snapshot.zones.length, 0) : "—"}
           link={{ to: "/enterprise/zones", label: "Zones" }}
         />
         <StatCard
           label="Total meters"
           icon={<Zap size={18} />}
-          loading={meters.loading}
-          value={meters.error ? "—" : formatNumber(meters.data ?? 0, 0)}
+          loading={metres.loading}
+          value={metres.error ? "—" : formatNumber(metres.data ?? 0, 0)}
           hint="Across all zones"
           link={{ to: "/enterprise/meters", label: "Meters" }}
         />
@@ -58,17 +70,17 @@ export default function EnterpriseDashboard() {
           link={{ to: "/enterprise/alerts", label: "Alerts" }}
         />
       </div>
-      <ZoneMap />
+      <ZoneMap zones={zones} consumption={consumption} alerts={openCritical} onRefresh={refreshZones} />
       <div className="grid grid--2">
         <ChartCard
           title="Average consumption per zone"
-          subtitle={`kWh per day, last ${CHART_DAYS} days`}
-          loading={average.loading}
-          error={average.error ? errorMessage(average.error) : undefined}
-          empty={(average.data ?? []).length === 0}
+          subtitle={`kWh per day, last ${CHART_DAYS} days${failedConsumption && chart.length ? " · Some zones unavailable" : ""}`}
+          loading={zones.loading || consumption.loading}
+          error={chartError ? errorMessage(chartError) : failedConsumption && !chart.length ? "Consumption is unavailable." : undefined}
+          empty={chart.length === 0}
         >
           <ConsumptionChart
-            data={average.data ?? []}
+            data={chart}
             xKey="zone"
             series={[{ key: "kwh", name: "Average per day" }]}
             type="bar"

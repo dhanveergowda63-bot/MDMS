@@ -13,7 +13,9 @@ public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
     BarChartViewModel MetersPerZone,
     IReadOnlyList<AlertDto> RecentCritical,
-    IReadOnlyList<ZoneDto> Zones);
+    IReadOnlyList<ZoneDto> Zones,
+    ZoneMapViewModel ZoneMap,
+    string? RecentCriticalError);
 
 public sealed record ZonesViewModel(PagedResult<ZoneDto> Zones, string? Search, string? Status, string? Sort);
 

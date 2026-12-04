@@ -17,4 +17,10 @@ public sealed class AlertsApiClient(HttpClient http, ILogger<AlertsApiClient> lo
 
     public async Task<int> CountAsync(int? zoneId = null, string? severity = null, bool? unresolved = null, CancellationToken ct = default) =>
         (await ListAsync(new AlertListQuery { PageSize = 1, ZoneId = zoneId, Severity = severity, Unresolved = unresolved }, ct)).TotalCount;
+
+    public Task<IReadOnlyList<AlertDto>> OpenCriticalAsync(CancellationToken ct) =>
+        ReadAllAsync(page => ListAsync(new AlertListQuery
+        {
+            Severity = "Critical", Unresolved = true, Page = page, PageSize = 100
+        }, ct), ct);
 }

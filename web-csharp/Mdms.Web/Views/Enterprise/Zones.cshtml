@@ -5,6 +5,8 @@
 }
 <partial name="_PageHeader" model='("Zone Management", "Every zone, its admin and size")' />
 
+<div class="row no-print"><a class="btn btn--primary" href="/enterprise/zones/new">Add zone</a></div>
+
 <section class="card">
     <form method="get" class="filters">
         <partial name="_Search" model='(Model.Search, "Zone name, location or PIN")' />
@@ -18,24 +20,27 @@
     }
     else
     {
+        <partial name="_BulkStatus" model='"/enterprise/zones"' />
         <div class="table-wrap">
             <table class="table">
                 <caption class="sr-only">Zones</caption>
                 <thead>
                     <tr>
+                        <th scope="col"><input type="checkbox" data-select-page aria-label="Select zones on this page" /></th>
                         <partial name="_SortHeader" model='("Zone", "name", Model.Sort)' />
                         <th scope="col">Location</th>
                         <th scope="col">PIN</th>
                         <th scope="col">Admin</th>
                         <partial name="_SortHeader" model='("Meters", "totalMeters", Model.Sort)' />
                         <th scope="col" class="num">Users</th>
-                        <th scope="col">Status</th>
+                        <th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var z in list.Items)
                     {
                         <tr>
+                            <td><input type="checkbox" form="status-selection" name="ids" value="@z.Id" aria-label="Select @z.Name" /></td>
                             <td><a class="link" href="/enterprise/zones/@z.Id"><strong>@z.Name</strong></a></td>
                             <td>@z.Location</td>
                             <td class="mono">@z.Pincode</td>
@@ -43,6 +48,7 @@
                             <td class="num">@z.TotalMeters</td>
                             <td class="num">@z.TotalUsers</td>
                             <td><partial name="_StatusBadge" model="z.Status" /></td>
+                            <td><partial name="_ManagementActions" model='("/enterprise/zones", z.Id, z.Name, z.Status, true)' /></td>
                         </tr>
                     }
                 </tbody>

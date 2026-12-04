@@ -14,6 +14,7 @@ public sealed class LoginViewModel
     public string Password { get; set; } = string.Empty;
 
     public string? ReturnUrl { get; set; }
+    public bool RememberMe { get; set; }
 }
 
 public sealed class ForgotPasswordViewModel
@@ -28,6 +29,7 @@ public sealed class ResetPasswordViewModel : IValidatableObject
     public string Token { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "New password is required")]
+    [MaxLength(128)]
     [DataType(DataType.Password)]
     public string Password { get; set; } = string.Empty;
 

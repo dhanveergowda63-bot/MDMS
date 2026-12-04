@@ -14,4 +14,10 @@ public sealed class NotificationsApiClient(HttpClient http, ILogger<Notification
     /// <summary>Counted by the API; nothing else is downloaded.</summary>
     public async Task<int> UnreadCountAsync(int userId, CancellationToken ct = default) =>
         (await ListAsync(new NotificationListQuery { UserId = userId, Unread = true, PageSize = 1 }, ct)).TotalCount;
+
+    public Task MarkReadAsync(int id, CancellationToken ct) =>
+        PostAsync($"api/v1/notifications/{id}/read", new { }, ct);
+
+    public Task<UpdatedCount> MarkAllReadAsync(int userId, CancellationToken ct) =>
+        PostAsync<UpdatedCount>($"api/v1/notifications/read-all?userId={userId}", new { }, ct);
 }

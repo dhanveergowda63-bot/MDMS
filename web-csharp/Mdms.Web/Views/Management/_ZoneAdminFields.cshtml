@@ -1,0 +1,7 @@
+@model Mdms.Contracts.Zones.CreateZoneRequest
+<h2 class="card__title">Zone administrator</h2>
+<div class="form-grid">
+    <label class="field"><span class="field__label">Admin name</span><input asp-for="AdminName" class="field__input" autocomplete="name" /><span asp-validation-for="AdminName" class="field__error"></span></label>
+    <label class="field"><span class="field__label">Admin email</span><input asp-for="AdminEmail" class="field__input" type="email" autocomplete="email" /><span asp-validation-for="AdminEmail" class="field__error"></span></label>
+    <label class="field"><span class="field__label">Admin phone</span><input asp-for="AdminPhone" class="field__input" type="tel" autocomplete="tel" /><span asp-validation-for="AdminPhone" class="field__error"></span></label>
+</div>

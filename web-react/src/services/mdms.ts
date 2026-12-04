@@ -218,12 +218,15 @@ export const meterLastDate = (meter: Meter) => (meter.lastReadingAt ? istDate(me
 // first mount) would fail every other caller waiting on the same promise.
 let latestDate: Promise<string> | null = null;
 
+export async function findLatestReadingDay(signal?: AbortSignal): Promise<string | null> {
+  const meters = await getJson<PagedResult<MeterDto>>("/meters", { sort: "-lastReadingAt", pageSize: 1 }, signal);
+  const last = meters.items[0]?.lastReadingAt;
+  return last ? istDate(last) : null;
+}
+
 export function getLatestDataDate(): Promise<string> {
-  latestDate ??= getJson<PagedResult<MeterDto>>("/meters", { sort: "-lastReadingAt", pageSize: 1 })
-    .then((res) => {
-      const last = res.items[0]?.lastReadingAt;
-      return last ? istDate(last) : new Date().toISOString().slice(0, 10);
-    })
+  latestDate ??= findLatestReadingDay()
+    .then((date) => date ?? new Date().toISOString().slice(0, 10))
     .catch((error: unknown) => {
       latestDate = null;
       throw error;

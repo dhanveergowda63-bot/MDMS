@@ -14,7 +14,25 @@ public sealed class ZonesApiClient(HttpClient http, ILogger<ZonesApiClient> logg
     public Task<ZoneDto> GetAsync(int id, CancellationToken ct = default) =>
         GetAsync<ZoneDto>($"api/v1/zones/{id}", null, ct);
 
-    /// <summary>Every zone (there are only a few), for dropdowns and comparisons.</summary>
-    public async Task<IReadOnlyList<ZoneDto>> AllAsync(CancellationToken ct = default) =>
-        (await ListAsync(new ZoneListQuery { PageSize = 100, Sort = "name" }, ct)).Items;
+    /// <summary>Every zone, for dropdowns, dashboard markers and comparisons.</summary>
+    public Task<IReadOnlyList<ZoneDto>> AllAsync(CancellationToken ct = default) =>
+        ReadAllAsync(page => ListAsync(new ZoneListQuery { Page = page, PageSize = 100, Sort = "name" }, ct), ct);
+
+    public Task<ZoneDto> CreateAsync(CreateZoneRequest request, CancellationToken ct) =>
+        PostAsync<ZoneDto>("api/v1/zones", request, ct);
+
+    public Task<ZoneDto> UpdateAsync(int id, ZoneDetailsRequest request, CancellationToken ct) =>
+        PutAsync<ZoneDto>($"api/v1/zones/{id}", request, ct);
+
+    public Task DeleteAsync(int id, CancellationToken ct) => DeleteAsync($"api/v1/zones/{id}", ct);
+
+    public Task<ZoneImpactDto> ImpactAsync(int id, CancellationToken ct) =>
+        GetAsync<ZoneImpactDto>($"api/v1/zones/{id}/impact", null, ct);
+
+    public Task<UpdatedCount> SetStatusAsync(List<int> ids, string status, CancellationToken ct) =>
+        PostAsync<UpdatedCount>("api/v1/zones/status", new ChangeZoneStatusRequest { ZoneIds = ids, Status = status }, ct);
+
+    public Task<IReadOnlyList<Mdms.Contracts.Consumption.ZoneDailyConsumptionDto>> ConsumptionAsync(int id, DateOnly from, DateOnly to, CancellationToken ct) =>
+        GetAsync<IReadOnlyList<Mdms.Contracts.Consumption.ZoneDailyConsumptionDto>>(
+            $"api/v1/zones/{id}/consumption", new QueryParams().Add("from", from).Add("to", to), ct);
 }
