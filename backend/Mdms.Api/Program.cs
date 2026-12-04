@@ -1,3 +1,4 @@
+using Mdms.Messaging;
 using Mdms.Api.Features.Alerts;
 using Mdms.Api.Features.AuditLogs;
 using Mdms.Api.Features.Auth;
@@ -24,6 +25,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
+// Email is optional on a teammate's machine: without Email:Password the API still
+// starts, and only the forgot/reset endpoints answer 503.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Password"]))
+    builder.Services.AddMdmsMessaging(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
 builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();

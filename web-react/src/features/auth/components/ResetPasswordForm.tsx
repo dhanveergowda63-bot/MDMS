@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import PasswordField from "../../../shared/components/forms/PasswordField";
 import {
   ResetLinkError,
+  WeakPasswordError,
   resetPassword,
 } from "../services/passwordResetService";
 import { passwordRules, validateReset } from "../utils/validation";
@@ -53,6 +54,8 @@ export default function ResetPasswordForm({
       setSaving(false);
       // The link expired or was used while the form was open.
       if (err instanceof ResetLinkError) onLinkProblem(err.problem);
+      // The API has rules the browser can't check (common passwords, email name).
+      else if (err instanceof WeakPasswordError) setErrors({ password: err.message });
       else setFailed(true);
     }
   };

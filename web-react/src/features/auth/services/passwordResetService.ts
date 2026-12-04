@@ -1,8 +1,7 @@
+import { isAxiosError } from "axios";
+import API from "../../../services/http";
+import { V1 } from "../../../services/api";
 import type { ResetLinkProblem, ResetTokenStatus } from "../types/auth";
-
-// TEMPORARY: these three functions pretend to be the .NET API until its
-// endpoints exist. Later only the inside of each function changes to a real
-// request. The pages that call them stay exactly the same.
 
 // Thrown when a reset link can't be used, so the page can say why.
 export class ResetLinkError extends Error {
@@ -15,47 +14,44 @@ export class ResetLinkError extends Error {
   }
 }
 
-// Waits a little, like a real network request. Stops early if cancelled.
-function fakeDelay(signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, 600);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(new DOMException("Aborted", "AbortError"));
-    });
-  });
+// Thrown when the API rejects the new password (e.g. too common, contains the email name).
+export class WeakPasswordError extends Error {
+  readonly messages: string[];
+
+  constructor(messages: string[]) {
+    super(messages.join(" "));
+    this.name = "WeakPasswordError";
+    this.messages = messages;
+  }
 }
 
-// Will be: POST /api/auth/forgot-password  { email }  ->  204 No Content.
-// The server answers the same way whether or not the email exists.
+const isLinkProblem = (s: unknown): s is ResetLinkProblem => s === "expired" || s === "used" || s === "invalid";
+
+// POST /api/v1/auth/forgot-password -> 204, the same whether or not the email exists.
 export async function requestPasswordReset(email: string): Promise<void> {
-  await fakeDelay();
-  console.info(`[fake API] reset link requested for ${email}`);
+  await API.post(`${V1}/auth/forgot-password`, { email });
 }
 
-// Will be: GET /api/auth/reset-password/{token}  ->  { status }.
-// Demo tokens until then: "expired-demo" and "used-demo".
-// Anything shorter than 8 characters is invalid; anything else is valid.
-export async function checkResetToken(
-  token: string,
-  signal?: AbortSignal,
-): Promise<ResetTokenStatus> {
-  await fakeDelay(signal);
-  if (token === "expired-demo") return "expired";
-  if (token === "used-demo") return "used";
-  if (token.length < 8) return "invalid";
-  return "valid";
-}
-
-// Will be: POST /api/auth/reset-password  { token, newPassword }  ->  204,
-// or 400 { status } when the link is expired, used or invalid.
-export async function resetPassword(
-  token: string,
-  newPassword: string,
-): Promise<void> {
-  const status = await checkResetToken(token);
-  if (status !== "valid") throw new ResetLinkError(status);
-  console.info(
-    `[fake API] new password saved (${newPassword.length} characters)`,
+// GET /api/v1/auth/reset-password/{token} -> { status }
+export async function checkResetToken(token: string, signal?: AbortSignal): Promise<ResetTokenStatus> {
+  const { data } = await API.get<{ status: ResetTokenStatus }>(
+    `${V1}/auth/reset-password/${encodeURIComponent(token)}`,
+    { signal },
   );
+  return data.status;
+}
+
+// POST /api/v1/auth/reset-password -> 204, or 400 with linkStatus when the link expired or was used.
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  try {
+    await API.post(`${V1}/auth/reset-password`, { token, newPassword });
+  } catch (err) {
+    const data = isAxiosError(err)
+      ? (err.response?.data as { linkStatus?: unknown; errors?: Record<string, string[]> } | undefined)
+      : undefined;
+    if (isLinkProblem(data?.linkStatus)) throw new ResetLinkError(data.linkStatus);
+    const passwordErrors = data?.errors?.NewPassword ?? data?.errors?.newPassword;
+    if (passwordErrors?.length) throw new WeakPasswordError(passwordErrors);
+    throw err;
+  }
 }

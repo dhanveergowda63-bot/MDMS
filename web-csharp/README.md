@@ -86,4 +86,3 @@ Every save also writes an "Edit" entry to the audit log, with the user who saved
 ## Not done yet (waiting for the API)
 
 - **Consumption charts from readings**: there is no readings endpoint yet. The customer pages use the daily rows of each bill; zone and enterprise reports use counts.
-- **Forgot/reset password emails**: the screens are ready; sending needs the API endpoints that use `Mdms.Messaging`.

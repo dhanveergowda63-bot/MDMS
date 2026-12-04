@@ -73,30 +73,75 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
     [HttpGet("/forgot-password")]
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
-    [HttpPost("/forgot-password")]
-    [ValidateAntiForgeryToken]
-    public IActionResult ForgotPassword(ForgotPasswordViewModel model)
-    {
-        if (!ModelState.IsValid) return View(model);
-        // The reset email is sent by the API (Mdms.Messaging) once its endpoint exists.
-        // The next screen looks the same whether or not the email exists.
-        return RedirectToAction(nameof(CheckEmail), new { email = model.Email.Trim() });
-    }
 
     [HttpGet("/check-email")]
     public IActionResult CheckEmail(string? email) => View(model: email ?? "your email");
 
+    [HttpPost("/forgot-password")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return View(model);
+        try
+        {
+            await auth.RequestResetAsync(model.Email.Trim(), ct);
+        }
+        catch (ApiRateLimitedException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(model);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 503)
+        {
+            ModelState.AddModelError(string.Empty, "Password reset email is not available right now. Please try again later.");
+            return View(model);
+        }
+        // The next screen looks the same whether or not the email exists.
+        return RedirectToAction(nameof(CheckEmail), new { email = model.Email.Trim() });
+    }
+
     [HttpGet("/reset-password/{token}")]
-    public IActionResult ResetPassword(string token) => View(new ResetPasswordViewModel { Token = token });
+    public async Task<IActionResult> ResetPassword(string token, CancellationToken ct)
+    {
+        string status = await auth.CheckResetLinkAsync(token, ct);
+        if (status != "valid") return View("ResetLinkProblem", LinkMessage(status));
+        return View(new ResetPasswordViewModel { Token = token });
+    }
 
     [HttpPost("/reset-password/{token}")]
     [ValidateAntiForgeryToken]
-    public IActionResult ResetPassword(string token, ResetPasswordViewModel model)
+    public async Task<IActionResult> ResetPassword(string token, ResetPasswordViewModel model, CancellationToken ct)
     {
         model.Token = token;
         if (!ModelState.IsValid) return View(model);
-        return RedirectToAction(nameof(PasswordUpdated));
+        try
+        {
+            await auth.ResetPasswordAsync(token, model.Password, ct);
+            return RedirectToAction(nameof(PasswordUpdated));
+        }
+        catch (ApiValidationException ex) when (ex.Errors.ContainsKey("Token"))
+        {
+            // The link expired or was used while the form was open.
+            return View("ResetLinkProblem", ex.Errors["Token"].FirstOrDefault() ?? LinkMessage("invalid"));
+        }
+        catch (ApiValidationException ex)
+        {
+            foreach (string message in ex.Errors.Values.SelectMany(m => m)) ModelState.AddModelError(nameof(model.Password), message);
+            return View(model);
+        }
+        catch (ApiRateLimitedException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(model);
+        }
     }
+
+    private static string LinkMessage(string status) => status switch
+    {
+        "expired" => "This reset link has expired. Please request a new one.",
+        "used" => "This reset link has already been used. Please request a new one.",
+        _ => "This reset link is not valid. Please request a new one.",
+    };
 
     [HttpGet("/password-updated")]
     public IActionResult PasswordUpdated() => View();
