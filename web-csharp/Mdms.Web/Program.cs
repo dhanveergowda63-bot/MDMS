@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// PDF downloads (bills, zone report, audit log). Free for this project under the Community licence.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 // Razor views + controllers. API failures become friendly error pages (ApiExceptionFilter).
 builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiExceptionFilter>());
 
