@@ -38,6 +38,8 @@ Mdms.Web/
   ViewComponents/       NotificationBell (the header bell with the real unread count)
   Services/ApiClient/   typed HttpClients: Auth, Profile (/me), Zones, Meters, Users, Bills, Alerts, Notifications, AuditLogs, Settings; BearerTokenHandler
   Infrastructure/       sign-in (Auth/) and ApiExceptionFilter (API errors -> friendly pages)
+  Services/Pdf/         PdfReports: bill, zone consumption and audit-log PDFs (QuestPDF)
+  Services/Export/      CsvFile (BOM, formula-injection guard) and ExportTables (columns of each CSV export)
   Ui/                   formatting (₹, kWh, India dates), URL state, status colours, icons, menus, charts
   Options/              ApiSettings
   wwwroot/css, js       one stylesheet (light/dark themes, print), one small script
@@ -82,6 +84,42 @@ These forms save through the API (PUT). Field errors from the API (400) show und
 | Profile → Notifications | `GET` / `PUT /api/v1/me/notification-preferences` |
 
 Every save also writes an "Edit" entry to the audit log, with the user who saved it.
+
+## Downloads: PDF and CSV
+
+All the data comes through the typed API clients, so the API's role and zone checks still apply. The controllers only lay the data out.
+
+| Download | Route | Who |
+|---|---|---|
+| Bill PDF: the bill values and its stored daily rows (no tariff maths here) | `/user/bills/{id}/pdf` | customer, own bills only |
+| Zone consumption PDF for a chosen period (at most 366 days) | `/zone/reports/pdf?from=&to=` | zone admin, own zone |
+| Audit log PDF (up to 2,000 entries) | `/enterprise/audit-logs/pdf` + the page's filters | enterprise |
+| Meters CSV | `/zone/meters/export.csv`, `/enterprise/meters/export.csv` | zone admin (own zone), enterprise |
+| Customers / users CSV | `/zone/users/export.csv`, `/enterprise/users/export.csv` | zone admin (own zone), enterprise |
+| Audit log CSV | `/enterprise/audit-logs/export.csv` | enterprise |
+
+- **PDF header.** Every PDF starts with the title, the period, the zone/meter context and the time it was generated (IST). QuestPDF runs under its Community licence, set in `Program.cs`.
+- **CSV contents.** The Export CSV buttons pass on the search, filters and sort that are in the address. The controller pages through every result, 100 rows per API call.
+- **CSV safety.** A text cell starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet does not run it as a formula. That is why phone numbers show as `'+91 …`; the CSV import removes that quote again.
+- **CSV format.** Files are UTF-8 with a BOM, so Excel shows ₹ and names correctly, and are named like `MDMS-meters-2026-12-05.csv`.
+
+### Manual check: a customer cannot download someone else's bill
+
+1. Log in as customer A, open **Bills**, open a bill and click **Download PDF**. Note the bill id in the address (`/user/bills/48`).
+2. Log out and log in as customer B. Open `/user/bills/48/pdf`. You get the **404** page, not a PDF. `/user/bills/48` is a 404 too.
+3. Log in as a zone admin and open the same address. You get **Access denied**, because only customers have the `/user` pages.
+4. The API refuses it as well: `GET /api/v1/bills/48` with customer B's token answers `404`.
+
+## CSV import (zone admin)
+
+**Meter Management → Import CSV** (or **User Management → Import CSV**) opens `/zone/import`:
+
+1. **Upload.** Choose a `.csv` file. **Template** downloads the right header line with an example row.
+2. **Preview.** Every row is shown with its problems, and nothing is saved yet. If any row has an error there is no import button; **Download error report** gives a CSV with the line, column, value and message of each error.
+3. **Import.** The confirm button sends the same file again. The API checks it once more and saves all rows in one transaction, or none.
+4. **Result.** The page shows how many rows were imported.
+
+The rules and the all-or-nothing behaviour are described in the main README, under "CSV import".
 
 ## Not done yet (waiting for the API)
 

@@ -14,6 +14,22 @@
 
 <partial name="_StatCards" model="Model.Cards" />
 
+<section class="card no-print">
+    <h2 class="card__title">Consumption report (PDF)</h2>
+    <form method="get" action="/zone/reports/pdf" class="filters">
+        <label class="field field--compact">
+            <span class="field__label">From</span>
+            <input class="field__input" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required />
+        </label>
+        <label class="field field--compact">
+            <span class="field__label">To</span>
+            <input class="field__input" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required />
+        </label>
+        <button type="submit" class="btn btn--primary">@Icons.Svg("download", 16) Download PDF</button>
+    </form>
+    <p class="note">Daily consumption of zone @Model.ZoneName, at most 366 days. Defaults to the month of the latest reading.</p>
+</section>
+
 <div class="grid grid--1-2">
     <partial name="_Donut" model="Model.MeterStatus" />
     <partial name="_BarChart" model="Model.MetersByTariff" />

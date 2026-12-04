@@ -12,8 +12,9 @@
         <p class="page-header__subtitle">Bill #@b.Id · @b.CustomerName · generated on @Format.Date(b.GeneratedOn)</p>
     </div>
     <div class="page-header__actions no-print">
-        @* Print opens the browser's print dialog; "Save as PDF" there downloads the bill. Print CSS hides the menus. *@
-        <button type="button" class="btn btn--secondary" data-print>@Icons.Svg("printer", 16) Print / Save as PDF</button>
+        <a class="btn btn--secondary" href="/user/bills/@b.Id/pdf">@Icons.Svg("download", 16) Download PDF</a>
+        @* Print opens the browser's print dialog. Print CSS hides the menus. *@
+        <button type="button" class="btn btn--secondary" data-print>@Icons.Svg("printer", 16) Print</button>
         @if (b.Status != "Paid")
         {
             <button type="button" class="btn btn--primary" disabled title="Payments come in a later phase">Pay now</button>

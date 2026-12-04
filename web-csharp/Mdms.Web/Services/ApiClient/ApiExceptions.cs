@@ -21,6 +21,12 @@ public sealed class ApiValidationException(IReadOnlyDictionary<string, string[]>
 /// <summary>409 on a save, e.g. the email is already used by another account.</summary>
 public sealed class ApiConflictException(string detail) : ApiException(409, detail);
 
+/// <summary>422: the API understood the request but refused it; Body is the JSON it explained that with.</summary>
+public sealed class ApiUnprocessableException(string body) : ApiException(422, "The MDMS API refused the request.")
+{
+    public string Body { get; } = body;
+}
+
 /// <summary>401: no token, or it expired. The user has to log in again.</summary>
 public sealed class ApiUnauthorizedException() : ApiException(401, "The MDMS API needs you to log in again.");
 

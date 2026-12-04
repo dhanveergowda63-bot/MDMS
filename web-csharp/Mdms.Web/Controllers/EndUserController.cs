@@ -3,6 +3,7 @@ using Mdms.Contracts.Meters;
 using Mdms.Contracts.Notifications;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
+using Mdms.Web.Services.Pdf;
 using Mdms.Web.Ui;
 using Mdms.Web.ViewModels.EndUser;
 using Mdms.Web.ViewModels.Shared;
@@ -21,7 +22,8 @@ public sealed class EndUserController(
     UsersApiClient users,
     MetersApiClient meters,
     BillsApiClient bills,
-    NotificationsApiClient notifications) : Controller
+    NotificationsApiClient notifications,
+    TimeProvider clock) : Controller
 {
     private const int PageSize = 10;
 
@@ -90,6 +92,20 @@ public sealed class EndUserController(
             new("Status", b.Status, null, Status.Tone(b.Status), "shield"),
         };
         return View(new BillDetailsViewModel(details, cards));
+    }
+
+    /// <summary>
+    /// The bill as a PDF. Same rule as the page: the API only returns the caller's own bills, and a bill
+    /// of another customer is answered with 404 here as well.
+    /// </summary>
+    [HttpGet("bills/{id:int:min(1)}/pdf")]
+    public async Task<IActionResult> BillPdf(int id, CancellationToken ct)
+    {
+        BillDetailsDto details = await bills.GetAsync(id, ct);
+        if (details.Bill.CustomerId != User.Id()) return NotFound();
+
+        return File(PdfReports.Bill(details, clock.GetUtcNow()), "application/pdf",
+            $"MDMS-bill-{details.Bill.Id}-{details.Bill.Month:yyyy-MM}.pdf");
     }
 
     /// <summary>Daily readings of one month, taken from that month's bill rows.</summary>
