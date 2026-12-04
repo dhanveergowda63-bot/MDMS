@@ -3,9 +3,10 @@ import type { ChangeEvent, FormEvent } from "react";
 import Modal from "../../../shared/components/feedback/Modal";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/forms/Input";
-import Select from "../../../shared/components/forms/Select";
-import { useApi } from "../../../shared/hooks/useApi";
-import { getZoneAdmins } from "../services/adminService";
+import { useToast } from "../../../shared/components/feedback/toast-context";
+import { apiFieldErrors } from "../../../services/api";
+import { errorMessage } from "../../../shared/utils/format";
+import { createZone, updateZone } from "../services/zoneService";
 import { emptyZoneForm, validateZone } from "../utils/zoneValidation";
 import type { ZoneFormErrors, ZoneFormValues } from "../utils/zoneValidation";
 import type { Zone } from "../../../shared/types/models";
@@ -14,43 +15,75 @@ const FORM_ID = "zone-form";
 
 interface ZoneFormProps {
   zone: Zone | null;
-  onValid: (values: ZoneFormValues) => void;
+  onSaving: (saving: boolean) => void;
+  onSaved: () => void;
 }
 
-function ZoneForm({ zone, onValid }: ZoneFormProps) {
+function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
+  const { showToast } = useToast();
+  const creating = zone === null;
   const [values, setValues] = useState<ZoneFormValues>(
     zone
       ? {
+          ...emptyZoneForm,
           name: zone.name,
-          adminId: zone.adminId,
           location: zone.location,
           pincode: zone.pincode,
           description: zone.description,
+          latitude: zone.latitude?.toString() ?? "",
+          longitude: zone.longitude?.toString() ?? "",
         }
       : emptyZoneForm,
   );
   const [errors, setErrors] = useState<ZoneFormErrors>({});
-  const admins = useApi(getZoneAdmins, "zone-admins");
 
   const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setValues((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const found = validateZone(values);
+    const found = validateZone(values, creating);
     setErrors(found);
-    if (Object.keys(found).length === 0) onValid(values);
-  };
+    if (Object.keys(found).length > 0) return;
 
-  const adminOptions = (admins.data ?? []).map((a) => ({
-    value: a.id,
-    label: a.name,
-  }));
+    const details = {
+      name: values.name.trim(),
+      location: values.location.trim(),
+      pincode: values.pincode.trim(),
+      description: values.description.trim(),
+      latitude: Number(values.latitude),
+      longitude: Number(values.longitude),
+    };
+    onSaving(true);
+    try {
+      const saved = creating
+        ? await createZone({
+            ...details,
+            adminName: values.adminName.trim(),
+            adminEmail: values.adminEmail.trim(),
+            adminPhone: values.adminPhone.trim(),
+          })
+        : await updateZone(zone.id, details);
+      showToast(
+        creating
+          ? `Zone ${saved.name} added. ${saved.adminName} gets an email to set a password.`
+          : `Zone ${saved.name} saved.`,
+        "success",
+      );
+      onSaved();
+    } catch (error) {
+      // 400: show each message under its field; 409: name or email taken.
+      const fieldErrors = apiFieldErrors(error);
+      if (fieldErrors) setErrors(fieldErrors as ZoneFormErrors);
+      else showToast(errorMessage(error), "error");
+      onSaving(false);
+    }
+  };
 
   return (
     <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
@@ -61,31 +94,44 @@ function ZoneForm({ zone, onValid }: ZoneFormProps) {
         onChange={handleChange}
         error={errors.name}
       />
-      <Select
-        label="Zone admin"
-        name="adminId"
-        value={values.adminId}
-        onChange={handleChange}
-        options={adminOptions}
-        placeholder={admins.loading ? "Loading admins…" : "Select an admin"}
-        error={errors.adminId}
-      />
-      <Input
-        label="Location"
-        name="location"
-        value={values.location}
-        onChange={handleChange}
-        error={errors.location}
-      />
-      <Input
-        label="Pincode"
-        name="pincode"
-        inputMode="numeric"
-        maxLength={6}
-        value={values.pincode}
-        onChange={handleChange}
-        error={errors.pincode}
-      />
+      <div className="form-grid">
+        <Input
+          label="Location"
+          name="location"
+          value={values.location}
+          onChange={handleChange}
+          error={errors.location}
+        />
+        <Input
+          label="Pincode"
+          name="pincode"
+          inputMode="numeric"
+          maxLength={6}
+          value={values.pincode}
+          onChange={handleChange}
+          error={errors.pincode}
+        />
+      </div>
+      <div className="form-grid">
+        <Input
+          label="Latitude"
+          name="latitude"
+          inputMode="decimal"
+          placeholder="12.9141"
+          value={values.latitude}
+          onChange={handleChange}
+          error={errors.latitude}
+        />
+        <Input
+          label="Longitude"
+          name="longitude"
+          inputMode="decimal"
+          placeholder="74.8560"
+          value={values.longitude}
+          onChange={handleChange}
+          error={errors.longitude}
+        />
+      </div>
       <div className="field">
         <label htmlFor="zone-description" className="field__label">
           Description
@@ -105,6 +151,50 @@ function ZoneForm({ zone, onValid }: ZoneFormProps) {
           </p>
         )}
       </div>
+
+      {creating ? (
+        <>
+          <Input
+            label="Zone admin name"
+            name="adminName"
+            value={values.adminName}
+            onChange={handleChange}
+            error={errors.adminName}
+            autoComplete="off"
+          />
+          <div className="form-grid">
+            <Input
+              label="Admin email"
+              name="adminEmail"
+              type="email"
+              placeholder="name@example.com"
+              value={values.adminEmail}
+              onChange={handleChange}
+              error={errors.adminEmail}
+              autoComplete="off"
+            />
+            <Input
+              label="Admin phone"
+              name="adminPhone"
+              type="tel"
+              placeholder="+91 9876543210"
+              value={values.adminPhone}
+              onChange={handleChange}
+              error={errors.adminPhone}
+              autoComplete="off"
+            />
+          </div>
+          <p className="field__hint">
+            A zone admin account is created with the zone. The admin sets a
+            password from an email link.
+          </p>
+        </>
+      ) : (
+        <p className="field__hint">
+          Zone admin: <strong>{zone.adminName || "none"}</strong>. Edit the
+          admin's details in User &amp; role management.
+        </p>
+      )}
     </form>
   );
 }
@@ -113,31 +203,55 @@ interface ZoneFormModalProps {
   open: boolean;
   zone: Zone | null; // null = add a new zone
   onClose: () => void;
-  onValid: (values: ZoneFormValues) => void;
+  onSaved: () => void; // reload the list
 }
 
-// Phase 1: validation only. Saving the zone comes in a later phase.
+// POST /zones (with a new zone admin) or PUT /zones/{id}.
 export default function ZoneFormModal({
   open,
   zone,
   onClose,
-  onValid,
+  onSaved,
 }: ZoneFormModalProps) {
+  const [saving, setSaving] = useState(false);
+
+  const close = () => {
+    setSaving(false);
+    onClose();
+  };
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={saving ? () => {} : close}
       title={zone ? `Edit ${zone.name}` : "Add zone"}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={FORM_ID} variant="primary">
-            {zone ? "Save changes" : "Add zone"}
+          <Button onClick={close} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            disabled={saving}
+          >
+            {saving ? "Saving…" : zone ? "Save changes" : "Add zone"}
           </Button>
         </>
       }
     >
-      <ZoneForm key={zone?.id ?? "new"} zone={zone} onValid={onValid} />
+      {open && (
+        <ZoneForm
+          key={zone?.id ?? "new"}
+          zone={zone}
+          onSaving={setSaving}
+          onSaved={() => {
+            onSaved();
+            close();
+          }}
+        />
+      )}
     </Modal>
   );
 }
