@@ -9,8 +9,9 @@ export function useZoneId(): string {
   return zoneId;
 }
 
-export function useCurrentZone() {
+export function useCurrentZone(version = 0) {
   const zoneId = useZoneId();
-  const { data } = useApi((signal) => getZone(zoneId, signal), `zone:${zoneId}`);
-  return { zoneId, zoneName: data?.name ?? "…", zone: data };
+  const { data } = useApi((signal) => getZone(zoneId, signal), `zone:${zoneId}:${version}`);
+  const zone = data?.id === zoneId ? data : undefined;
+  return { zoneId, zoneName: zone?.name ?? "…", zone };
 }

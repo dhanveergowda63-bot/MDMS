@@ -8,7 +8,9 @@ import ChartCard from "../../../shared/components/charts/ChartCard";
 import ConsumptionChart from "../../../shared/components/charts/ConsumptionChart";
 import type { TimeRange } from "../../../shared/components/charts/TimeRangeToggle";
 import { useApi } from "../../../shared/hooks/useApi";
+import { hasCoordinates } from "../../../shared/maps/geography";
 import { errorMessage, formatNumber, formatPercent } from "../../../shared/utils/format";
+import MeterMap from "../components/MeterMap";
 import { useCurrentZone } from "../hooks/useCurrentZone";
 import { countZoneMeters } from "../services/meterService";
 import { countPendingAlerts } from "../services/alertService";
@@ -34,11 +36,12 @@ function usageComparison(days: ZoneDailyConsumption[]) {
 
 export default function ZoneDashboard() {
   const navigate = useNavigate();
-  const { zoneId, zoneName, zone } = useCurrentZone();
+  const [mapVersion, setMapVersion] = useState(0);
+  const { zoneId, zoneName, zone } = useCurrentZone(mapVersion);
   const [range, setRange] = useState<TimeRange>("week");
 
-  const activeMeters = useApi((s) => countZoneMeters(zoneId, "Active", s), `active-meters:${zoneId}`);
-  const pendingAlerts = useApi((s) => countPendingAlerts(zoneId, s), `pending-alerts:${zoneId}`);
+  const activeMeters = useApi((s) => countZoneMeters(zoneId, "Active", s), `active-meters:${zoneId}:${mapVersion}`);
+  const pendingAlerts = useApi((s) => countPendingAlerts(zoneId, s), `pending-alerts:${zoneId}:${mapVersion}`);
   const history = useApi((s) => getLatestZoneConsumption(zoneId, HISTORY_DAYS, s), `zone-history:${zoneId}`);
 
   const days = history.data ?? [];
@@ -96,6 +99,14 @@ export default function ZoneDashboard() {
           link={{ to: "/zone/alerts", label: "Alerts" }}
         />
       </div>
+
+      <MeterMap
+        key={zoneId}
+        zoneId={zoneId}
+        zoneCenter={zone && hasCoordinates(zone) ? zone : undefined}
+        version={mapVersion}
+        onRefresh={() => setMapVersion((version) => version + 1)}
+      />
 
       <ChartCard
         title="Zone consumption"

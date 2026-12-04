@@ -12,18 +12,20 @@ export function useForm<V extends object>(initial: V, validate: (values: V) => F
   const [errors, setErrors] = useState<FormErrors<V>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const setField = <K extends keyof V>(field: K, value: V[K]) => {
-    const next = { ...values, [field]: value };
+  const updateValues = (next: V) => {
     setValues(next);
     if (submitted) setErrors(validate(next));
   };
+  const setField = <K extends keyof V>(field: K, value: V[K]) => updateValues({ ...values, [field]: value });
+  const setFields = (fields: Partial<V>) => updateValues({ ...values, ...fields });
 
-  const handleSubmit = (onValid: (values: V) => void) => (e: FormEvent) => {
+  const handleSubmit = (onValid: (values: V) => void, onInvalid?: () => void) => (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     const found = validate(values);
     setErrors(found);
-    if (!Object.values(found).some(Boolean)) onValid(values);
+    if (Object.values(found).some(Boolean)) onInvalid?.();
+    else onValid(values);
   };
 
   const reset = (next: V = initial) => {
@@ -43,5 +45,5 @@ export function useForm<V extends object>(initial: V, validate: (values: V) => F
       return next;
     });
 
-  return { values, errors, setField, handleSubmit, reset, setServerErrors };
+  return { values, errors, setField, setFields, handleSubmit, reset, setServerErrors };
 }

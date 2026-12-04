@@ -146,8 +146,13 @@ export async function setMeterStatus(meterNumbers: string[], status: "Active" | 
   return res.data.updated;
 }
 
-// PUT /api/v1/meters/{id}: owner, address, tariff and install date; number and zone stay.
-export async function updateMeter(meterNumber: string, body: Omit<MeterCreateRequest, "meterNumber">): Promise<Meter> {
+// Updates replace the coordinate pair. Callers must send the existing pair when editing other fields.
+type MeterUpdateRequest = Omit<MeterCreateRequest, "meterNumber" | "latitude" | "longitude"> & {
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export async function updateMeter(meterNumber: string, body: MeterUpdateRequest): Promise<Meter> {
   const id = await resolveMeterId(meterNumber);
   return mapMeter((await API.put<MeterDto>(`${V1}/meters/${id}`, body)).data);
 }
