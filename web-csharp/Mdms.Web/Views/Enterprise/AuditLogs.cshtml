@@ -5,6 +5,12 @@
 }
 <partial name="_PageHeader" model='("Audit Logs", "Who did what, across all zones")' />
 
+<div class="row no-print">
+    @* Both use the filters and sort currently in the address. *@
+    <a class="btn btn--secondary" href="/enterprise/audit-logs/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
+    <a class="btn btn--secondary" href="/enterprise/audit-logs/pdf@(Context.Request.QueryString)">@Icons.Svg("download", 16) Download PDF</a>
+</div>
+
 <section class="card">
     <form method="get" class="filters">
         <partial name="_Search" model='(Model.Search, "User, action or resource")' />

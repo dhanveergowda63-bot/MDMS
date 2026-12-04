@@ -31,9 +31,10 @@ public sealed class UsersApiClient(HttpClient http, ILogger<UsersApiClient> logg
     public Task<UpdatedCount> SetStatusAsync(List<int> ids, string status, CancellationToken ct) =>
         PostAsync<UpdatedCount>("api/v1/users/status", new ChangeCustomerStatusRequest { UserIds = ids, Status = status }, ct);
 
-    public Task<IReadOnlyList<UserDto>> AllAsync(int? zoneId, string? role, string? status, CancellationToken ct) =>
+    public Task<IReadOnlyList<UserDto>> AllAsync(int? zoneId, string? role, string? status, CancellationToken ct,
+        string? search = null, string sort = "name") =>
         ReadAllAsync(page => ListAsync(new UserListQuery
         {
-            ZoneId = zoneId, Role = role, Status = status, Sort = "name", Page = page, PageSize = 100
+            ZoneId = zoneId, Role = role, Status = status, Search = search, Sort = sort, Page = page, PageSize = 100
         }, ct), ct);
 }
