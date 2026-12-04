@@ -1,0 +1,9 @@
+@model string
+@{
+    ViewData["Title"] = "Reset link problem";
+}
+<div class="auth-icon" aria-hidden="true">@Icons.Svg("mail", 28)</div>
+<h1 class="auth-card__title">This link can't be used</h1>
+<p class="auth-message">@Model</p>
+<a class="btn btn--primary btn--block" href="/forgot-password">Request a new link</a>
+<p class="auth-center"><a class="link" href="/login">Back to Login</a></p>

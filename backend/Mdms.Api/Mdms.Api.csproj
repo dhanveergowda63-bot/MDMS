@@ -17,6 +17,7 @@
     <ProjectReference Include="..\Mdms.Data\Mdms.Data.csproj" />
     <ProjectReference Include="..\Mdms.Security\Mdms.Security.csproj" />
     <ProjectReference Include="..\Mdms.Contracts\Mdms.Contracts.csproj" />
+    <ProjectReference Include="..\Mdms.Messaging\Mdms.Messaging.csproj" />
   </ItemGroup>
 
 </Project>

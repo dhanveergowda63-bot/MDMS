@@ -42,6 +42,12 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
         return await ReadAsync<T>(response, ct);
     }
 
+    /// <summary>POST for endpoints that answer 204 No Content.</summary>
+    protected async Task PostAsync(string path, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Post, path, JsonContent.Create(body, options: Json), ct);
+    }
+
     /// <summary>Sends the request; returns the response only when it succeeded, otherwise throws.</summary>
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
     {
