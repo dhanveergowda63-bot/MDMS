@@ -18,7 +18,7 @@ import { eq } from "../../../services/query";
 import type { ListQuery } from "../../../services/query";
 import { errorMessage } from "../../../shared/utils/format";
 import type { Zone } from "../../../shared/types/models";
-import { getZoneImpact, getZones, setZoneStatus } from "../services/zoneService";
+import { deleteZone, getZoneImpact, getZones, setZoneStatus } from "../services/zoneService";
 import ZoneFormModal from "../components/ZoneFormModal";
 
 const columns: Column<Zone>[] = [
@@ -55,6 +55,7 @@ export default function ZoneManagementPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Zone | null>(null);
   const [toggling, setToggling] = useState<Zone | null>(null);
+  const [deleting, setDeleting] = useState<Zone | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0); // bump to reload the list
 
@@ -98,6 +99,22 @@ export default function ZoneManagementPage() {
     }
   };
 
+  const removeZone = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await deleteZone(deleting.id);
+      showToast(`${deleting.name} deleted.`, "success");
+      setVersion((v) => v + 1);
+      setDeleting(null);
+    } catch (error) {
+      // 409: still has meters or customers
+      showToast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const impactText = () => {
     if (!toggling) return "";
     if (!deactivating) return `${toggling.name} will be marked active.`;
@@ -128,6 +145,12 @@ export default function ZoneManagementPage() {
       label: (zone) => (zone.status === "Active" ? "Deactivate" : "Activate"),
       danger: (zone) => zone.status === "Active",
       onClick: setToggling,
+    },
+    {
+      label: "Delete",
+      danger: true,
+      hidden: (zone) => zone.status !== "Deactivated",
+      onClick: setDeleting,
     },
   ];
 
@@ -196,6 +219,23 @@ export default function ZoneManagementPage() {
         busy={busy}
         onCancel={() => setToggling(null)}
         onConfirm={changeStatus}
+      />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete zone?"
+        message={
+          deleting
+            ? deleting.totalMeters > 0 || deleting.totalUsers > 0
+              ? `${deleting.name} still has ${deleting.totalMeters} meter(s) and ${deleting.totalUsers} customer(s). Only an empty zone can be deleted.`
+              : `${deleting.name}, its settings and its zone admin account will be deleted. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete"
+        danger
+        busy={busy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={removeZone}
       />
     </div>
   );
