@@ -7,7 +7,7 @@ namespace Mdms.Contracts.Meters;
 /// 201 with the MeterDto; 400 with field errors; 409 when the meter number is taken.
 /// The zone is the owner's zone, never taken from the request.
 /// </summary>
-public sealed class CreateMeterRequest
+public sealed class CreateMeterRequest : IValidatableObject
 {
     // "M-1234": same rule as the React form.
     [Required, MaxLength(20)]
@@ -28,4 +28,14 @@ public sealed class CreateMeterRequest
     // Not in the future: checked in the endpoint (needs today's date in India time).
     [Required]
     public DateOnly? InstalledOn { get; set; }
+
+    // Optional (CSV import and older meters have none), but both or neither.
+    [Range(-90.0, 90.0)]
+    public decimal? Latitude { get; set; }
+
+    [Range(-180.0, 180.0)]
+    public decimal? Longitude { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        MeterCoordinates.Validate(Latitude, Longitude);
 }
