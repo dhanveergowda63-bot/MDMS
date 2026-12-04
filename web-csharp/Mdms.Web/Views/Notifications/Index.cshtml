@@ -1,0 +1,55 @@
+@model Mdms.Web.ViewModels.Notifications.NotificationsPageViewModel
+@{
+    ViewData["Title"] = "Notifications";
+    var list = Model.Notifications;
+}
+<partial name="_PageHeader" model='("Notifications", "Everything MDMS has sent you, newest first.")' />
+
+<section class="card">
+    <div class="notifications-toolbar">
+        <nav class="tabs" aria-label="Show notifications">
+            <a class="tabs__tab @(Model.UnreadOnly ? "" : "tabs__tab--active")" href="/notifications" aria-current="@(Model.UnreadOnly ? null : "page")">All</a>
+            <a class="tabs__tab @(Model.UnreadOnly ? "tabs__tab--active" : "")" href="/notifications?show=unread" aria-current="@(Model.UnreadOnly ? "page" : null)">
+                Unread @(Model.UnreadCount > 0 ? $"({Model.UnreadCount})" : "")
+            </a>
+        </nav>
+        @if (Model.UnreadCount > 0)
+        {
+            <form method="post" action="/notifications/read-all" asp-antiforgery="true">
+                <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                <button type="submit" class="btn btn--secondary btn--sm" data-busy-text="Marking…">Mark all as read</button>
+            </form>
+        }
+    </div>
+
+    @if (list.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='Model.UnreadOnly
+            ? new EmptyStateViewModel("You are all caught up", "You have no unread notifications.", "bell")
+            : new EmptyStateViewModel("No notifications yet", "Your notifications will appear here.", "bell")' />
+    }
+    else
+    {
+        <ul class="notifications">
+            @foreach (var n in list.Items)
+            {
+                <li class="notification @(n.Read ? "" : "notification--unread")">
+                    <span class="notification__icon" aria-hidden="true">@Icons.Svg(n.Type.Contains("Payment") ? "receipt" : n.Type == "Maintenance" ? "wrench" : "bell")</span>
+                    <div class="notification__body">
+                        <p class="notification__title">@n.Title @if (!n.Read) { <span class="sr-only">(unread)</span> }</p>
+                        <p class="notification__message">@n.Message</p>
+                        <p class="notification__meta">@n.Type · @Format.DateTime(n.CreatedAt)</p>
+                    </div>
+                    @if (!n.Read)
+                    {
+                        <form method="post" action="/notifications/@n.Id/read" asp-antiforgery="true" class="notification__action">
+                            <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                            <button type="submit" class="btn btn--ghost btn--sm" aria-label="Mark “@n.Title” as read">Mark as read</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+        <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
+    }
+</section>
