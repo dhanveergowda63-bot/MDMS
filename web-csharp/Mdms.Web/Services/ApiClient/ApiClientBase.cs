@@ -49,6 +49,19 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
         using var response = await SendAsync(HttpMethod.Post, path, JsonContent.Create(body, options: Json), ct);
     }
 
+    /// <summary>
+    /// Uploads one file as multipart/form-data (field "file"). A 422 becomes
+    /// <see cref="ApiUnprocessableException"/> carrying the response body.
+    /// </summary>
+    protected async Task<T> PostFileAsync<T>(string path, string fileName, byte[] bytes, string contentType, CancellationToken ct)
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        var form = new MultipartFormDataContent { { file, "file", fileName } };
+        using var response = await SendAsync(HttpMethod.Post, path, form, ct);
+        return await ReadAsync<T>(response, ct);
+    }
+
     protected async Task DeleteAsync(string path, CancellationToken ct)
     {
         using var response = await SendAsync(HttpMethod.Delete, path, null, ct);
@@ -106,6 +119,8 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
                     var problem = await ReadProblemAsync(response, ct);
                     throw new ApiValidationException(problem?.Errors ?? new Dictionary<string, string[]>());
                 }
+                case HttpStatusCode.UnprocessableEntity:
+                    throw new ApiUnprocessableException(await response.Content.ReadAsStringAsync(ct));
                 case HttpStatusCode.Conflict:
                 {
                     var problem = await ReadProblemAsync(response, ct);
