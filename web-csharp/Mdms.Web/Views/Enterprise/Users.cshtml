@@ -6,6 +6,10 @@
 }
 <partial name="_PageHeader" model='("User & Role Management", "Admins and customers across all zones")' />
 
+<div class="row no-print">
+    <a class="btn btn--secondary" href="/enterprise/users/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
+</div>
+
 <div class="grid grid--1-2">
     <section class="page">
         <form method="get" class="card filters">

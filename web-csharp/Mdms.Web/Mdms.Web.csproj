@@ -12,5 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\backend\Mdms.Contracts\Mdms.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+  </ItemGroup>
 
 </Project>

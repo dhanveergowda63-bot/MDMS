@@ -1,0 +1,152 @@
+@model Mdms.Web.ViewModels.Zone.ImportViewModel
+@{
+    ViewData["Title"] = "Import CSV";
+    bool meters = Model.Kind == "meters";
+    string noun = meters ? "meters" : "customers";
+    string[] columns = meters
+        ? ["meterNumber", "ownerEmail", "address", "tariffCategory", "installedDate", "latitude", "longitude"]
+        : ["name", "email", "phone"];
+    var preview = Model.Preview;
+}
+<partial name="_PageHeader" model='("Import CSV", $"Add {noun} to zone {Model.ZoneName} from a file")' />
+
+<nav class="tabs no-print" aria-label="What to import">
+    <a class="tabs__tab @(meters ? "" : "tabs__tab--active")" href="/zone/import?kind=customers" aria-current="@(meters ? null : "page")">Customers</a>
+    <a class="tabs__tab @(meters ? "tabs__tab--active" : "")" href="/zone/import?kind=meters" aria-current="@(meters ? "page" : null)">Meters</a>
+</nav>
+
+@if (Model.Error is not null)
+{
+    <div class="form-error" role="alert">@Model.Error</div>
+}
+
+@if (Model.Result is { } result)
+{
+    <section class="card">
+        <h2 class="card__title">Imported @result.Created @noun</h2>
+        <p>Every row of <strong>@Model.FileName</strong> was saved to zone @Model.ZoneName.
+            @(meters ? "" : "Each new customer gets an email to set a password.")</p>
+        <div class="row">
+            <a class="btn btn--primary" href="@(meters ? "/zone/meters" : "/zone/users")">Go to @(meters ? "Meter" : "User") Management</a>
+            <a class="btn btn--secondary" href="/zone/import?kind=@Model.Kind">Import another file</a>
+        </div>
+    </section>
+    return;
+}
+
+<section class="card">
+    <h2 class="card__title">1. Upload a file</h2>
+    <form method="post" action="/zone/import/preview" asp-antiforgery="true" enctype="multipart/form-data" class="filters">
+        <input type="hidden" name="kind" value="@Model.Kind" />
+        <label class="field">
+            <span class="field__label">CSV file (at most 500 rows, 1 MB)</span>
+            <input class="field__input" type="file" name="file" accept=".csv,text/csv" required />
+        </label>
+        <button type="submit" class="btn btn--primary">@Icons.Svg("upload", 16) Preview</button>
+        <a class="btn btn--secondary" href="/zone/import/template/@(Model.Kind).csv">@Icons.Svg("download", 16) Template</a>
+    </form>
+    <p class="note">
+        First line: <code>@string.Join(",", columns)</code>.
+        @if (meters)
+        {
+            <text>The owner is the email of an active customer of this zone; dates are YYYY-MM-DD; latitude and longitude are optional (both or neither).</text>
+        }
+        else
+        {
+            <text>Phone: a 10-digit Indian mobile number, optionally with +91.</text>
+        }
+        Everything goes into zone @Model.ZoneName. <strong>All or nothing:</strong> if any row has an error, nothing is imported.
+    </p>
+</section>
+
+@if (preview is not null)
+{
+    <section class="card">
+        <h2 class="card__title">2. Check the preview</h2>
+        <p>
+            <strong>@Model.FileName</strong>: @preview.TotalRows row(s), @preview.ValidRows valid,
+            @(preview.TotalRows - preview.ValidRows) with errors. Nothing has been saved yet.
+        </p>
+
+        @if (preview.FileErrors.Count > 0)
+        {
+            <div class="form-error" role="alert">
+                <ul>
+                    @foreach (var e in preview.FileErrors)
+                    {
+                        <li>@e</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (preview.Rows.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <caption class="sr-only">Rows in the file</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="num">Line</th>
+                            @foreach (var c in columns)
+                            {
+                                <th scope="col">@c</th>
+                            }
+                            <th scope="col">Problems</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in preview.Rows)
+                        {
+                            <tr class="@(row.Errors.Count > 0 ? "row--error" : "")">
+                                <td class="num">@row.Line</td>
+                                @foreach (var c in columns)
+                                {
+                                    <td class="@(row.Errors.Any(e => e.Column == c) ? "cell--error" : "")">@row.Values.GetValueOrDefault(c)</td>
+                                }
+                                <td>
+                                    @if (row.Errors.Count == 0)
+                                    {
+                                        <span class="badge badge--success">OK</span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var e in row.Errors)
+                                        {
+                                            <div class="field__error">@(e.Column is null ? "" : e.Column + ": ")@e.Message</div>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">3. Import</h2>
+        <div class="row">
+            @if (preview.CanCommit)
+            {
+                <form method="post" action="/zone/import/commit" asp-antiforgery="true">
+                    <input type="hidden" name="kind" value="@Model.Kind" />
+                    <input type="hidden" name="content" value="@Model.Content" />
+                    <input type="hidden" name="fileName" value="@Model.FileName" />
+                    <button type="submit" class="btn btn--primary">Import @preview.TotalRows @noun</button>
+                </form>
+            }
+            else
+            {
+                <p>Fix the errors in the file and upload it again. Nothing is imported while any row has an error.</p>
+                <form method="post" action="/zone/import/errors.csv" asp-antiforgery="true">
+                    <input type="hidden" name="kind" value="@Model.Kind" />
+                    <input type="hidden" name="content" value="@Model.Content" />
+                    <input type="hidden" name="fileName" value="@Model.FileName" />
+                    <button type="submit" class="btn btn--secondary">@Icons.Svg("download", 16) Download error report</button>
+                </form>
+            }
+        </div>
+    </section>
+}

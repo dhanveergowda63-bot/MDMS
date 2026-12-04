@@ -85,3 +85,16 @@ public sealed class ZoneSettingsForm : IValidatableObject
 }
 
 public sealed record ZoneSettingsViewModel(string ZoneName, ZoneSettingsForm Form);
+
+/// <summary>
+/// The CSV import page in its three states: upload (no Preview), preview (Preview + the file kept in
+/// Content as base64 for the confirm step) and done (Result).
+/// </summary>
+public sealed record ImportViewModel(
+    string Kind,
+    string ZoneName,
+    Mdms.Contracts.Imports.ImportPreviewDto? Preview = null,
+    string? Content = null,
+    string? FileName = null,
+    Mdms.Contracts.Imports.ImportResultDto? Result = null,
+    string? Error = null);

@@ -143,6 +143,27 @@ web-react/
 
 ---
 
+## CSV import (zone admin) — all or nothing
+
+A zone admin can import customers and meters from a CSV file, into **their own zone only**: the API takes the zone from the sign-in token, never from the file. The C# app has a page for it (`/zone/import`); React keeps using its own import and is not affected.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/v1/imports/customers/preview` · `POST /api/v1/imports/meters/preview` | Checks the file and returns every row with its errors. **Saves nothing.** |
+| `POST /api/v1/imports/customers` · `POST /api/v1/imports/meters` | Checks the file again, then saves **every row in one transaction, or none** |
+
+- Send the file as `multipart/form-data` in a field named `file` (UTF-8 CSV, at most 1 MB and 500 rows).
+- Customers: `name,email,phone`. Meters: `meterNumber,ownerEmail,address,tariffCategory,installedDate` plus optional `latitude,longitude` (both or neither).
+- The checks:
+  - required columns, and the same formats as the Add forms;
+  - duplicate emails or meter numbers, inside the file and against the database;
+  - for meters, the owner must be an active customer of the caller's zone (the meter-zone relationship);
+  - an install date in the future is refused.
+- **All or nothing:** one bad row and the commit answers `422` with the same body as the preview, and nothing is saved. If someone saves the same email or meter number while the import runs, the database refuses it, the whole transaction is rolled back and the API answers `409`.
+- Each saved row gets its own audit entry, plus one "Import customers (N)" / "Import meters (N)" entry. Imported customers get the "set your password" email, the same as a customer added by hand.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |

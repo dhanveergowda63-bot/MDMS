@@ -30,6 +30,7 @@ public static class ApiClientServiceCollectionExtensions
         Add<NotificationsApiClient>(services);
         Add<AuditLogsApiClient>(services);
         Add<SettingsApiClient>(services);
+        Add<ImportsApiClient>(services);
         return services;
     }
 

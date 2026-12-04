@@ -7,6 +7,8 @@ using Mdms.Web.Infrastructure;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services;
 using Mdms.Web.Services.ApiClient;
+using Mdms.Web.Services.Export;
+using Mdms.Web.Services.Pdf;
 using Mdms.Web.Ui;
 using Mdms.Web.ViewModels.Enterprise;
 using Mdms.Web.ViewModels.Shared;
@@ -29,6 +31,9 @@ public sealed class EnterpriseController(
     ConsumptionCharts consumption) : Controller
 {
     private const int PageSize = 10;
+    // Exports page through the API 100 rows at a time; these keep one download reasonable.
+    private const int AuditCsvLimit = 50_000;
+    private const int AuditPdfLimit = 2_000;
 
     [HttpGet("")]
     [HttpGet("dashboard")]
@@ -145,10 +150,7 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> Meters(int page = 1, string? search = null, int? zoneId = null, string? status = null,
         string? tariff = null, string? sort = null, CancellationToken ct = default)
     {
-        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.MeterStatus));
-        tariff = UrlState.Allowed(tariff, FilterOptions.Values(FilterOptions.Tariff));
-        sort = UrlState.Allowed(sort, "meterNumber", "-lastReadingAt", "status") ?? "meterNumber";
-        search = Trim(search);
+        (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
 
         var zonesTask = ZoneOptionsAsync(ct);
         var listTask = meters.ListAsync(new MeterListQuery
@@ -160,14 +162,21 @@ public sealed class EnterpriseController(
         return View(new EnterpriseMetersViewModel(listTask.Result, zonesTask.Result, search, zoneId, status, tariff, sort));
     }
 
+    /// <summary>Every meter that matches the page's search, filters and sort.</summary>
+    [HttpGet("meters/export.csv")]
+    public async Task<IActionResult> MetersCsv(string? search = null, int? zoneId = null, string? status = null,
+        string? tariff = null, string? sort = null, CancellationToken ct = default)
+    {
+        (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
+        var rows = await meters.AllAsync(zoneId, null, status, tariff, search, sort, ct);
+        return Csv(ExportTables.Meters(rows), "meters");
+    }
+
     [HttpGet("users")]
     public async Task<IActionResult> Users(int page = 1, string? search = null, string? role = null, string? status = null,
         int? zoneId = null, string? sort = null, int? year = null, CancellationToken ct = default)
     {
-        role = UrlState.Allowed(role, Roles.All);
-        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus));
-        sort = UrlState.Allowed(sort, "name", "-createdAt") ?? "name";
-        search = Trim(search);
+        (search, role, status, sort) = UserFilters(search, role, status, sort);
 
         int thisYear = clock.GetLocalNow().Year;
         int[] years = Enumerable.Range(0, 5).Select(i => thisYear - i).ToArray();
@@ -185,6 +194,16 @@ public sealed class EnterpriseController(
         var donut = new DonutViewModel("Active and deactivated users", $"At the end of {chosenYear}",
             [new("Active", statsTask.Result.Active, "success"), new("Deactivated", statsTask.Result.Deactivated, "danger")]);
         return View(new EnterpriseUsersViewModel(listTask.Result, zonesTask.Result, donut, chosenYear, years, search, role, status, zoneId, sort));
+    }
+
+    /// <summary>Every user that matches the page's search, filters and sort.</summary>
+    [HttpGet("users/export.csv")]
+    public async Task<IActionResult> UsersCsv(string? search = null, string? role = null, string? status = null,
+        int? zoneId = null, string? sort = null, CancellationToken ct = default)
+    {
+        (search, role, status, sort) = UserFilters(search, role, status, sort);
+        var rows = await users.AllAsync(zoneId, role, status, ct, search, sort);
+        return Csv(ExportTables.Users(rows), "users");
     }
 
     [HttpGet("reports")]
@@ -244,17 +263,40 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> AuditLogs(int page = 1, string? search = null, string? status = null,
         DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
     {
-        status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AuditStatus));
-        sort = UrlState.Allowed(sort, "loggedAt", "-loggedAt") ?? "-loggedAt";
-        search = Trim(search);
-        if (from is DateOnly f && to is DateOnly t && f > t) (from, to) = (to, from); // keep the range the right way round
-
+        var filters = AuditFilters(search, status, from, to, sort);
         var result = await auditLogs.ListAsync(new AuditLogListQuery
         {
-            Search = search, Status = status, From = from, To = to, Sort = sort,
+            Search = filters.Search, Status = filters.Status, From = filters.From, To = filters.To, Sort = filters.Sort,
             Page = Math.Max(1, page), PageSize = PageSize,
         }, ct);
-        return View(new AuditLogsViewModel(result, search, status, from, to, sort));
+        return View(new AuditLogsViewModel(result, filters.Search, filters.Status, filters.From, filters.To, filters.Sort));
+    }
+
+    /// <summary>The audit log with the page's filters, as CSV.</summary>
+    [HttpGet("audit-logs/export.csv")]
+    public async Task<IActionResult> AuditLogsCsv(string? search = null, string? status = null,
+        DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
+    {
+        var (rows, _) = await auditLogs.AllAsync(AuditFilters(search, status, from, to, sort), AuditCsvLimit, ct);
+        return Csv(ExportTables.AuditLogs(rows), "audit-logs");
+    }
+
+    /// <summary>The audit log with the page's filters, as a PDF (the first entries in the page's order).</summary>
+    [HttpGet("audit-logs/pdf")]
+    public async Task<IActionResult> AuditLogsPdf(string? search = null, string? status = null,
+        DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
+    {
+        var filters = AuditFilters(search, status, from, to, sort);
+        var (rows, total) = await auditLogs.AllAsync(filters, AuditPdfLimit, ct);
+
+        var parts = new List<string>();
+        if (filters.Search is not null) parts.Add($"search \"{filters.Search}\"");
+        if (filters.Status is not null) parts.Add($"status {filters.Status}");
+        parts.Add(filters.Sort == "loggedAt" ? "oldest first" : "newest first");
+
+        var now = clock.GetUtcNow();
+        return File(PdfReports.AuditLog(rows, total, filters.From, filters.To, string.Join(" · ", parts), now),
+            "application/pdf", PdfReports.FileName("audit-logs", now));
     }
 
     [HttpGet("settings")]
@@ -304,6 +346,36 @@ public sealed class EnterpriseController(
             ModelState.AddApiErrors(ex);
             return View(form);
         }
+    }
+
+    private FileContentResult Csv(CsvFile csv, string what) =>
+        File(csv.ToBytes(), "text/csv; charset=utf-8", CsvFile.FileName(what, clock.GetUtcNow()));
+
+    private static (string? Search, string? Status, string? Tariff, string Sort) MeterFilters(
+        string? search, string? status, string? tariff, string? sort) =>
+        (Trim(search),
+         UrlState.Allowed(status, FilterOptions.Values(FilterOptions.MeterStatus)),
+         UrlState.Allowed(tariff, FilterOptions.Values(FilterOptions.Tariff)),
+         UrlState.Allowed(sort, "meterNumber", "-lastReadingAt", "status") ?? "meterNumber");
+
+    private static (string? Search, string? Role, string? Status, string Sort) UserFilters(
+        string? search, string? role, string? status, string? sort) =>
+        (Trim(search),
+         UrlState.Allowed(role, Roles.All),
+         UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus)),
+         UrlState.Allowed(sort, "name", "-createdAt") ?? "name");
+
+    private static AuditLogListQuery AuditFilters(string? search, string? status, DateOnly? from, DateOnly? to, string? sort)
+    {
+        if (from is DateOnly f && to is DateOnly t && f > t) (from, to) = (to, from); // keep the range the right way round
+        return new AuditLogListQuery
+        {
+            Search = Trim(search),
+            Status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AuditStatus)),
+            From = from,
+            To = to,
+            Sort = UrlState.Allowed(sort, "loggedAt", "-loggedAt") ?? "-loggedAt",
+        };
     }
 
     private async Task<IReadOnlyList<SelectOption>> ZoneOptionsAsync(CancellationToken ct) =>
