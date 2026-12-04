@@ -5,6 +5,7 @@ using Mdms.Api.Features.Auth;
 using Mdms.Api.Features.Bills;
 using Mdms.Api.Features.Consumption;
 using Mdms.Api.Features.Dashboards;
+using Mdms.Api.Features.Imports;
 using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Notifications;
 using Mdms.Api.Features.Profile;
@@ -49,6 +50,7 @@ builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
 builder.Services.AddScoped<ZoneCommands>();
+builder.Services.AddScoped<ImportCommands>();
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
