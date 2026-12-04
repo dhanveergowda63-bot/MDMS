@@ -77,4 +77,20 @@ public sealed class ZoneQueries(MdmsDbContext db, ICurrentUser user)
 
     public Task<ZoneDto?> GetAsync(int id, CancellationToken ct) => 
         Project().FirstOrDefaultAsync(z => z.Id == id, ct);
+
+    /// <summary>Active meters and customers of the zone; null when the zone is not visible to the caller.</summary>
+    public async Task<ZoneImpactDto?> ImpactAsync(int id, CancellationToken ct)
+    {
+        if (!await Project().AnyAsync(z => z.Id == id, ct))
+        {
+            return null;
+        }
+
+        return new ZoneImpactDto
+        {
+            ActiveMeters = await db.Meters.CountAsync(m => m.ZoneId == id && m.Status == MeterStatus.Active, ct),
+            ActiveCustomers = await db.Users.CountAsync(
+                u => u.ZoneId == id && u.Role == RoleValues.Customer && u.Status == ActiveStatus.Active, ct),
+        };
+    }
 }

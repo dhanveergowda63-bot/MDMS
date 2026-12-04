@@ -1,0 +1,170 @@
+using System.Security.Cryptography;
+using Mdms.Api.Common;
+using Mdms.Api.Features.AuditLogs;
+using Mdms.Api.Features.Settings;
+using Mdms.Contracts.Zones;
+using Mdms.Data;
+using Mdms.Data.Entities;
+using Mdms.Messaging.PasswordReset;
+using Mdms.Security.Passwords;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdms.Api.Features.Zones;
+
+/// <summary>
+/// Adds, edits and (de)activates zones (enterprise only), with an audit entry for each change.
+/// A new zone comes with its zone admin account and a zone_settings row with default thresholds.
+/// </summary>
+public sealed class ZoneCommands(
+    MdmsDbContext db,
+    ZoneQueries queries,
+    SettingsQueries settings,
+    IPasswordHasher hasher,
+    AuditWriter audit,
+    IServiceProvider services,
+    ILogger<ZoneCommands> logger)
+{
+    public async Task<CommandResult<ZoneDto>> CreateAsync(CreateZoneRequest request, CancellationToken ct)
+    {
+        string name = request.Name.Trim();
+        if (await NameTakenAsync(name, null, ct))
+        {
+            return CommandResult<ZoneDto>.Conflict($"A zone named {name} already exists.");
+        }
+
+        string email = request.AdminEmail.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email == email, ct))
+        {
+            return CommandResult<ZoneDto>.Conflict($"A user with the email {email} already exists.");
+        }
+
+        var channels = (await settings.GetEnterpriseAsync(ct))?.NotificationDefaults;
+        var hash = hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        var admin = new User
+        {
+            Name = request.AdminName.Trim(),
+            Email = email,
+            Phone = request.AdminPhone.Trim(),
+            Role = RoleValues.ZoneAdmin,
+            Status = ActiveStatus.Active,
+            PasswordHash = hash.Hash,
+            Salt = hash.Salt,
+            KdfIterations = hash.Iterations,
+        };
+        var zone = new Zone
+        {
+            Name = name,
+            Status = ActiveStatus.Active,
+            // Defaults in the range of the seeded zones; the zone admin tunes them in Settings.
+            Settings = new ZoneSettings
+            {
+                HighConsumptionKwh = 35,
+                LowConsumptionKwh = 2,
+                AbnormalReadingsPerDay = 5,
+                InactiveMeterHours = 48,
+                NotifyEmail = channels?.Email ?? true,
+                NotifySms = channels?.Sms ?? false,
+                NotifyInApp = true,
+            },
+            Users = [admin],
+        };
+        Apply(zone, request);
+
+        // One save: zone, settings and admin are created together or not at all.
+        db.Zones.Add(zone);
+        await db.SaveChangesAsync(ct);
+
+        audit.Add("Add zone", "Zone", zone.ZoneId, zone.ZoneId);
+        audit.Add("Add zone admin", "User", admin.UserId, zone.ZoneId);
+        await db.SaveChangesAsync(ct);
+
+        await SendSetupEmailAsync(email, ct);
+        return CommandResult<ZoneDto>.Ok((await queries.GetAsync(zone.ZoneId, ct))!);
+    }
+
+    public async Task<CommandResult<ZoneDto>> UpdateAsync(int id, ZoneDetailsRequest request, CancellationToken ct)
+    {
+        var zone = await db.Zones.FirstOrDefaultAsync(z => z.ZoneId == id, ct);
+        if (zone is null)
+        {
+            return CommandResult<ZoneDto>.NotFound();
+        }
+
+        string name = request.Name.Trim();
+        if (await NameTakenAsync(name, id, ct))
+        {
+            return CommandResult<ZoneDto>.Conflict($"A zone named {name} already exists.");
+        }
+
+        zone.Name = name;
+        Apply(zone, request);
+        audit.Add("Update zone", "Zone", id, id);
+        await db.SaveChangesAsync(ct);
+
+        return CommandResult<ZoneDto>.Ok((await queries.GetAsync(id, ct))!);
+    }
+
+    /// <summary>The number of zones changed; NotFound (and nothing changed) when any id is not a zone.</summary>
+    public async Task<CommandResult<int>> ChangeStatusAsync(ChangeZoneStatusRequest request, CancellationToken ct)
+    {
+        var ids = request.ZoneIds.Distinct().ToList();
+        if (await db.Zones.CountAsync(z => ids.Contains(z.ZoneId), ct) != ids.Count)
+        {
+            return CommandResult<int>.NotFound();
+        }
+
+        DateTimeOffset? deactivatedAt = request.Status == ActiveStatus.Deactivated ? DateTimeOffset.UtcNow : null;
+        int updated = await db.Zones
+            .Where(z => ids.Contains(z.ZoneId))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(z => z.Status, request.Status)
+                .SetProperty(z => z.DeactivatedAt, deactivatedAt), ct);
+
+        string verb = request.Status == ActiveStatus.Active ? "Activate" : "Deactivate";
+        foreach (int id in ids)
+        {
+            audit.Add($"{verb} zone", "Zone", id, id);
+        }
+        await db.SaveChangesAsync(ct);
+        return CommandResult<int>.Ok(updated);
+    }
+
+    private static void Apply(Zone zone, ZoneDetailsRequest request)
+    {
+        zone.Location = request.Location.Trim();
+        zone.Pincode = request.Pincode;
+        zone.Description = request.Description.Trim();
+        zone.Latitude = request.Latitude!.Value;
+        zone.Longitude = request.Longitude!.Value;
+    }
+
+    // The unique index is case-sensitive; "North" and "north" would still confuse people.
+    private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken ct)
+    {
+        string lower = name.ToLower();
+        return db.Zones.AnyAsync(z => z.Name.ToLower() == lower && z.ZoneId != exceptId, ct);
+    }
+
+    /// <summary>
+    /// The new admin sets a password through the reset link. Best effort: the zone is already saved,
+    /// and the link can be requested again from "Forgot password".
+    /// </summary>
+    private async Task SendSetupEmailAsync(string email, CancellationToken ct)
+    {
+        var resets = services.GetService<PasswordResetService>();
+        if (resets is null)
+        {
+            logger.LogWarning("Email is not configured; the new zone admin must use Forgot password.");
+            return;
+        }
+
+        try
+        {
+            await resets.RequestResetAsync(email, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Could not send the password setup email to the new zone admin.");
+        }
+    }
+}

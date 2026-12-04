@@ -1,4 +1,5 @@
-import { getJson, getPage, sortFields, toSort } from "../../../services/api";
+import API from "../../../services/http";
+import { V1, getJson, getPage, putJson, sortFields, toSort } from "../../../services/api";
 import { mapZone } from "../../../services/mdms";
 import type { ZoneDto } from "../../../services/mdms";
 import type { ListQuery } from "../../../services/query";
@@ -32,3 +33,43 @@ export const getZones = (query: ListQuery, signal?: AbortSignal): Promise<Pagina
 
 export const getZoneById = async (zoneId: string, signal?: AbortSignal): Promise<Zone> =>
   mapZone(await getJson<ZoneDto>(`/zones/${encodeURIComponent(zoneId)}`, undefined, signal));
+
+// ---- writes (enterprise only) ----
+export interface ZoneDetailsRequest {
+  name: string;
+  location: string;
+  pincode: string;
+  description: string;
+  latitude: number;
+  longitude: number;
+}
+
+// The new zone admin gets a "set your password" email.
+export interface CreateZoneRequest extends ZoneDetailsRequest {
+  adminName: string;
+  adminEmail: string;
+  adminPhone: string;
+}
+
+// POST /api/v1/zones -> 201 ZoneDto. 409 when the zone name or the admin email is taken.
+export const createZone = async (body: CreateZoneRequest): Promise<Zone> =>
+  mapZone((await API.post<ZoneDto>(`${V1}/zones`, body)).data);
+
+// PUT /api/v1/zones/{id} -> ZoneDto. 409 when the name belongs to another zone.
+export const updateZone = async (id: string, body: ZoneDetailsRequest): Promise<Zone> =>
+  mapZone(await putJson<ZoneDto>(`/zones/${encodeURIComponent(id)}`, body));
+
+// POST /api/v1/zones/status: all or nothing. Meters and users keep their own status.
+export async function setZoneStatus(zoneIds: string[], status: "Active" | "Deactivated"): Promise<number> {
+  const res = await API.post<{ updated: number }>(`${V1}/zones/status`, { zoneIds: zoneIds.map(Number), status });
+  return res.data.updated;
+}
+
+export interface ZoneImpact {
+  activeMeters: number;
+  activeCustomers: number;
+}
+
+// What a deactivation would affect, for the confirm dialog.
+export const getZoneImpact = (id: string, signal?: AbortSignal): Promise<ZoneImpact> =>
+  getJson<ZoneImpact>(`/zones/${encodeURIComponent(id)}/impact`, undefined, signal);
