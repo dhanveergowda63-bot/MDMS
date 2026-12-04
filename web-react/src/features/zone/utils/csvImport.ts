@@ -147,6 +147,8 @@ export function checkMeterImport(
         // Wrong values (not missing ones) get CSV-specific messages below instead.
         tariffCategory: tariffOk || !values.tariffCategory ? (values.tariffCategory as TariffCategory | "") : "Domestic",
         installedDate: dateOk || !values.installedDate ? values.installedDate : "0001-01-01",
+        latitude: "",
+        longitude: "",
       }),
     );
     if (values.tariffCategory && !tariffOk) errors.push(`Tariff must be one of: ${TARIFFS.join(", ")}.`);

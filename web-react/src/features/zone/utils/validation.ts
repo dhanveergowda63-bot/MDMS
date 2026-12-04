@@ -9,7 +9,15 @@ const NAME_RE = /^[A-Za-z][A-Za-z .'-]*$/;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function validateMeterForm(v: MeterFormValues): FormErrors<MeterFormValues> {
+function coordinateError(value: string, label: string, limit: number): string | undefined {
+  const n = Number(value.trim());
+  if (!Number.isFinite(n)) return `${label} must be a number.`;
+  if (Math.abs(n) > limit) return `${label} must be between -${limit} and ${limit}.`;
+  return undefined;
+}
+
+// requireCoordinates: the Add form asks for them; edit and CSV import may leave both empty.
+export function validateMeterForm(v: MeterFormValues, requireCoordinates = false): FormErrors<MeterFormValues> {
   const errors: FormErrors<MeterFormValues> = {};
   const id = v.meterId.trim();
   if (!id) errors.meterId = "Meter ID is required.";
@@ -26,6 +34,13 @@ export function validateMeterForm(v: MeterFormValues): FormErrors<MeterFormValue
 
   if (!v.installedDate) errors.installedDate = "Installation date is required.";
   else if (v.installedDate > today()) errors.installedDate = "Installation date cannot be in the future.";
+
+  const lat = v.latitude.trim();
+  const lng = v.longitude.trim();
+  if (lat) errors.latitude = coordinateError(lat, "Latitude", 90);
+  else if (requireCoordinates || lng) errors.latitude = "Latitude is required.";
+  if (lng) errors.longitude = coordinateError(lng, "Longitude", 180);
+  else if (requireCoordinates || lat) errors.longitude = "Longitude is required.";
 
   return errors;
 }

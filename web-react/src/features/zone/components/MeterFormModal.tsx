@@ -41,8 +41,10 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
       address: meter?.address ?? "",
       tariffCategory: meter?.tariffCategory ?? "",
       installedDate: meter?.installedDate ?? "",
+      latitude: meter?.latitude?.toString() ?? "",
+      longitude: meter?.longitude?.toString() ?? "",
     },
-    validateMeterForm,
+    (v) => validateMeterForm(v, !editing),
   );
 
   // The current owner stays selectable even if the account is deactivated
@@ -58,6 +60,8 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
         address: v.address.trim(),
         tariffCategory: v.tariffCategory,
         installedOn: v.installedDate,
+        latitude: v.latitude.trim() ? Number(v.latitude) : null,
+        longitude: v.longitude.trim() ? Number(v.longitude) : null,
       };
       const saved = editing
         ? await updateMeter(meter.id, fields)
@@ -125,6 +129,24 @@ export default function MeterFormModal({ zoneId, zoneName, meter, onClose, onSav
             value={values.installedDate}
             onChange={(e) => setField("installedDate", e.target.value)}
             error={errors.installedDate}
+          />
+        </div>
+        <div className="form-grid">
+          <Input
+            label="Latitude"
+            inputMode="decimal"
+            placeholder="12.9141"
+            value={values.latitude}
+            onChange={(e) => setField("latitude", e.target.value)}
+            error={errors.latitude}
+          />
+          <Input
+            label="Longitude"
+            inputMode="decimal"
+            placeholder="74.8560"
+            value={values.longitude}
+            onChange={(e) => setField("longitude", e.target.value)}
+            error={errors.longitude}
           />
         </div>
         <p className="field__hint">

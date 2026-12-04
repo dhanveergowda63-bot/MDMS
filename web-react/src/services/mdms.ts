@@ -57,6 +57,8 @@ export interface MeterDto {
   status: string;
   tariffCategory: string;
   installedOn: string;
+  latitude: number | null;
+  longitude: number | null;
   lastReadingKwh: number | null;
   lastReadingAt: string | null;
 }
@@ -140,6 +142,8 @@ export function mapMeter(m: MeterDto): Meter {
     lastReadingAt: m.lastReadingAt,
     installedDate: m.installedOn,
     tariffCategory: m.tariffCategory as TariffCategory,
+    latitude: m.latitude,
+    longitude: m.longitude,
   };
 }
 
