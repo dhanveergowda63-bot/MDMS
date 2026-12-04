@@ -47,7 +47,9 @@
                         <span class="muted">@Roles.Label(role)</span>
                     </div>
                     <a class="menu__item" href="/profile">@Icons.Svg("user", 16) Profile &amp; Settings</a>
-                    <a class="menu__item" href="/logout">@Icons.Svg("logout", 16) Log out</a>
+                    <form method="post" action="/logout" asp-antiforgery="true">
+                        <button class="menu__item" type="submit">@Icons.Svg("logout", 16) Log out</button>
+                    </form>
                 </div>
             </details>
         </div>
@@ -60,7 +62,7 @@
                 {
                     bool active = Menu.IsActive(item, path);
                     <li>
-                        <a class="nav__link @(active ? "nav__link--active" : "")" href="@item.Url" aria-current="@(active ? "page" : null)">
+                        <a class="nav__link @(active ? "nav__link--active" : "")" href="@item.Url" aria-label="@item.Label" aria-current="@(active ? "page" : null)">
                             @Icons.Svg(item.Icon) <span>@item.Label</span>
                         </a>
                     </li>

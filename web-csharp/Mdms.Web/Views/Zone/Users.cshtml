@@ -5,6 +5,8 @@
 }
 <partial name="_PageHeader" model='("User Management", $"Customers in zone {Model.ZoneName}")' />
 
+<div class="row no-print"><a class="btn btn--primary" href="/zone/users/new">Add customer</a></div>
+
 <section class="card">
     <form method="get" class="filters">
         <partial name="_Search" model='(Model.Search, "Name or email")' />

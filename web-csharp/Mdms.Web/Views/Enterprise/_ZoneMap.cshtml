@@ -1,0 +1,31 @@
+@model Mdms.Web.ViewModels.Enterprise.ZoneMapViewModel
+@inject IConfiguration Configuration
+@{
+    var style = Configuration["Maps:StyleUrl"];
+}
+<partial name="_MapAssets" />
+<section class="card" data-zone-map data-map-style="@style"
+         data-refresh-url="@Url.Action("MapZones", "Enterprise")"
+         data-statistics-url="@Url.Action("MapStatistics", "Enterprise")">
+    <div class="card__head mdms-map__heading">
+        <h2 class="card__title">Zones on the map</h2>
+        <div class="row">
+            <button type="button" class="btn" data-map-refresh disabled>Refresh zones</button>
+            <button type="button" class="btn" data-map-fit disabled>Fit to zones</button>
+        </div>
+    </div>
+    <p data-zone-message role="status" hidden="@(Model.Error is null)">@Model.Error</p>
+    <div class="mdms-map" data-map-canvas role="region" aria-label="Enterprise zone map" hidden></div>
+    <p data-map-message class="mdms-map__message" role="status" hidden></p>
+    <p data-map-empty class="muted" hidden="@(Model.Markers.Count > 0 || Model.Error is not null)">Active zones with valid coordinates will appear here.</p>
+    <details class="mdms-map__directory" data-map-directory hidden="@(Model.Markers.Count == 0)">
+        <summary>Zone links</summary>
+        <ul>
+            @foreach (var marker in Model.Markers)
+            {
+                <li><a class="link" href="@marker.DetailsUrl">@marker.Point.Name</a></li>
+            }
+        </ul>
+    </details>
+    <script type="application/json" data-map-zones>@Json.Serialize(Model.Markers)</script>
+</section>

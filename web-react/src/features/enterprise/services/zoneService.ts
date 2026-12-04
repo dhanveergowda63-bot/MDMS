@@ -5,6 +5,7 @@ import type { ZoneDto } from "../../../services/mdms";
 import type { ListQuery } from "../../../services/query";
 import type { Paginated, SortState } from "../../../shared/types/api";
 import type { Zone } from "../../../shared/types/models";
+import { refreshZones } from "./zoneRefresh";
 
 const ZONE_SORTS = sortFields({
   id: "id",
@@ -52,24 +53,31 @@ export interface CreateZoneRequest extends ZoneDetailsRequest {
 }
 
 // POST /api/v1/zones -> 201 ZoneDto. 409 when the zone name or the admin email is taken.
-export const createZone = async (body: CreateZoneRequest): Promise<Zone> =>
-  mapZone((await API.post<ZoneDto>(`${V1}/zones`, body)).data);
+export async function createZone(body: CreateZoneRequest): Promise<Zone> {
+  const zone = mapZone((await API.post<ZoneDto>(`${V1}/zones`, body)).data);
+  refreshZones();
+  return zone;
+}
 
 // PUT /api/v1/zones/{id} -> ZoneDto. 409 when the name belongs to another zone.
-export const updateZone = async (id: string, body: ZoneDetailsRequest): Promise<Zone> =>
-  mapZone(await putJson<ZoneDto>(`/zones/${encodeURIComponent(id)}`, body));
+export async function updateZone(id: string, body: ZoneDetailsRequest): Promise<Zone> {
+  const zone = mapZone(await putJson<ZoneDto>(`/zones/${encodeURIComponent(id)}`, body));
+  refreshZones();
+  return zone;
+}
+
+export async function deleteZone(id: string): Promise<void> {
+  await API.delete(`${V1}/zones/${encodeURIComponent(id)}`);
+  refreshZones();
+}
 
 // POST /api/v1/zones/status: all or nothing. Meters and users keep their own status.
 export async function setZoneStatus(zoneIds: string[], status: "Active" | "Deactivated"): Promise<number> {
   const res = await API.post<{ updated: number }>(`${V1}/zones/status`, { zoneIds: zoneIds.map(Number), status });
+  refreshZones();
   return res.data.updated;
 }
 
-// DELETE /api/v1/zones/{id} -> 204. Only a deactivated zone without meters and customers;
-// otherwise 409 with the reason. Its settings and zone admin accounts go with it.
-export async function deleteZone(id: string): Promise<void> {
-  await API.delete(`${V1}/zones/${encodeURIComponent(id)}`);
-}
 
 export interface ZoneImpact {
   activeMeters: number;

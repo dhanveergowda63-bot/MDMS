@@ -365,21 +365,3 @@ input[type="checkbox"] {
 }
 
 
-/* Enterprise dashboard map */
-.zone-map {
-  height: 380px;
-  overflow: hidden;
-  border-radius: 8px;
-}
-.zone-map__info {
-  display: grid;
-  gap: 4px;
-  color: #1f1f1f; /* the map's popup is always white, also in dark theme */
-  font-size: 13px;
-}
-
-.zone-map__pin {
-  display: block;
-  cursor: pointer;
-  line-height: 0;
-}

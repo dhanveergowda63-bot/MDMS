@@ -1,0 +1,51 @@
+@model Mdms.Contracts.Meters.UpdateMeterRequest
+@using Mdms.Contracts.Meters
+@using Mdms.Contracts.Users
+@{
+    var meter = ViewData["Meter"] as MeterDto;
+    var owners = (IReadOnlyList<UserDto>)ViewData["Owners"]!;
+    string workspace = User.IsInRole(Roles.Enterprise) ? "enterprise" : "zone";
+    string title = meter is null ? "Add meter" : $"Edit meter {meter.MeterNumber}";
+    ViewData["Title"] = title;
+}
+<partial name="_PageHeader" model='(title, "Owner, installation and tariff details")' />
+<section class="card">
+    <form method="post" asp-antiforgery="true" novalidate class="narrow">
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+        @if (meter is null)
+        {
+            <label class="field">
+                <span class="field__label">Meter ID</span>
+                @Html.TextBox("MeterNumber", null, new { @class = "field__input", placeholder = "M-1234", maxlength = 20 })
+                @Html.ValidationMessage("MeterNumber", null, new { @class = "field__error" })
+            </label>
+        }
+        <label class="field">
+            <span class="field__label">Owner</span>
+            <select asp-for="OwnerId" class="field__input">
+                <option value="">Select an active customer</option>
+                @foreach (var owner in owners)
+                {
+                    <option value="@owner.Id">@owner.Name (@owner.Email)</option>
+                }
+            </select>
+            <span asp-validation-for="OwnerId" class="field__error"></span>
+        </label>
+        <label class="field"><span class="field__label">Installation address</span><input asp-for="Address" class="field__input" /><span asp-validation-for="Address" class="field__error"></span></label>
+        <div class="form-grid">
+            <label class="field">
+                <span class="field__label">Tariff category</span>
+                <select asp-for="TariffCategory" class="field__input">
+                    <option value="">Select a tariff</option>
+                    @foreach (var option in FilterOptions.Tariff) { <option value="@option.Value">@option.Label</option> }
+                </select>
+                <span asp-validation-for="TariffCategory" class="field__error"></span>
+            </label>
+            <label class="field"><span class="field__label">Installed on</span><input asp-for="InstalledOn" class="field__input" type="date" asp-format="{0:yyyy-MM-dd}" /><span asp-validation-for="InstalledOn" class="field__error"></span></label>
+        </div>
+        <div class="row">
+            <button class="btn btn--primary" type="submit" data-busy-text="Saving?">@(meter is null ? "Add meter" : "Save changes")</button>
+            <a class="btn" href="/@workspace/meters">Cancel</a>
+        </div>
+    </form>
+</section>

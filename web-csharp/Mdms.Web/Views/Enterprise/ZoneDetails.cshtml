@@ -5,6 +5,7 @@
 }
 <a class="btn btn--ghost back-link" href="/enterprise/zones">@Icons.Svg("arrow-left", 16) Back to zones</a>
 <partial name="_PageHeader" model='($"{z.Name} zone", $"{z.Location} · PIN {z.Pincode}")' />
+<div class="row no-print"><a class="btn" href="/enterprise/zones/@z.Id/delete">Delete zone</a></div>
 
 <partial name="_StatCards" model="Model.Cards" />
 

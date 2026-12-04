@@ -1,109 +1,153 @@
-import { useState } from "react";
-import Map, { Marker, NavigationControl, Popup } from "react-map-gl/maplibre";
-import { setWorkerUrl } from "maplibre-gl";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { MapPin } from "lucide-react";
+import { Marker, Popup } from "react-map-gl/maplibre";
+import type { MapRef } from "react-map-gl/maplibre";
+import Button from "../../../shared/components/ui/Button";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
-import { useApi } from "../../../shared/hooks/useApi";
-import { errorMessage, formatKwh } from "../../../shared/utils/format";
-import { getZoneMapStats } from "../services/zoneMapService";
-import type { ZoneMapStat } from "../services/zoneMapService";
+import type { ApiResult } from "../../../shared/hooks/useApi";
+import MapSurface from "../../../shared/maps/MapSurface";
+import { DEFAULT_MAP_VIEW, markerBounds } from "../../../shared/maps/geography";
+import type { Zone } from "../../../shared/types/models";
+import { errorMessage } from "../../../shared/utils/format";
+import { getZoneMarkers } from "../services/zoneMapService";
+import type { DashboardConsumption, ZoneMarker } from "../services/zoneMapService";
+import ZoneMapPopup from "./ZoneMapPopup";
 
-// OpenFreeMap: free map tiles, no API key or sign-up needed.
-// Another style can be set with VITE_MAP_STYLE_URL in web-react/.env.local.
-const MAP_STYLE =
-  (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || "https://tiles.openfreemap.org/styles/liberty";
+const ZONE_ZOOM = 10;
 
-// MapLibre finds its tile worker next to its own file. Vite pre-bundles MapLibre into
-// node_modules/.vite/deps, where that worker file does not exist, so the tiles never load.
-// Point MapLibre at the worker file directly (works in dev and in production builds).
-setWorkerUrl(maplibreWorkerUrl);
+interface Props {
+  zones: ApiResult<{ zones: Zone[] }>;
+  consumption: ApiResult<DashboardConsumption>;
+  alerts: ApiResult<Map<string, number>>;
+  onRefresh: () => void;
+}
 
-// "2026-11" -> "Nov 2026"
-const monthName = (month: string) =>
-  new Date(`${month}-01T00:00:00`).toLocaleString("en-IN", { month: "short", year: "numeric" });
+function fitZones(map: MapRef, zones: ZoneMarker[]) {
+  const bounds = markerBounds(zones);
+  if (!bounds) {
+    const { longitude, latitude, zoom, bearing, pitch } = DEFAULT_MAP_VIEW;
+    map.jumpTo({ center: [longitude, latitude], zoom, bearing, pitch });
+  } else if (bounds[0][0] === bounds[1][0] && bounds[0][1] === bounds[1][1]) {
+    map.jumpTo({ center: bounds[0], zoom: ZONE_ZOOM, bearing: 0, pitch: 0 });
+  } else {
+    map.fitBounds(bounds, { padding: 40, maxZoom: ZONE_ZOOM, pitch: 0, duration: 0 });
+  }
+}
 
-export default function ZoneMap() {
-  const stats = useApi(getZoneMapStats, "ent-zone-map");
-  const [selected, setSelected] = useState<ZoneMapStat | null>(null);
+export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props) {
+  const [map, setMap] = useState<MapRef | null>(null);
+  const fitted = useRef<{ map: MapRef; positions: string } | null>(null);
+  const hoverTimeout = useRef<number | undefined>(undefined);
+  const [selection, select] = useState<{ id: string; pinned: boolean } | null>(null);
+  const records = zones.data?.zones;
+  const markers = useMemo(() => getZoneMarkers(records ?? []), [records]);
+  const selected = markers.find((zone) => zone.id === selection?.id);
+  const activeCount = records?.filter((zone) => zone.status === "Active").length ?? 0;
+  const missingCoordinates = activeCount - markers.length;
+  if (selection && !selected) select(null);
 
-  const zones = stats.data?.zones ?? [];
-  const month = stats.data ? monthName(stats.data.month) : "";
-  // Centre the map on the middle of all zones.
-  const center =
-    zones.length > 0
-      ? {
-          latitude: zones.reduce((s, z) => s + z.latitude, 0) / zones.length,
-          longitude: zones.reduce((s, z) => s + z.longitude, 0) / zones.length,
-        }
-      : { latitude: 12.95, longitude: 74.83 };
+  useEffect(() => {
+    if (!map) return;
+    const positions = JSON.stringify(markers.map(({ id, longitude, latitude }) => [id, longitude, latitude]));
+    if (fitted.current?.map === map && fitted.current.positions === positions) return;
+    fitted.current = { map, positions };
+    fitZones(map, markers);
+  }, [map, markers]);
+
+  useEffect(() => () => window.clearTimeout(hoverTimeout.current), []);
+
+  function closePopup() {
+    window.clearTimeout(hoverTimeout.current);
+    select(null);
+  }
+
+  function endHover(id: string) {
+    window.clearTimeout(hoverTimeout.current);
+    // Give the pointer time to cross from the marker into the popup.
+    hoverTimeout.current = window.setTimeout(() => {
+      select((current) => current?.id === id && !current.pinned ? null : current);
+    }, 250);
+  }
 
   return (
     <section className="card">
-      <h2 className="card__title">Zones on the map</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
-        Hover over or click a red marker to see that zone's users, {month || "this month's"} consumption and
-        open critical alerts.
-      </p>
-
-      {stats.loading ? (
-        <Skeleton height={380} radius={8} />
-      ) : stats.error ? (
-        <EmptyState tone="error" title="Could not load the zones" message={errorMessage(stats.error)} />
-      ) : (
-        <div className="zone-map">
-          <Map
-            initialViewState={{ ...center, zoom: 9 }}
-            mapStyle={MAP_STYLE}
-            cooperativeGestures
-            style={{ width: "100%", height: "100%" }}
-          >
-            <NavigationControl position="top-right" showCompass={false} />
-
-            {zones.map((z) => (
-              <Marker
-                key={z.id}
-                longitude={z.longitude}
-                latitude={z.latitude}
-                anchor="bottom"
-                onClick={(e) => {
-                  e.originalEvent.stopPropagation(); // keep the map's own click from closing the popup
-                  setSelected(z);
+      <div className="mdms-map__heading">
+        <h2 className="card__title">Zones on the map</h2>
+        <div className="row">
+          <Button size="sm" onClick={onRefresh} disabled={zones.loading}>{zones.loading ? "Refreshing…" : "Refresh zones"}</Button>
+          <Button size="sm" onClick={() => map && fitZones(map, markers)} disabled={!markers.length || !map}>Fit to zones</Button>
+        </div>
+      </div>
+      {Boolean(zones.error) && <p className="mdms-map__message" role="alert">Could not load zones. {errorMessage(zones.error)}</p>}
+      {zones.loading && !zones.data && <Skeleton height={380} radius={8} />}
+      {(!zones.loading || zones.data) && (
+        <MapSurface
+          ref={setMap}
+          label="Enterprise zone map"
+          initialViewState={DEFAULT_MAP_VIEW}
+          onClick={closePopup}
+        >
+          {markers.map((zone) => (
+            <Marker key={zone.id} longitude={zone.longitude} latitude={zone.latitude}>
+              <button
+                type="button"
+                className="mdms-map__pin"
+                aria-label={zone.name}
+                aria-expanded={selected?.id === zone.id}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== "mouse") return;
+                  window.clearTimeout(hoverTimeout.current);
+                  select((current) => current?.pinned ? current : { id: zone.id, pinned: false });
+                }}
+                onPointerLeave={() => endHover(zone.id)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  window.clearTimeout(hoverTimeout.current);
+                  select((current) => current?.id === zone.id && current.pinned ? null : { id: zone.id, pinned: true });
                 }}
               >
-                <span className="zone-map__pin" title={z.name} onMouseEnter={() => setSelected(z)}>
-                  <MapPin size={32} fill="#d93025" color="#a50e0e" />
-                </span>
-              </Marker>
-            ))}
-
-            {selected && (
-              <Popup
-                longitude={selected.longitude}
-                latitude={selected.latitude}
-                anchor="bottom"
-                offset={36}
-                closeOnClick={false}
-                onClose={() => setSelected(null)}
+                <MapPin size={18} aria-hidden="true" />
+              </button>
+            </Marker>
+          ))}
+          {selected && (
+            <Popup
+              key={selected.id}
+              longitude={selected.longitude}
+              latitude={selected.latitude}
+              offset={24}
+              maxWidth="260px"
+              closeOnClick={false}
+              focusAfterOpen={false}
+              onClose={closePopup}
+            >
+              <div
+                onPointerEnter={() => window.clearTimeout(hoverTimeout.current)}
+                onPointerLeave={() => endHover(selected.id)}
               >
-                <div className="zone-map__info">
-                  <strong>{selected.name}</strong>
-                  <span>
-                    Users: <strong>{selected.users}</strong>
-                  </span>
-                  <span>
-                    {month} consumption: <strong>{formatKwh(selected.monthKwh, 0)}</strong>
-                  </span>
-                  <span>
-                    Critical alerts: <strong>{selected.criticalAlerts}</strong>
-                  </span>
-                </div>
-              </Popup>
-            )}
-          </Map>
-        </div>
+                <ZoneMapPopup zone={selected} consumption={consumption} alerts={alerts} />
+              </div>
+            </Popup>
+          )}
+        </MapSurface>
+      )}
+      {zones.data && !markers.length && (
+        <EmptyState title="No zones to display" message="Active zones with valid coordinates will appear here." />
+      )}
+      {missingCoordinates > 0 && (
+        <p className="mdms-map__message muted" role="status">
+          {missingCoordinates} {missingCoordinates === 1 ? "active zone has" : "active zones have"} missing or invalid coordinates.
+        </p>
+      )}
+      {markers.length > 0 && (
+        <details className="mdms-map__directory">
+          <summary>Zone links</summary>
+          <ul>
+            {markers.map((zone) => <li key={zone.id}><Link className="link" to={`/enterprise/zones/${zone.id}`}>{zone.name}</Link></li>)}
+          </ul>
+        </details>
       )}
     </section>
   );

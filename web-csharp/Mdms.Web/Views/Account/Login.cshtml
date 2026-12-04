@@ -1,9 +1,10 @@
 @model Mdms.Web.ViewModels.Account.LoginViewModel
 @{
-    ViewData["Title"] = "Log in";
+    ViewData["Title"] = "Login";
+    ViewData["SplitAuth"] = true;
 }
-<h1 class="auth-card__title">Welcome back</h1>
-<p class="auth-card__subtitle">Log in to the Meter Data Management System</p>
+<h1 class="auth-card__title">Login</h1>
+<p class="auth-card__subtitle">Sign in to your MDMS account</p>
 
 <form method="post" action="/login" asp-antiforgery="true" novalidate>
     <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
@@ -21,6 +22,7 @@
     </label>
 
     <div class="row row--between">
+        <label class="row"><input asp-for="RememberMe" /> Remember me</label>
         <a class="link" href="/forgot-password">Forgot password?</a>
     </div>
     <button type="submit" class="btn btn--primary btn--block" data-busy-text="Logging in…">Log in</button>

@@ -5,6 +5,7 @@
 <partial name="_PageHeader" model='("Enterprise dashboard", "Overview of all zones")' />
 
 <partial name="_StatCards" model="Model.Cards" />
+<partial name="_ZoneMap" model="Model.ZoneMap" />
 
 <div class="grid grid--2">
     <partial name="_BarChart" model="Model.MetersPerZone" />
@@ -14,7 +15,11 @@
             <h2 class="card__title">Recent critical alerts</h2>
             <a class="link" href="/enterprise/alerts?severity=Critical">View all</a>
         </div>
-        @if (Model.RecentCritical.Count == 0)
+        @if (Model.RecentCriticalError is { } alertError)
+        {
+            <p class="muted" role="status">@alertError</p>
+        }
+        else if (Model.RecentCritical.Count == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateViewModel("No critical alerts", "Nothing needs attention right now.", "bell")' />
         }

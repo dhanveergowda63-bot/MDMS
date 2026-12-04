@@ -1,0 +1,38 @@
+@model StatusConfirmationViewModel
+@{
+    string action = Model.Activating ? "Activate" : "Deactivate";
+    ViewData["Title"] = $"Confirm {action.ToLowerInvariant()}";
+}
+<partial name="_PageHeader" model='(ViewData["Title"]!.ToString()!, Model.Label)' />
+<section class="card narrow">
+    @if (Model.Activating)
+    {
+        <p>Restore active status for the selected records.</p>
+    }
+    else
+    {
+        <p>@(Model.Entity switch
+        {
+            "zones" => "Selected zones will be marked inactive. The status of their existing meters and accounts stays as it is.",
+            "users" => "Selected accounts will lose sign-in access. Their assigned meters and records are retained.",
+            _ => "Selected meters will be marked inactive. Their historical readings are retained."
+        })</p>
+    }
+    @if (Model.Impact is { } impact)
+    {
+        <p class="muted">This zone has @impact.ActiveMeters active meters and @impact.ActiveCustomers active customers.</p>
+    }
+    @if (Model.Ids.Count > 1)
+    {
+        <p class="muted">Selected IDs @string.Join(", ", Model.Ids)</p>
+    }
+    <form method="post" asp-antiforgery="true">
+        <div asp-validation-summary="All" class="form-error" role="alert"></div>
+        @foreach (int id in Model.Ids) { <input type="hidden" name="ids" value="@id" /> }
+        <input type="hidden" name="status" value="@Model.Status" />
+        <div class="row">
+            <a class="btn" href="@Model.ListPath">Cancel</a>
+            <button class="btn @(Model.Activating ? "btn--primary" : "btn--danger")" type="submit" data-busy-text="Updating?">@action</button>
+        </div>
+    </form>
+</section>

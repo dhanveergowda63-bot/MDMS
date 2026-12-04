@@ -1,11 +1,20 @@
 @using Mdms.Contracts.Meters
 @model (IReadOnlyList<MeterDto> Meters, bool ShowZone, string? DetailsBase, string? Sort)
 @* One table for meters, used by Zone and Enterprise. ShowZone adds the Zone column (Enterprise only). *@
-<div class="table-wrap">
+@{
+    string? listPath = Model.DetailsBase;
+    bool manage = listPath is not null && string.Equals(Context.Request.Path.Value, listPath, StringComparison.OrdinalIgnoreCase);
+}
+@if (manage)
+{
+    <partial name="_BulkStatus" model="listPath" />
+}
+<div class="table-wrap" role="region" aria-label="Meters" tabindex="0">
     <table class="table">
         <caption class="sr-only">Meters</caption>
         <thead>
             <tr>
+                @if (manage) { <th scope="col"><input type="checkbox" data-select-page aria-label="Select meters on this page" /></th> }
                 @if (Model.Sort is not null)
                 {
                     <partial name="_SortHeader" model='("Meter", "meterNumber", Model.Sort)' />
@@ -28,12 +37,14 @@
                     <th scope="col">Last read</th>
                     <th scope="col">Status</th>
                 }
+                @if (manage) { <th scope="col"><span class="sr-only">Actions</span></th> }
             </tr>
         </thead>
         <tbody>
             @foreach (var m in Model.Meters)
             {
                 <tr>
+                    @if (manage) { <td><input type="checkbox" form="status-selection" name="ids" value="@m.Id" aria-label="Select @m.MeterNumber" /></td> }
                     <td class="mono">
                         @if (Model.DetailsBase is not null)
                         {
@@ -50,6 +61,7 @@
                     <td class="num">@Format.Kwh(m.LastReadingKwh, 2)</td>
                     <td>@Format.DateTime(m.LastReadingAt)</td>
                     <td><partial name="_StatusBadge" model="m.Status" /></td>
+                    @if (manage) { <td><partial name="_ManagementActions" model="(listPath!, m.Id, m.MeterNumber, m.Status, true)" /></td> }
                 </tr>
             }
         </tbody>

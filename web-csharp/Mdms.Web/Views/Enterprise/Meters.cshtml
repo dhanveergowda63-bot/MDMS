@@ -20,7 +20,7 @@
     }
     else
     {
-        <partial name="_MeterTable" model='(list.Items, true, (string?)null, (string?)Model.Sort)' />
+        <partial name="_MeterTable" model='(list.Items, true, (string?)"/enterprise/meters", (string?)Model.Sort)' />
         <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
     }
 </section>

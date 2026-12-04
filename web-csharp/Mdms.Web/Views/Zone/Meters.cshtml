@@ -5,6 +5,8 @@
 }
 <partial name="_PageHeader" model='("Meter Management", $"Devices in zone {Model.ZoneName}")' />
 
+<div class="row no-print"><a class="btn btn--primary" href="/zone/meters/new">Add meter</a></div>
+
 <section class="card">
     <form method="get" class="filters">
         <partial name="_Search" model='(Model.Search, "Meter number or owner")' />

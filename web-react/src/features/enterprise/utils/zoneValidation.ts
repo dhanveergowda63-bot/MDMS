@@ -1,3 +1,4 @@
+import { parseCoordinate } from "../../../shared/maps/geography";
 import { validateCustomerForm } from "../../zone/utils/validation";
 
 export interface ZoneFormValues {
@@ -29,7 +30,7 @@ export const emptyZoneForm: ZoneFormValues = {
 
 function coordinateError(value: string, label: string, limit: number): string | undefined {
   if (!value.trim()) return `${label} is required`;
-  const n = Number(value);
+  const n = parseCoordinate(value);
   if (!Number.isFinite(n)) return `${label} must be a number`;
   if (Math.abs(n) > limit) return `${label} must be between -${limit} and ${limit}`;
   return undefined;

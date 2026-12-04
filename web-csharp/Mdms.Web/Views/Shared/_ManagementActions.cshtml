@@ -1,0 +1,14 @@
+@model (string ListPath, int Id, string Label, string Status, bool CanEdit)
+<details class="native-menu">
+    <summary class="icon-btn" aria-label="Actions for @Model.Label">?</summary>
+    <div class="menu">
+        <a class="menu__item" href="@Model.ListPath/@Model.Id">View details</a>
+        @if (Model.CanEdit)
+        {
+            <a class="menu__item" href="@Model.ListPath/@Model.Id/edit">Edit</a>
+            <a class="menu__item" href="@Model.ListPath/status?ids=@Model.Id&amp;status=@(Model.Status == "Active" ? "Deactivated" : "Active")">
+                @(Model.Status == "Active" ? "Deactivate" : "Activate")
+            </a>
+        }
+    </div>
+</details>

@@ -1,0 +1,35 @@
+@model ManagedUserViewModel
+@{
+    var account = Model.Account;
+    ViewData["Title"] = account.Name;
+    string basePath = $"/{Model.Workspace}";
+}
+<a class="link" href="@basePath/users">Back to users</a>
+<partial name="_PageHeader" model='(account.Name, Roles.Label(account.Role))' />
+<section class="card">
+    <dl class="detail-grid">
+        <div><dt>Email</dt><dd>@account.Email</dd></div>
+        <div><dt>Phone</dt><dd>@(account.Phone ?? Format.Empty)</dd></div>
+        <div><dt>Zone</dt><dd>@(account.ZoneName ?? Format.Empty)</dd></div>
+        <div><dt>Status</dt><dd><partial name="_StatusBadge" model="account.Status" /></dd></div>
+    </dl>
+    @if (Model.CanEdit)
+    {
+        <div class="row"><a class="btn" href="@basePath/users/@account.Id/edit">Edit account</a></div>
+    }
+</section>
+@if (Model.Meters is { } meters)
+{
+    <section class="card">
+        <h2 class="card__title">Assigned meters</h2>
+        @if (meters.Items.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No meters assigned", "This customer does not own a meter.", "gauge")' />
+        }
+        else
+        {
+            <partial name="_MeterTable" model='(meters.Items, Model.Workspace == "enterprise", (string?)$"{basePath}/meters", (string?)null)' />
+            <partial name="_Pager" model="new PagerViewModel(meters.Page, meters.PageSize, meters.TotalCount)" />
+        }
+    </section>
+}

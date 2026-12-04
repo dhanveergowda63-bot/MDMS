@@ -8,6 +8,7 @@ using Mdms.Data.Entities;
 using Mdms.Messaging.PasswordReset;
 using Mdms.Security.Passwords;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Mdms.Api.Features.Zones;
 
@@ -102,6 +103,27 @@ public sealed class ZoneCommands(
         await db.SaveChangesAsync(ct);
 
         return CommandResult<ZoneDto>.Ok((await queries.GetAsync(id, ct))!);
+    }
+
+    public async Task<CommandResult<int>> DeleteAsync(int id, CancellationToken ct)
+    {
+        // Keep all existing FK restrictions, including settings, accounts and audit history.
+        // The database checks references atomically, including records added concurrently.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            int deleted = await db.Zones.Where(z => z.ZoneId == id).ExecuteDeleteAsync(ct);
+            if (deleted == 0) return CommandResult<int>.NotFound();
+
+            audit.Add("Delete zone", "Zone", id, zoneId: null);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return CommandResult<int>.Ok(deleted);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return CommandResult<int>.Conflict("This zone has linked records. Deactivate the zone to remove it from the map.");
+        }
     }
 
     /// <summary>The number of zones changed; NotFound (and nothing changed) when any id is not a zone.</summary>

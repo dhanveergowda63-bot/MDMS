@@ -37,7 +37,9 @@ export function useApi<T>(
     if (key === null) return;
     const controller = new AbortController();
     fetcherRef.current(controller.signal).then(
-      (data) => setState({ key, data, error: undefined }),
+      (data) => {
+        if (!controller.signal.aborted) setState({ key, data, error: undefined });
+      },
       (error: unknown) => {
         if (!controller.signal.aborted)
           setState((prev) => ({ key, data: prev.data, error }));

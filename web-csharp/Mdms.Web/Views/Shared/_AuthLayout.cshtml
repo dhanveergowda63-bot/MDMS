@@ -1,20 +1,42 @@
+@{
+    bool split = ViewData["SplitAuth"] is true;
+}
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <partial name="_Head" />
-</head>
-<body class="auth-page">
-    <header class="auth-page__brand">
-        <a href="/">MDMS</a>
-        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch theme" title="Switch theme">
-            <span class="theme-icon theme-icon--light">@Icons.Svg("moon", 20)</span>
-            <span class="theme-icon theme-icon--dark">@Icons.Svg("sun", 20)</span>
-        </button>
-    </header>
-    <main class="auth-card">
-        <partial name="_Toast" />
-        @RenderBody()
-    </main>
+<head><partial name="_Head" /></head>
+<body class="auth-page @(split ? "auth-page--split" : null)">
+    @if (split)
+    {
+        <aside class="login-identity" aria-label="MDMS">
+            <partial name="_AuthBrand" />
+            <p class="login-identity__title">Meter Data Management System</p>
+            <svg class="login-identity__art" viewBox="0 0 600 260" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                @for (int i = 0; i < 12; i++)
+                {
+                    <path d="@($"M -40 {110 + i * 13} C 120 {-100 + i * 25}, 320 {380 - i * 14}, 640 {20 + i * 16}")"
+                          stroke="currentColor" stroke-width="1.2" opacity="@((0.08 + i * 0.035).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))" />
+                }
+            </svg>
+        </aside>
+    }
+    <div class="auth-pane">
+        <div class="auth-pane__toolbar">
+            <button type="button" class="icon-btn auth-theme" data-theme-toggle aria-label="Switch theme">
+                <span class="theme-icon theme-icon--light">@Icons.Svg("moon", 18)</span>
+                <span class="theme-icon theme-icon--dark">@Icons.Svg("sun", 18)</span>
+            </button>
+        </div>
+        <div class="auth-content">
+            <header class="auth-content__brand">
+                <partial name="_AuthBrand" />
+                <p>Meter Data Management System</p>
+            </header>
+            <main class="auth-card">
+                <partial name="_Toast" />
+                @RenderBody()
+            </main>
+        </div>
+    </div>
     <script src="~/js/mdms.js" asp-append-version="true"></script>
 </body>
 </html>

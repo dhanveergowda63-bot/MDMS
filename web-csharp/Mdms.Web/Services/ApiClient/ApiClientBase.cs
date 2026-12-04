@@ -1,3 +1,4 @@
+using Mdms.Contracts.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -48,6 +49,23 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
         using var response = await SendAsync(HttpMethod.Post, path, JsonContent.Create(body, options: Json), ct);
     }
 
+    protected async Task DeleteAsync(string path, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Delete, path, null, ct);
+    }
+
+    protected static async Task<IReadOnlyList<T>> ReadAllAsync<T>(Func<int, Task<PagedResult<T>>> load, CancellationToken ct)
+    {
+        var items = new List<T>();
+        for (int page = 1; ; page++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var result = await load(page);
+            items.AddRange(result.Items);
+            if (result.Items.Count == 0 || items.Count >= result.TotalCount) return items;
+        }
+    }
+
     /// <summary>Sends the request; returns the response only when it succeeded, otherwise throws.</summary>
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
     {
@@ -91,7 +109,7 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
                 case HttpStatusCode.Conflict:
                 {
                     var problem = await ReadProblemAsync(response, ct);
-                    throw new ApiConflictException(problem?.Detail ?? "This change conflicts with existing data.");
+                    throw new ApiConflictException(problem?.Detail ?? problem?.Title ?? "This change conflicts with existing data.");
                 }
                 default:
                     logger.LogWarning("MDMS API returned {Status} for {Method} {Path}", (int)response.StatusCode, method, url);

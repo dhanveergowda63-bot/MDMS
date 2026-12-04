@@ -19,6 +19,7 @@ import type { ListQuery } from "../../../services/query";
 import { errorMessage } from "../../../shared/utils/format";
 import type { Zone } from "../../../shared/types/models";
 import { deleteZone, getZoneImpact, getZones, setZoneStatus } from "../services/zoneService";
+import { useZoneRevision } from "../services/zoneRefresh";
 import ZoneFormModal from "../components/ZoneFormModal";
 
 const columns: Column<Zone>[] = [
@@ -57,7 +58,7 @@ export default function ZoneManagementPage() {
   const [toggling, setToggling] = useState<Zone | null>(null);
   const [deleting, setDeleting] = useState<Zone | null>(null);
   const [busy, setBusy] = useState(false);
-  const [version, setVersion] = useState(0); // bump to reload the list
+  const revision = useZoneRevision();
 
   const query: ListQuery = {
     page: table.page,
@@ -71,7 +72,7 @@ export default function ZoneManagementPage() {
   };
   const zones = useApi(
     (signal) => getZones(query, signal),
-    `${JSON.stringify(query)}#${version}`,
+    `${JSON.stringify(query)}#${revision}`,
   );
   const deactivating = toggling?.status === "Active";
   // Only a deactivation needs the impact (null key = no request).
@@ -90,7 +91,6 @@ export default function ZoneManagementPage() {
         `${toggling.name} is ${status === "Active" ? "active" : "deactivated"}.`,
         "success",
       );
-      setVersion((v) => v + 1);
       setToggling(null);
     } catch (error) {
       showToast(errorMessage(error), "error");
@@ -104,11 +104,10 @@ export default function ZoneManagementPage() {
     setBusy(true);
     try {
       await deleteZone(deleting.id);
-      showToast(`${deleting.name} deleted.`, "success");
-      setVersion((v) => v + 1);
+      if (zones.data?.data.length === 1 && table.page > 1) table.setPage(table.page - 1);
+      showToast(`Zone ${deleting.name} deleted.`, "success");
       setDeleting(null);
     } catch (error) {
-      // 409: still has meters or customers
       showToast(errorMessage(error), "error");
     } finally {
       setBusy(false);
@@ -205,7 +204,7 @@ export default function ZoneManagementPage() {
         open={formOpen}
         zone={editing}
         onClose={() => setFormOpen(false)}
-        onSaved={() => setVersion((v) => v + 1)}
+        onSaved={() => setFormOpen(false)}
       />
 
       <ConfirmDialog
@@ -217,7 +216,7 @@ export default function ZoneManagementPage() {
         confirmLabel={deactivating ? "Deactivate" : "Activate"}
         danger={deactivating}
         busy={busy}
-        onCancel={() => setToggling(null)}
+        onCancel={() => { if (!busy) setToggling(null); }}
         onConfirm={changeStatus}
       />
 

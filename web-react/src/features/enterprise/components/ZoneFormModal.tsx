@@ -1,4 +1,6 @@
 import { useState } from "react";
+import LocationPicker from "../../../shared/maps/LocationPicker";
+import { hasCoordinates, parseCoordinate } from "../../../shared/maps/geography";
 import type { ChangeEvent, FormEvent } from "react";
 import Modal from "../../../shared/components/feedback/Modal";
 import Button from "../../../shared/components/ui/Button";
@@ -36,6 +38,8 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
       : emptyZoneForm,
   );
   const [errors, setErrors] = useState<ZoneFormErrors>({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const point = { latitude: parseCoordinate(values.latitude), longitude: parseCoordinate(values.longitude) };
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -56,8 +60,7 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
       location: values.location.trim(),
       pincode: values.pincode.trim(),
       description: values.description.trim(),
-      latitude: Number(values.latitude),
-      longitude: Number(values.longitude),
+      ...point,
     };
     onSaving(true);
     try {
@@ -79,7 +82,7 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
     } catch (error) {
       // 400: show each message under its field; 409: name or email taken.
       const fieldErrors = apiFieldErrors(error);
-      if (fieldErrors) setErrors(fieldErrors as ZoneFormErrors);
+      if (fieldErrors && Object.keys(fieldErrors).length) setErrors(fieldErrors as ZoneFormErrors);
       else showToast(errorMessage(error), "error");
       onSaving(false);
     }
@@ -131,6 +134,24 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
           onChange={handleChange}
           error={errors.longitude}
         />
+      </div>
+      <div className="mdms-location-picker">
+        <Button onClick={() => setPickerOpen(!pickerOpen)} aria-expanded={pickerOpen}>
+          {pickerOpen ? "Use selected coordinates" : "Choose on map"}
+        </Button>
+        {pickerOpen && (
+          <>
+            <p className="field__hint">Click the map or drag the marker to set the coordinates.</p>
+            <LocationPicker point={hasCoordinates(point) ? point : null} onPick={(selected) => {
+              setValues((previous) => ({
+                ...previous,
+                latitude: String(selected.latitude),
+                longitude: String(selected.longitude),
+              }));
+              setErrors((previous) => ({ ...previous, latitude: undefined, longitude: undefined }));
+            }} />
+          </>
+        )}
       </div>
       <div className="field">
         <label htmlFor="zone-description" className="field__label">
