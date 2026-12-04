@@ -25,8 +25,20 @@
   --neutral: #66806a;
   --neutral-soft: #edf6ee;
 
-  --chart-1: #2e7d32;
-  --chart-2: #66bb6a;
+  /* Categorical chart colours in a fixed order (series 1 is the brand green), muted on purpose
+     (OKLCH L 0.56, C 0.14). Checked with the dataviz palette validator in both themes:
+     neighbours stay apart for colour-blind readers too, and every colour is over 3:1 on white. */
+  --series-1: #34893c;
+  --series-2: #3475c4;
+  --series-3: #af4d80;
+  --series-4: #a07100;
+  --series-5: #008e78;
+  --series-6: #b35713;
+  --series-7: #7c60bd;
+  --series-8: #b24743;
+
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
   --chart-grid: #ddeadf;
 
   --shadow: 0 1px 3px rgba(21, 58, 26, 0.10);
@@ -42,33 +54,44 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101611;
-  --surface: #19231a;
-  --surface-2: #263528;
-  --surface-hover: #263528;
-  --border: #405a42;
-  --text: #f1f8f2;
-  --text-muted: #afc5b1;
+  /* Neutral graphite: green stays in the accents only, so the dark theme does not turn into a swamp. */
+  --bg: #0e0f11;
+  --surface: #1a1b1e;
+  --surface-2: #232428;
+  --surface-hover: #28292d;
+  --border: #35373c;
+  --text: #eeeff1;
+  --text-muted: #a2a5ac;
 
   --primary: #66bb6a;
   --primary-hover: #81c784;
-  --primary-soft: #2e5332;
-  --on-primary: #101611;
+  --primary-soft: #1f3a24;
+  --on-primary: #111214;
 
   --success: #81c784;
-  --success-soft: #2e5332;
+  --success-soft: #1f3a24;
   --warning: #e6b45a;
-  --warning-soft: #4f4024;
+  --warning-soft: #3d311c;
   --danger: #f08a8a;
-  --danger-soft: #502d2d;
+  --danger-soft: #3f2526;
   --info: #76b9ae;
-  --info-soft: #29443f;
-  --neutral: #afc5b1;
-  --neutral-soft: #263528;
+  --info-soft: #1d3632;
+  --neutral: #a2a5ac;
+  --neutral-soft: #28292d;
 
-  --chart-1: #81c784;
-  --chart-2: #a5d6a7;
-  --chart-grid: #405a42;
+  /* Same hues as the light theme, stepped for the dark surface (OKLCH L 0.66, C 0.13). */
+  --series-1: #5aa75e;
+  --series-2: #5894e0;
+  --series-3: #cc6f9d;
+  --series-4: #bd9121;
+  --series-5: #00ab95;
+  --series-6: #d07843;
+  --series-7: #9881d9;
+  --series-8: #cf6963;
+
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-grid: #2c2e32;
 
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.48);
