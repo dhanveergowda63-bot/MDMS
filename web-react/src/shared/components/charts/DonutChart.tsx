@@ -53,7 +53,7 @@ export default function DonutChart({
               name,
             ]}
           />
-          <Legend wrapperStyle={{ fontSize: 13 }} />
+          <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="muted">{label}</span>} />
         </PieChart>
       </ResponsiveContainer>
       {centerValue && (
@@ -67,7 +67,7 @@ export default function DonutChart({
             pointerEvents: "none",
           }}
         >
-          <div style={{ fontSize: 28, fontWeight: 700, color: "var(--text)" }}>
+          <div className="mono" style={{ fontSize: 28, fontWeight: 600, color: "var(--text)" }}>
             {centerValue}
           </div>
           {centerLabel && (

@@ -1,4 +1,5 @@
 import { forwardRef, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import Input from "./Input";
 import type { InputProps } from "./Input";
 
@@ -19,7 +20,7 @@ const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
             onClick={() => setVisible((v) => !v)}
             aria-label={visible ? "Hide password" : "Show password"}
           >
-            {visible ? "Hide" : "Show"}
+            {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
           </button>
         }
       />

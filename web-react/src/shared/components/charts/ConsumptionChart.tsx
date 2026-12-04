@@ -49,43 +49,56 @@ export default function ConsumptionChart<T>({
       {/* Small values (e.g. hourly kWh) keep decimals so ticks don't all read "0". */}
       <YAxis
         {...axisProps}
-        width={56}
+        width={64}
         tickFormatter={(v: number) => formatNumber(v, Math.abs(v) < 10 ? 2 : 0)}
       />
       <Tooltip
         {...tooltipProps}
         formatter={(value, name) => [`${formatNumber(Number(value), 1)} ${unit}`, name]}
       />
-      {series.length > 1 && <Legend wrapperStyle={{ fontSize: 13 }} />}
+      {series.length > 1 && (
+        <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="muted">{label}</span>} />
+      )}
     </>
   );
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      {type === "bar" ? (
-        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          {common}
-          {series.map((s, i) => (
-            <Bar key={s.key} dataKey={seriesKey(s)} name={s.name} fill={color(i)} radius={[4, 4, 0, 0]} maxBarSize={48} />
-          ))}
-        </BarChart>
-      ) : (
-        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          {common}
-          {series.map((s, i) => (
-            <Line
-              key={s.key}
-              type="monotone"
-              dataKey={seriesKey(s)}
-              name={s.name}
-              stroke={color(i)}
-              strokeWidth={2}
-              dot={data.length <= 31 ? { r: 3 } : false}
-              activeDot={{ r: 5 }}
-            />
-          ))}
-        </LineChart>
-      )}
-    </ResponsiveContainer>
+    <div className="consumption-chart">
+      <span className="consumption-chart__unit">{unit}</span>
+      <ResponsiveContainer width="100%" height="100%">
+        {type === "bar" ? (
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            {common}
+            {series.map((s, i) => (
+              <Bar
+                key={s.key}
+                dataKey={seriesKey(s)}
+                name={s.name}
+                fill={color(i)}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={48}
+              />
+            ))}
+          </BarChart>
+        ) : (
+          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            {common}
+            {series.map((s, i) => (
+              <Line
+                key={s.key}
+                type="monotone"
+                dataKey={seriesKey(s)}
+                name={s.name}
+                stroke={color(i)}
+                strokeWidth={2}
+                strokeDasharray={i % 2 > 0 ? "5 4" : undefined}
+                dot={data.length <= 31 ? { r: 2.5, fill: "var(--surface)", strokeWidth: 1.5 } : false}
+                activeDot={{ r: 4 }}
+              />
+            ))}
+          </LineChart>
+        )}
+      </ResponsiveContainer>
+    </div>
   );
 }

@@ -20,6 +20,7 @@ export default function Sidebar({ items, collapsed, mobileOpen, onClose }: Sideb
                 <NavLink
                   to={to}
                   className={({ isActive }) => `app-sidebar__link ${isActive ? "is-active" : ""}`}
+                  aria-label={label}
                   title={collapsed ? label : undefined}
                   onClick={onClose}
                 >

@@ -76,7 +76,7 @@ export default function ZoneDashboard() {
         <StatCard
           label="Average usage"
           icon={<Activity size={18} />}
-          tone={usage && usage.changePercent > 10 ? "warning" : "default"}
+          tone={usage && usage.changePercent > 10 ? "warning" : "energy"}
           loading={history.loading}
           value={usage ? formatPercent(usage.changePercent) : "—"}
           hint={
@@ -89,7 +89,7 @@ export default function ZoneDashboard() {
         <StatCard
           label="Pending alerts"
           icon={<Bell size={18} />}
-          tone={(pendingAlerts.data ?? 0) > 0 ? "danger" : "success"}
+          tone={(pendingAlerts.data ?? 0) > 0 ? "warning" : "success"}
           loading={pendingAlerts.loading}
           value={pendingAlerts.error ? "—" : formatNumber(pendingAlerts.data ?? 0, 0)}
           hint="Open or acknowledged"

@@ -26,16 +26,12 @@
 .skeleton {
   display: inline-block;
   max-width: 100%;
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s ease-in-out infinite;
+  background: var(--surface-2);
+  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
 }
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
+@keyframes skeleton-pulse {
   to {
-    background-position: -200% 0;
+    opacity: 0.55;
   }
 }
 
@@ -51,9 +47,10 @@
 .empty-state__icon {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   background: var(--surface-2);
   margin-bottom: 12px;
 }
@@ -70,9 +67,32 @@
   margin: 4px 0 0;
   font-size: 14px;
   max-width: 420px;
+  overflow-wrap: anywhere;
 }
 .empty-state__action {
   margin-top: 16px;
+}
+
+.utility-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 16px;
+}
+.utility-page__card {
+  width: min(100%, 420px);
+  text-align: center;
+}
+.utility-page__code {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.utility-page__card h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 /* Modal */
@@ -83,11 +103,11 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(15, 17, 23, 0.55);
+  background: var(--overlay);
 }
 .modal {
   width: 100%;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -110,21 +130,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  gap: 12px;
+  padding: 16px clamp(16px, 3vw, 24px);
   border-bottom: 1px solid var(--border);
 }
 .modal__title {
   font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 .modal__body {
-  padding: 20px;
+  padding: 20px clamp(16px, 3vw, 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .modal__footer {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 14px 20px;
+  padding: 14px clamp(16px, 3vw, 24px);
   border-top: 1px solid var(--border);
 }
 .confirm__message {
@@ -150,7 +175,7 @@
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--success);
+  border-left: 2px solid var(--success);
   border-radius: 10px;
   box-shadow: var(--shadow-lg);
   font-size: 14px;
@@ -178,5 +203,13 @@
   from {
     transform: translateY(8px);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .loader__icon,
+  .toast {
+    animation: none;
   }
 }
