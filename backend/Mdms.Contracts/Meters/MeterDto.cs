@@ -12,6 +12,8 @@ public sealed record MeterDto
     public string Status {get;init;} = string.Empty;
     public string TariffCategory {get; init;} = string.Empty;
     public DateOnly InstalledOn {get; init;}
+    public decimal? Latitude {get; init;}
+    public decimal? Longitude {get; init;}
     public decimal? LastReadingKwh {get;init;}
     public DateTimeOffset? LastReadingAt {get;init;}
 }

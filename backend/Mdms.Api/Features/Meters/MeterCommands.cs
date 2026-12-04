@@ -41,6 +41,8 @@ public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQu
             Address = request.Address.Trim(),
             TariffCategory = request.TariffCategory,
             InstalledOn = request.InstalledOn!.Value,
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
             Status = MeterStatus.Active,
         };
         db.Meters.Add(meter);
@@ -105,6 +107,8 @@ public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQu
         meter.Address = request.Address.Trim();
         meter.TariffCategory = request.TariffCategory;
         meter.InstalledOn = request.InstalledOn!.Value;
+        meter.Latitude = request.Latitude;
+        meter.Longitude = request.Longitude;
         audit.Add("Update meter", "Meter", meter.MeterNumber, meter.ZoneId);
         await db.SaveChangesAsync(ct);
 

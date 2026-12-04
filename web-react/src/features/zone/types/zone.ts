@@ -38,6 +38,8 @@ export interface MeterFormValues {
   address: string;
   tariffCategory: TariffCategory | "";
   installedDate: string;
+  latitude: string;
+  longitude: string;
 }
 
 export interface CustomerFormValues {

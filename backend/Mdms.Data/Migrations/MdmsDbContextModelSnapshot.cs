@@ -316,6 +316,16 @@ namespace Mdms.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("installed_on");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("latitude");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("MeterNumber")
                         .IsRequired()
                         .HasColumnType("text")
@@ -356,6 +366,12 @@ namespace Mdms.Data.Migrations
 
                     b.ToTable("meters", null, t =>
                         {
+                            t.HasCheckConstraint("ck_meters_coordinates", "(latitude IS NULL) = (longitude IS NULL)");
+
+                            t.HasCheckConstraint("ck_meters_latitude", "latitude BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_meters_longitude", "longitude BETWEEN -180 AND 180");
+
                             t.HasCheckConstraint("ck_meters_status", "status IN ('Active', 'Pending', 'Deactivated')");
 
                             t.HasCheckConstraint("ck_meters_tariff", "tariff_category IN ('Domestic', 'Commercial', 'Industrial')");

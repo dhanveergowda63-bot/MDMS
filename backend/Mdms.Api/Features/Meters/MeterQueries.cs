@@ -49,6 +49,8 @@ public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
                 Status = m.Status,
                 TariffCategory = m.TariffCategory,
                 InstalledOn = m.InstalledOn,
+                Latitude = m.Latitude,
+                Longitude = m.Longitude,
                 LastReadingKwh = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (decimal?)r.RegisterKwh).FirstOrDefault(),
                 LastReadingAt = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (DateTimeOffset?)r.ReadAt).FirstOrDefault(),
         });

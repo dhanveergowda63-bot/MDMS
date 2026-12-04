@@ -7,7 +7,7 @@ namespace Mdms.Contracts.Meters;
 /// 200 with the MeterDto; 400 with field errors; 404 when the caller may not change the meter.
 /// The meter number and the zone do not change; status changes go through POST /meters/status.
 /// </summary>
-public sealed class UpdateMeterRequest
+public sealed class UpdateMeterRequest : IValidatableObject
 {
     // Another active customer of the same zone (a meter never leaves its zone).
     [Required, Range(1, int.MaxValue)]
@@ -22,4 +22,14 @@ public sealed class UpdateMeterRequest
 
     [Required]
     public DateOnly? InstalledOn { get; set; }
+
+    // Optional (CSV import and older meters have none), but both or neither.
+    [Range(-90.0, 90.0)]
+    public decimal? Latitude { get; set; }
+
+    [Range(-180.0, 180.0)]
+    public decimal? Longitude { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        MeterCoordinates.Validate(Latitude, Longitude);
 }

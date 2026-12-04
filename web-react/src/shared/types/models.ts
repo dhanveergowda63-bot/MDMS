@@ -47,6 +47,8 @@ export interface Meter {
   lastReadingAt: string | null;
   installedDate: string;
   tariffCategory: TariffCategory;
+  latitude: number | null; // null for meters added before coordinates existed
+  longitude: number | null;
 }
 
 export interface MeterReading {

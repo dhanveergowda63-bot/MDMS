@@ -131,6 +131,9 @@ export interface MeterCreateRequest {
   address: string;
   tariffCategory: string;
   installedOn: string; // YYYY-MM-DD
+  // Optional for the API (CSV import has none); both or neither.
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export const createMeter = async (body: MeterCreateRequest): Promise<Meter> =>
