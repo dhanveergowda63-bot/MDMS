@@ -5,6 +5,8 @@
 }
 <partial name="_PageHeader" model='(ViewData["Title"]!.ToString()!, Model.Label)' />
 <section class="card narrow">
+    <form data-management-form method="post" asp-antiforgery="true">
+    <p><strong>@Model.Label</strong></p>
     @if (Model.Activating)
     {
         <p>Restore active status for the selected records.</p>
@@ -26,13 +28,12 @@
     {
         <p class="muted">Selected IDs @string.Join(", ", Model.Ids)</p>
     }
-    <form method="post" asp-antiforgery="true">
         <div asp-validation-summary="All" class="form-error" role="alert"></div>
         @foreach (int id in Model.Ids) { <input type="hidden" name="ids" value="@id" /> }
         <input type="hidden" name="status" value="@Model.Status" />
-        <div class="row">
+        <div class="row" data-management-footer>
             <a class="btn" href="@Model.ListPath">Cancel</a>
-            <button class="btn @(Model.Activating ? "btn--primary" : "btn--danger")" type="submit" data-busy-text="Updating?">@action</button>
+            <button class="btn @(Model.Activating ? "btn--primary" : "btn--danger")" type="submit" data-busy-text="Updating…">@action</button>
         </div>
     </form>
 </section>

@@ -7,7 +7,7 @@
 }
 <partial name="_PageHeader" model='(title, "Zone details and map coordinates")' />
 <section class="card">
-    <form method="post" asp-antiforgery="true" novalidate>
+    <form data-management-form method="post" asp-antiforgery="true" novalidate>
         <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
         <div class="form-grid">
             <label class="field"><span class="field__label">Zone name</span><input asp-for="Name" class="field__input" /><span asp-validation-for="Name" class="field__error"></span></label>
@@ -17,12 +17,12 @@
             <label class="field"><span class="field__label">Latitude</span><input asp-for="Latitude" class="field__input" type="number" step="any" min="-90" max="90" /><span asp-validation-for="Latitude" class="field__error"></span></label>
             <label class="field"><span class="field__label">Longitude</span><input asp-for="Longitude" class="field__input" type="number" step="any" min="-180" max="180" /><span asp-validation-for="Longitude" class="field__error"></span></label>
         </div>
-        <partial name="_LocationPicker" />
+        <partial name="_LocationPicker" model='("Select zone location", (decimal?)null, (decimal?)null)' />
         @if (creation is not null)
         {
             <partial name="_ZoneAdminFields" model="creation" />
         }
-        <div class="row">
+        <div class="row" data-management-footer>
             <button class="btn btn--primary" type="submit" data-busy-text="Saving?">@(creation is null ? "Save changes" : "Add zone")</button>
             <a class="btn" href="/enterprise/zones">Cancel</a>
         </div>

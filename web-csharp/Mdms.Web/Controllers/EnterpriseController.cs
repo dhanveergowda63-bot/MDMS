@@ -1,5 +1,6 @@
 using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
+using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Users;
 using Mdms.Contracts.Zones;
@@ -28,6 +29,7 @@ public sealed class EnterpriseController(
     AuditLogsApiClient auditLogs,
     SettingsApiClient settings,
     TimeProvider clock,
+    DashboardsApiClient dashboards,
     ConsumptionCharts consumption) : Controller
 {
     private const int PageSize = 10;
@@ -40,41 +42,38 @@ public sealed class EnterpriseController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Dashboard(CancellationToken ct)
     {
-        var zonesTask = ReadDashboardAsync(() => zones.AllAsync(ct));
-        var metersTask = ReadDashboardAsync(() => meters.CountAsync(ct: ct));
-        var activeMetersTask = ReadDashboardAsync(() => meters.CountAsync(status: "Active", ct: ct));
-        var criticalTask = ReadDashboardAsync(() => alerts.CountAsync(severity: "Critical", unresolved: true, ct: ct));
-        var customersTask = ReadDashboardAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
-        var recentTask = ReadDashboardAsync(() => alerts.ListAsync(
-            new AlertListQuery { Severity = "Critical", Sort = "-createdAt", PageSize = 5 }, ct));
-        await Task.WhenAll(zonesTask, metersTask, activeMetersTask, criticalTask, customersTask, recentTask);
+        var zonesTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
+        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
+        var activeMetersTask = ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
+        var customersTask = ApiSnapshot.ReadAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
+        await Task.WhenAll(zonesTask, summaryTask, activeMetersTask, customersTask);
 
         var (zoneRows, zoneError) = zonesTask.Result;
         var allZones = zoneRows ?? [];
-        var (meterCount, meterError) = metersTask.Result;
+        var (summary, summaryError) = summaryTask.Result;
         var (activeMeters, activeMeterError) = activeMetersTask.Result;
         var (customerCount, customerError) = customersTask.Result;
-        var (criticalCount, criticalError) = criticalTask.Result;
-        var (recent, recentError) = recentTask.Result;
+        int? criticalCount = summary?.CriticalAlerts;
         var cards = new List<StatCardViewModel>
         {
-            new("Zones", CountLabel(allZones.Count, zoneError), zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
-            new("Meters", CountLabel(meterCount, meterError), meterError ?? activeMeterError ?? $"{activeMeters} active", "neutral", "gauge"),
-            new("Customers", CountLabel(customerCount, customerError), customerError ?? "across all zones", "neutral", "users"),
-            new("Critical alerts", CountLabel(criticalCount, criticalError), criticalError ?? "open or acknowledged",
+            new("Total zones", summary is null ? CountLabel(allZones.Count, zoneError) : Format.Number(summary.TotalZones),
+                zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
+            new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active", "neutral", "gauge"),
+            new("Total customers", CountLabel(customerCount, customerError), customerError ?? "Across all zones", "neutral", "users"),
+            new("Critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
                 criticalCount > 0 ? "danger" : "neutral", "alert"),
         };
-        var chart = new BarChartViewModel("Meters per zone", "Total meters in each zone",
-            allZones.Select(z => new ChartPoint(z.Name, z.TotalMeters)).ToList(), "meters");
-        return View(new EnterpriseDashboardViewModel(cards, chart, recent?.Items ?? [], allZones,
-            ZoneMapViewModel.FromZones(allZones, zoneError), recentError));
+        var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
+            summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
+        return View(new EnterpriseDashboardViewModel(cards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
+            ZoneMapViewModel.FromZones(allZones, zoneError), summaryError));
     }
 
     [HttpGet("dashboard/map-zones")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> MapZones(CancellationToken ct)
     {
-        var (rows, error) = await ReadDashboardAsync(() => zones.AllAsync(ct));
+        var (rows, error) = await ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
         return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? []).Markers)
             : Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
@@ -84,8 +83,8 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> MapStatistics(int zoneId, CancellationToken ct)
     {
         if (zoneId < 1) return BadRequest();
-        var consumptionTask = ReadDashboardAsync(() => MapConsumptionAsync(zoneId, ct));
-        var alertsTask = ReadDashboardAsync(() => alerts.ListAsync(new AlertListQuery
+        var consumptionTask = ApiSnapshot.ReadAsync(() => MapConsumptionAsync(zoneId, ct));
+        var alertsTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
             ZoneId = zoneId, Severity = "Critical", Status = "Open", PageSize = 1
         }, ct));
@@ -104,46 +103,57 @@ public sealed class EnterpriseController(
             readings.Count == 0 ? null : readings.Sum(row => row.TotalKwh));
     }
 
-    private static async Task<(T? Data, string? Error)> ReadDashboardAsync<T>(Func<Task<T>> read)
-    {
-        try { return (await read(), null); }
-        catch (ApiException ex) when (ex is not ApiUnauthorizedException and not ApiForbiddenException)
-        {
-            return (default, ex.Message);
-        }
-    }
-
     private static string CountLabel(int count, string? error) => error is null ? Format.Number(count) : Format.Empty;
 
     [HttpGet("zones")]
     public async Task<IActionResult> Zones(int page = 1, string? search = null, string? status = null, string? sort = null, CancellationToken ct = default)
     {
         status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus));
-        sort = UrlState.Allowed(sort, "name", "-name", "totalMeters", "-totalMeters") ?? "name";
+        sort = UrlState.AllowedSort(sort, "name", "name", "location", "adminName", "totalMeters", "totalUsers", "status");
         search = Trim(search);
         var result = await zones.ListAsync(new ZoneListQuery { Search = search, Status = status, Sort = sort, Page = Math.Max(1, page), PageSize = PageSize }, ct);
         return View(new ZonesViewModel(result, search, status, sort));
     }
 
     [HttpGet("zones/{id:int:min(1)}")]
-    public async Task<IActionResult> ZoneDetails(int id, int page = 1, CancellationToken ct = default)
+    public async Task<IActionResult> ZoneDetails(int id, string? tab, string? search, string? status, string? sort,
+        int page = 1, CancellationToken ct = default)
     {
+        bool showCustomers = tab == "users";
+        page = Math.Max(1, page);
         var zoneTask = zones.GetAsync(id, ct);
-        var metersTask = meters.ListAsync(new MeterListQuery { ZoneId = id, Sort = "meterNumber", Page = Math.Max(1, page), PageSize = PageSize }, ct);
-        var adminsTask = users.ListAsync(new UserListQuery { ZoneId = id, Role = Roles.ZoneAdmin, PageSize = 10 }, ct);
-        var openTask = alerts.CountAsync(id, unresolved: true, ct: ct);
-        var criticalTask = alerts.CountAsync(id, "Critical", true, ct);
-        await Task.WhenAll(zoneTask, metersTask, adminsTask, openTask, criticalTask);
+        var activeTask = meters.CountAsync(id, "Active", ct);
+        var openTask = alerts.ListAsync(new AlertListQuery { ZoneId = id, Status = "Open", PageSize = 1 }, ct);
+        Task<PagedResult<MeterDto>>? metersTask = null;
+        Task<PagedResult<UserDto>>? customersTask = null;
+        if (showCustomers)
+        {
+            (search, _, status, sort) = UserFilters(search, Roles.Customer, status, sort);
+            customersTask = users.ListAsync(new UserListQuery
+            {
+                ZoneId = id, Role = Roles.Customer, Status = status, Search = search, Sort = sort, Page = page, PageSize = PageSize
+            }, ct);
+        }
+        else
+        {
+            (search, status, _, sort) = MeterFilters(search, status, null, sort);
+            metersTask = meters.ListAsync(new MeterListQuery
+            {
+                ZoneId = id, Status = status, Search = search, Sort = sort, Page = page, PageSize = PageSize
+            }, ct);
+        }
+        await Task.WhenAll(zoneTask, activeTask, openTask, (Task?)customersTask ?? (Task?)metersTask ?? Task.CompletedTask);
 
-        var zone = zoneTask.Result;
+        var zone = await zoneTask;
+        int open = (await openTask).TotalCount;
         var cards = new List<StatCardViewModel>
         {
-            new("Meters", Format.Number(zone.TotalMeters), null, "primary", "gauge"),
-            new("Users", Format.Number(zone.TotalUsers), null, "neutral", "users"),
-            new("Open alerts", Format.Number(openTask.Result), null, openTask.Result > 0 ? "warning" : "success", "bell"),
-            new("Critical alerts", Format.Number(criticalTask.Result), "open", criticalTask.Result > 0 ? "danger" : "success", "alert"),
+            new("Total meters", Format.Number(zone.TotalMeters), null, "primary", "gauge"),
+            new("Active meters", Format.Number(await activeTask), null, "success", "gauge"),
+            new("Customers", Format.Number(zone.TotalUsers), null, "neutral", "users"),
+            new("Open alerts", Format.Number(open), "Awaiting acknowledgement", open > 0 ? "warning" : "success", "bell"),
         };
-        return View(new ZoneDetailsViewModel(zone, cards, metersTask.Result, adminsTask.Result.Items));
+        return View(new ZoneDetailsViewModel(zone, cards, metersTask?.Result, customersTask?.Result, search, status, sort));
     }
 
     [HttpGet("meters")]
@@ -261,38 +271,34 @@ public sealed class EnterpriseController(
 
     [HttpGet("audit-logs")]
     public async Task<IActionResult> AuditLogs(int page = 1, string? search = null, string? status = null,
-        DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
+        DateOnly? from = null, DateOnly? to = null, string? sort = null, int? userId = null, int? zoneId = null, CancellationToken ct = default)
     {
-        var filters = AuditFilters(search, status, from, to, sort);
-        var result = await auditLogs.ListAsync(new AuditLogListQuery
-        {
-            Search = filters.Search, Status = filters.Status, From = filters.From, To = filters.To, Sort = filters.Sort,
-            Page = Math.Max(1, page), PageSize = PageSize,
-        }, ct);
-        return View(new AuditLogsViewModel(result, filters.Search, filters.Status, filters.From, filters.To, filters.Sort));
+        var filters = AuditFilters(search, status, from, to, sort, userId, zoneId, page);
+        return View(new AuditLogsViewModel(await auditLogs.ListAsync(filters, ct), filters));
     }
 
     /// <summary>The audit log with the page's filters, as CSV.</summary>
     [HttpGet("audit-logs/export.csv")]
     public async Task<IActionResult> AuditLogsCsv(string? search = null, string? status = null,
-        DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
+        DateOnly? from = null, DateOnly? to = null, string? sort = null, int? userId = null, int? zoneId = null, CancellationToken ct = default)
     {
-        var (rows, _) = await auditLogs.AllAsync(AuditFilters(search, status, from, to, sort), AuditCsvLimit, ct);
+        var (rows, _) = await auditLogs.AllAsync(AuditFilters(search, status, from, to, sort, userId, zoneId), AuditCsvLimit, ct);
         return Csv(ExportTables.AuditLogs(rows), "audit-logs");
     }
 
     /// <summary>The audit log with the page's filters, as a PDF (the first entries in the page's order).</summary>
     [HttpGet("audit-logs/pdf")]
     public async Task<IActionResult> AuditLogsPdf(string? search = null, string? status = null,
-        DateOnly? from = null, DateOnly? to = null, string? sort = null, CancellationToken ct = default)
+        DateOnly? from = null, DateOnly? to = null, string? sort = null, int? userId = null, int? zoneId = null, CancellationToken ct = default)
     {
-        var filters = AuditFilters(search, status, from, to, sort);
+        var filters = AuditFilters(search, status, from, to, sort, userId, zoneId);
         var (rows, total) = await auditLogs.AllAsync(filters, AuditPdfLimit, ct);
 
         var parts = new List<string>();
         if (filters.Search is not null) parts.Add($"search \"{filters.Search}\"");
         if (filters.Status is not null) parts.Add($"status {filters.Status}");
-        parts.Add(filters.Sort == "loggedAt" ? "oldest first" : "newest first");
+        if (filters.UserId is int auditUser) parts.Add($"user #{auditUser}");
+        if (filters.ZoneId is int auditZone) parts.Add($"zone #{auditZone}");
 
         var now = clock.GetUtcNow();
         return File(PdfReports.AuditLog(rows, total, filters.From, filters.To, string.Join(" · ", parts), now),
@@ -356,16 +362,17 @@ public sealed class EnterpriseController(
         (Trim(search),
          UrlState.Allowed(status, FilterOptions.Values(FilterOptions.MeterStatus)),
          UrlState.Allowed(tariff, FilterOptions.Values(FilterOptions.Tariff)),
-         UrlState.Allowed(sort, "meterNumber", "-lastReadingAt", "status") ?? "meterNumber");
+         UrlState.AllowedSort(sort, "meterNumber", "meterNumber", "ownerName", "zoneName", "tariffCategory", "lastReadingKwh", "lastReadingAt", "status"));
 
     private static (string? Search, string? Role, string? Status, string Sort) UserFilters(
         string? search, string? role, string? status, string? sort) =>
         (Trim(search),
          UrlState.Allowed(role, Roles.All),
          UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus)),
-         UrlState.Allowed(sort, "name", "-createdAt") ?? "name");
+         UrlState.AllowedSort(sort, "name", "name", "email", "phone", "role", "zoneId", "meterCount", "createdAt", "status"));
 
-    private static AuditLogListQuery AuditFilters(string? search, string? status, DateOnly? from, DateOnly? to, string? sort)
+    private static AuditLogListQuery AuditFilters(string? search, string? status, DateOnly? from, DateOnly? to, string? sort,
+        int? userId, int? zoneId, int page = 1)
     {
         if (from is DateOnly f && to is DateOnly t && f > t) (from, to) = (to, from); // keep the range the right way round
         return new AuditLogListQuery
@@ -374,7 +381,11 @@ public sealed class EnterpriseController(
             Status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AuditStatus)),
             From = from,
             To = to,
-            Sort = UrlState.Allowed(sort, "loggedAt", "-loggedAt") ?? "-loggedAt",
+            Sort = UrlState.AllowedSort(sort, "-loggedAt", "id", "loggedAt", "userName", "actionType", "resourceType", "status"),
+            UserId = userId is > 0 ? userId : null,
+            ZoneId = zoneId is > 0 ? zoneId : null,
+            Page = Math.Max(1, page),
+            PageSize = PageSize,
         };
     }
 

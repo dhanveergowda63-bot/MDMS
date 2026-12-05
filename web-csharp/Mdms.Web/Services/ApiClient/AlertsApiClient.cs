@@ -23,4 +23,10 @@ public sealed class AlertsApiClient(HttpClient http, ILogger<AlertsApiClient> lo
         {
             Severity = "Critical", Unresolved = true, Page = page, PageSize = 100
         }, ct), ct);
+
+    public Task<IReadOnlyList<AlertDto>> UnresolvedForZoneAsync(int zoneId, CancellationToken ct) =>
+        ReadAllAsync(page => ListAsync(new AlertListQuery
+        {
+            ZoneId = zoneId, Unresolved = true, Sort = "id", Page = page, PageSize = 100
+        }, ct), ct);
 }

@@ -5,7 +5,7 @@
     border: 1px solid var(--border);
     background: var(--surface);
 }
-.mdms-map[hidden], [data-zone-map] [hidden] { display: none; }
+.mdms-map[hidden], [data-zone-map] [hidden], [data-meter-map] [hidden] { display: none; }
 .mdms-map--picker { height: clamp(220px, 35vh, 320px); }
 .mdms-map__heading { flex-wrap: wrap; gap: 8px; }
 .mdms-map__message, .mdms-map__directory, [data-map-confirm] { margin-top: 8px; }
@@ -38,3 +38,24 @@
 .mdms-map__info { display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
 .mdms-location-picker { margin-bottom: 12px; }
 .mdms-location-picker > summary { width: fit-content; }
+.meter-map__toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.meter-map__toolbar .field { margin: 0; }
+.meter-map__coverage { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; margin: 0; }
+.meter-map__coverage div { flex: 1 0 100px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.meter-map__coverage dt { color: var(--text-muted); font-size: 12px; }
+.meter-map__coverage dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter-map__legend { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; list-style: none; margin: 12px 0 0; }
+.meter-map__legend li { display: flex; align-items: center; gap: 6px; }
+.meter-map__legend span { width: 10px; height: 10px; border-radius: 50%; background: var(--meter-pin-color); }
+.meter-map--healthy { --meter-pin-color: #059669; }
+.meter-map--warning { --meter-pin-color: #d97706; }
+.meter-map--critical { --meter-pin-color: #dc2626; }
+.meter-map--pending, .meter-map--unknown { --meter-pin-color: #2563eb; }
+.meter-map--deactivated { --meter-pin-color: #64748b; }
+.mdms-map__pin.meter-map__pin { width: 32px; height: 32px; background: var(--meter-pin-color); }
+.mdms-map__pin:focus-visible, .mdms-map__pin[aria-expanded="true"] { outline-color: var(--text); }
+.mdms-map__metrics { display: grid; grid-template-columns: 1fr minmax(0, 1fr); column-gap: 8px; row-gap: 4px; margin: 6px 0; }
+.mdms-map__metrics dt { color: var(--text-muted); }
+.mdms-map__metrics dd { margin: 0; }
+.meter-map__hint { display: block; font-size: 12px; }
+.meter-form__assignment, .meter-form__customer { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 0 0 16px; }

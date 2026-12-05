@@ -30,7 +30,7 @@
 <section class="card" id="report">
     <div class="chart-card__head">
         <h2 class="card__title">Consumption report</h2>
-        <p class="muted">Choose a period of up to one year. Leave the meters empty for the whole zone, or download the period as a PDF.</p>
+        <p class="muted">Choose a period of up to 366 days. Leave the meters empty for the whole zone.</p>
     </div>
     <form method="get" action="/zone/reports#report" class="filters report-form no-print" novalidate>
         <label class="field field--compact">
@@ -69,11 +69,10 @@
         </div>
         @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
         <button type="submit" class="btn btn--primary">Show report</button>
-        @* Same dates to the PDF export (daily consumption of the whole zone). *@
+        <button type="submit" class="btn btn--secondary" formaction="/zone/reports/csv">@Icons.Svg("download", 16) Download CSV</button>
         <button type="submit" class="btn btn--secondary" formaction="/zone/reports/pdf">@Icons.Svg("download", 16) Download PDF</button>
         <a class="btn btn--ghost" href="/zone/reports#report">Reset</a>
     </form>
-    <p class="note no-print">The PDF lists the daily consumption of the whole zone for these dates (meter choice is not used).</p>
 </section>
 
 @if (report.Chart is not null)

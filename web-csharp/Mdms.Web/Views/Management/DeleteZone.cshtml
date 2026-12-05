@@ -5,10 +5,10 @@
 <partial name="_PageHeader" model='("Delete zone", Model.Name)' />
 
 <section class="card">
-    <form method="post" asp-antiforgery="true">
+    <form data-management-form method="post" asp-antiforgery="true">
         <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
         <p>Delete @Model.Name permanently? Zones with linked records can be deactivated.</p>
-        <div class="row">
+        <div class="row" data-management-footer>
             <button type="submit" class="btn btn--danger" data-busy-text="Deleting…">Delete zone</button>
             <a class="btn" href="/enterprise/zones/@Model.Id">Cancel</a>
         </div>

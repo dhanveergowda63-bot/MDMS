@@ -1,50 +1,96 @@
-@model Mdms.Contracts.Meters.UpdateMeterRequest
-@using Mdms.Contracts.Meters
-@using Mdms.Contracts.Users
+@model Mdms.Web.ViewModels.Shared.MeterFormViewModel
+@using System.Globalization
 @{
-    var meter = ViewData["Meter"] as MeterDto;
-    var owners = (IReadOnlyList<UserDto>)ViewData["Owners"]!;
+    var meter = Model.Meter;
     string workspace = User.IsInRole(Roles.Enterprise) ? "enterprise" : "zone";
     string title = meter is null ? "Add meter" : $"Edit meter {meter.MeterNumber}";
     ViewData["Title"] = title;
 }
 <partial name="_PageHeader" model='(title, "Owner, installation and tariff details")' />
 <section class="card">
-    <form method="post" asp-antiforgery="true" novalidate class="narrow">
+    <form data-management-form method="post" asp-antiforgery="true" class="narrow" data-meter-form>
         <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
         @if (meter is null)
         {
             <label class="field">
-                <span class="field__label">Meter ID</span>
-                @Html.TextBox("MeterNumber", null, new { @class = "field__input", placeholder = "M-1234", maxlength = 20 })
-                @Html.ValidationMessage("MeterNumber", null, new { @class = "field__error" })
+                <span class="field__label">Meter number</span>
+                <input asp-for="MeterNumber" class="field__input" placeholder="M-1234" maxlength="20" required />
+                <span asp-validation-for="MeterNumber" class="field__error"></span>
             </label>
         }
-        <label class="field">
-            <span class="field__label">Owner</span>
-            <select asp-for="OwnerId" class="field__input">
-                <option value="">Select an active customer</option>
-                @foreach (var owner in owners)
-                {
-                    <option value="@owner.Id">@owner.Name (@owner.Email)</option>
-                }
-            </select>
+        @if (meter is null && Model.CustomerReceipt is not null)
+        {
+            <input asp-for="CustomerReceipt" type="hidden" />
+            @if (Model.SavedCustomer is { } saved)
+            {
+                <p class="field__hint" role="status">Customer <strong>@saved.Name</strong> was created. This meter will be assigned to that account.</p>
+            }
             <span asp-validation-for="OwnerId" class="field__error"></span>
-        </label>
-        <label class="field"><span class="field__label">Installation address</span><input asp-for="Address" class="field__input" /><span asp-validation-for="Address" class="field__error"></span></label>
+        }
+        else
+        {
+            @if (meter is null)
+            {
+                <fieldset class="meter-form__assignment">
+                    <legend class="field__label">Customer assignment</legend>
+                    <div class="row">
+                        <label><input asp-for="OwnerMode" type="radio" value="Existing" id="owner-existing" /> Existing customer</label>
+                        <label><input asp-for="OwnerMode" type="radio" value="New" id="owner-new" /> Create a new customer</label>
+                    </div>
+                </fieldset>
+            }
+            <div data-owner-fields>
+                <label class="field">
+                    <span class="field__label">Owner (customer)</span>
+                    <select asp-for="OwnerId" class="field__input">
+                        <option value="">Select an active customer</option>
+                        @foreach (var owner in Model.Owners)
+                        {
+                            <option value="@owner.Id">@owner.Name@(string.IsNullOrEmpty(owner.Email) ? "" : $" ({owner.Email})")</option>
+                        }
+                    </select>
+                    <span asp-validation-for="OwnerId" class="field__error"></span>
+                </label>
+                @if (Model.OwnerLoadError is { } error)
+                {
+                    <p class="field__error" role="status">@error</p>
+                }
+            </div>
+            @if (meter is null)
+            {
+                <div class="meter-form__customer" data-customer-fields>
+                    <label class="field"><span class="field__label">Full name</span><input asp-for="Customer.Name" class="field__input" /><span asp-validation-for="Customer.Name" class="field__error"></span></label>
+                    <div class="form-grid">
+                        <label class="field"><span class="field__label">Email</span><input asp-for="Customer.Email" class="field__input" type="email" /><span asp-validation-for="Customer.Email" class="field__error"></span></label>
+                        <label class="field"><span class="field__label">Phone</span><input asp-for="Customer.Phone" class="field__input" type="tel" /><span asp-validation-for="Customer.Phone" class="field__error"></span></label>
+                    </div>
+                    <p class="field__hint">The customer joins your assigned zone and can set their password through the account setup email.</p>
+                </div>
+            }
+        }
+        <label class="field"><span class="field__label">Installation address</span><input asp-for="Address" class="field__input" required minlength="5" maxlength="120" /><span asp-validation-for="Address" class="field__error"></span></label>
         <div class="form-grid">
             <label class="field">
                 <span class="field__label">Tariff category</span>
-                <select asp-for="TariffCategory" class="field__input">
+                <select asp-for="TariffCategory" class="field__input" required>
                     <option value="">Select a tariff</option>
                     @foreach (var option in FilterOptions.Tariff) { <option value="@option.Value">@option.Label</option> }
                 </select>
                 <span asp-validation-for="TariffCategory" class="field__error"></span>
             </label>
-            <label class="field"><span class="field__label">Installed on</span><input asp-for="InstalledOn" class="field__input" type="date" asp-format="{0:yyyy-MM-dd}" /><span asp-validation-for="InstalledOn" class="field__error"></span></label>
+            <label class="field"><span class="field__label">Installed on</span><input asp-for="InstalledOn" class="field__input" type="date" asp-format="{0:yyyy-MM-dd}" required /><span asp-validation-for="InstalledOn" class="field__error"></span></label>
         </div>
-        <div class="row">
-            <button class="btn btn--primary" type="submit" data-busy-text="Saving?">@(meter is null ? "Add meter" : "Save changes")</button>
+        <div class="form-grid">
+            <label class="field"><span class="field__label">Latitude</span><input asp-for="Latitude" asp-format="{0:0.######}" class="field__input" type="number" step="any" min="-90" max="90" required="@(meter is null)" /><span asp-validation-for="Latitude" class="field__error"></span></label>
+            <label class="field"><span class="field__label">Longitude</span><input asp-for="Longitude" asp-format="{0:0.######}" class="field__input" type="number" step="any" min="-180" max="180" required="@(meter is null)" /><span asp-validation-for="Longitude" class="field__error"></span></label>
+        </div>
+        @if (meter is { Latitude: null } or { Longitude: null })
+        {
+            <p class="field__hint">This meter has no mapped installation location.</p>
+        }
+        <partial name="_LocationPicker" model='("Select meter installation location", Model.ZoneLatitude, Model.ZoneLongitude)' />
+        <div class="row" data-management-footer>
+            <button class="btn btn--primary" type="submit" data-busy-text="Saving…">@(meter is null ? "Add meter" : "Save changes")</button>
             <a class="btn" href="/@workspace/meters">Cancel</a>
         </div>
     </form>

@@ -2,35 +2,40 @@
 @{
     ViewData["Title"] = "Zone dashboard";
 }
-<partial name="_PageHeader" model='($"{Model.Zone.Name} zone", $"{Model.Zone.Location} · PIN {Model.Zone.Pincode}")' />
-
-<partial name="_StatCards" model="Model.Cards" />
-
-<div class="grid grid--1-2">
-    <partial name="_Donut" model="Model.MeterStatus" />
-
-    <section class="card">
-        <div class="card__head">
-            <h2 class="card__title">Recent alerts</h2>
-            <a class="link" href="/zone/alerts">View all</a>
-        </div>
-        @if (Model.RecentAlerts.Count == 0)
-        {
-            <partial name="_EmptyState" model='new EmptyStateViewModel("No alerts", "Nothing needs attention right now.", "bell")' />
-        }
-        else
-        {
-            <partial name="_AlertTable" model='(Model.RecentAlerts, false, (string?)null)' />
-        }
-    </section>
-</div>
-
-<section class="card quick-actions">
-    <h2 class="card__title">Quick actions</h2>
-    <div class="row">
-        <a class="btn btn--secondary" href="/zone/meters">Manage meters</a>
-        <a class="btn btn--secondary" href="/zone/users">Manage customers</a>
-        <a class="btn btn--secondary" href="/zone/reports">Open reports</a>
-        <a class="btn btn--secondary" href="/zone/settings">Alert thresholds</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Zone dashboard</h1>
+        <p class="page-header__subtitle">@(Model.Zone?.Name ?? Model.ZoneName ?? "Assigned zone")</p>
     </div>
+    <div class="page-header__actions">
+        <a class="btn btn--primary" href="/zone/meters/new" data-management-dialog>@Icons.Svg("plus", 16) Add meter</a>
+        <a class="btn" href="/zone/reports">@Icons.Svg("file", 16) Generate report</a>
+    </div>
+</div>
+<partial name="_StatCards" model="Model.Cards" />
+<partial name="_MeterMap" model='((decimal?)Model.Zone?.Latitude, (decimal?)Model.Zone?.Longitude)' />
+
+<section class="card chart-card" id="consumption">
+    <div class="chart-card__head chart-card__head--split">
+        <div>
+            <h2 class="card__title">@Model.Consumption.Title</h2>
+            <p class="muted">@Model.Consumption.Caption</p>
+        </div>
+        <nav class="segmented" aria-label="Consumption period">
+            <a class="segmented__item @(!Model.Monthly ? "segmented__item--active" : "")" aria-current="@(!Model.Monthly ? "page" : null)" href="?range=week#consumption">Week</a>
+            <a class="segmented__item @(Model.Monthly ? "segmented__item--active" : "")" aria-current="@(Model.Monthly ? "page" : null)" href="?range=month#consumption">Month</a>
+        </nav>
+    </div>
+    @if (Model.ConsumptionError is { } error)
+    {
+        <p class="field__error" role="status">Consumption is unavailable. @error</p>
+    }
+    else if (Model.Consumption.Labels.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No readings yet", "Consumption appears when readings are available.", "chart")' />
+    }
+    else
+    {
+        <partial name="_ChartBody" model="Model.Consumption" />
+    }
 </section>

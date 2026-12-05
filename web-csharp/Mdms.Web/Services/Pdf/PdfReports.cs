@@ -4,6 +4,7 @@ using Mdms.Contracts.Consumption;
 using Mdms.Contracts.Zones;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Ui;
+using Mdms.Web.ViewModels.Shared;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -103,6 +104,20 @@ public static class PdfReports
                 }),
                 ["Total", Format.Kwh(total, 2), "", ""]);
         });
+    }
+
+    public static byte[] SelectedMeterConsumption(ZoneDto zone, DateOnly from, DateOnly to,
+        IReadOnlyList<ChartSeries> series, DateTimeOffset now)
+    {
+        var header = new Header("Meter consumption report", $"{Format.Date(from)} – {Format.Date(to)}",
+            [("Zone", $"{zone.Name} (ID {zone.Id})"), ("Meters", string.Join(", ", series.Select(s => s.Label)))], now);
+        var rows = series.SelectMany(s => s.Values.Select((kwh, i) => new[]
+        {
+            Format.Date(from.AddDays(i)), s.Label, Format.Kwh(kwh, 2)
+        }));
+        return Render(header, portrait: true, col =>
+            Table(col, [new("Date", 3), new("Meter", 3), new("Consumption", 3, true)], rows,
+                ["Total", "", Format.Kwh(series.Sum(s => s.Values.Sum()), 2)]));
     }
 
     /// <summary>The audit log with the filters the page had.</summary>

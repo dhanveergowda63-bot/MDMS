@@ -31,6 +31,7 @@ public sealed class ZoneController(
     SettingsApiClient settings,
     ImportsApiClient imports,
     TimeProvider clock,
+    DashboardsApiClient dashboards,
     ConsumptionCharts consumption) : Controller
 {
     private const long MaxImportBytes = 1_048_576; // the API's limit
@@ -39,29 +40,53 @@ public sealed class ZoneController(
 
     [HttpGet("")]
     [HttpGet("dashboard")]
-    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Dashboard(string? range, CancellationToken ct)
     {
         int zone = MyZone;
-        var zoneTask = zones.GetAsync(zone, ct);
-        var activeTask = meters.CountAsync(zone, "Active", ct);
-        var pendingTask = meters.CountAsync(zone, "Pending", ct);
-        var offTask = meters.CountAsync(zone, "Deactivated", ct);
-        var customersTask = users.CountAsync(zone, Roles.Customer, ct: ct);
-        var openTask = alerts.CountAsync(zone, unresolved: true, ct: ct);
-        var criticalTask = alerts.CountAsync(zone, "Critical", true, ct);
-        var recentTask = alerts.ListAsync(new AlertListQuery { ZoneId = zone, Sort = "-createdAt", PageSize = 5 }, ct);
-        await Task.WhenAll(zoneTask, activeTask, pendingTask, offTask, customersTask, openTask, criticalTask, recentTask);
-
-        int totalMeters = activeTask.Result + pendingTask.Result + offTask.Result;
+        var zoneTask = ApiSnapshot.ReadAsync(() => zones.GetAsync(zone, ct));
+        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.ZoneAsync(zone, ct));
+        await Task.WhenAll(zoneTask, summaryTask);
+        var (summary, summaryError) = await summaryTask;
+        var (zoneDetails, _) = await zoneTask;
+        var usage = summary?.ChangePercent;
+        var comparison = summary?.ThisMonthAvgKwhPerMeter is { } current && summary.BaselineAvgKwhPerMeter is { } baseline
+            ? $"{Format.Number(current)} kWh per meter/day this month vs {Format.Number(baseline)} before" : null;
         var cards = new List<StatCardViewModel>
         {
-            new("Meters", Format.Number(totalMeters), $"{activeTask.Result} active", "primary", "gauge"),
-            new("Customers", Format.Number(customersTask.Result), "in this zone", "neutral", "users"),
-            new("Open alerts", Format.Number(openTask.Result), "not resolved yet", openTask.Result > 0 ? "warning" : "success", "bell"),
-            new("Critical alerts", Format.Number(criticalTask.Result), "open and critical", criticalTask.Result > 0 ? "danger" : "success", "alert"),
+            new("Active meters", summary is null ? Format.Empty : Format.Number(summary.ActiveMeters),
+                summary is null ? summaryError : $"of {Format.Number(summary.TotalMeters)} meters in the zone", "success", "gauge"),
+            new("Average usage", usage is null ? Format.Empty : $"{Format.Number(usage)}%", comparison, usage > 10 ? "warning" : "energy", "chart"),
+            new("Pending alerts", summary is null ? Format.Empty : Format.Number(summary.PendingAlerts),
+                "Open or acknowledged", summary?.PendingAlerts > 0 ? "warning" : "neutral", "bell"),
         };
-        var donut = MeterStatusDonut(activeTask.Result, pendingTask.Result, offTask.Result);
-        return View(new ZoneDashboardViewModel(zoneTask.Result, cards, donut, recentTask.Result.Items));
+        bool month = range == ConsumptionPeriod.Month;
+        var history = summary?.History.OrderBy(d => d.Date).ToList() ?? [];
+        List<ChartPoint> points = [];
+        if (history.Count > 0)
+        {
+            var latest = history[^1].Date;
+            points = month
+                ? history.Where(d => d.Date.Year == latest.Year && d.Date.Month == latest.Month)
+                    .GroupBy(d => (d.Date.Day - 1) / 7 + 1).Select(g => new ChartPoint($"Week {g.Key}", g.Sum(d => d.TotalKwh))).ToList()
+                : history.TakeLast(7).Select(d => new ChartPoint(Format.Date(d.Date), d.TotalKwh)).ToList();
+        }
+        var chart = new TrendChartViewModel("Zone consumption", month ? "Total kWh per week, this month" : "Total kWh per day, last 7 days",
+            month ? "bar" : "line", points.Select(p => p.Label).ToList(), [new ChartSeries("Consumption", points.Select(p => p.Value).ToList())]);
+        return View(new ZoneDashboardViewModel(zoneDetails, summary?.ZoneName, cards, chart, month, summaryError));
+    }
+
+    [HttpGet("dashboard/map-meters")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MapMeters(CancellationToken ct)
+    {
+        int zone = MyZone;
+        var meterTask = ApiSnapshot.ReadAsync(() => meters.AllAsync(zone, null, null, null, null, "id", ct));
+        var alertTask = ApiSnapshot.ReadAsync(() => alerts.UnresolvedForZoneAsync(zone, ct));
+        await Task.WhenAll(meterTask, alertTask);
+        var (rows, error) = await meterTask;
+        return rows is null ? Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable)
+            : Json(MeterMapViewModel.Create(zone, rows, (await alertTask).Data));
     }
 
     [HttpGet("meters")]
@@ -88,25 +113,6 @@ public sealed class ZoneController(
         (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
         var rows = await meters.AllAsync(MyZone, null, status, tariff, search, sort, ct);
         return Csv(ExportTables.Meters(rows), "meters");
-    }
-
-    [HttpGet("meters/{id:int:min(1)}")]
-    public async Task<IActionResult> MeterDetails(int id, string? range = null, CancellationToken ct = default)
-    {
-        MeterDto meter = await meters.GetAsync(id, ct);
-        if (meter.ZoneId != MyZone) return NotFound(); // another zone's meter looks like a missing one
-
-        var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(meter.LastReadingAt));
-        var ownerTask = users.GetAsync(meter.OwnerId, ct);
-        var ownerMetersTask = meters.ListAsync(new MeterListQuery { OwnerId = meter.OwnerId, PageSize = 20 }, ct);
-        var alertsTask = alerts.ListAsync(new AlertListQuery { ZoneId = MyZone, Search = meter.MeterNumber, Sort = "-createdAt", PageSize = 10 }, ct);
-        var usageTask = consumption.MeterAsync(meter.Id, period, ct);
-        await Task.WhenAll(ownerTask, ownerMetersTask, alertsTask, usageTask);
-
-        var meterAlerts = alertsTask.Result.Items.Where(a => a.MeterId == meter.Id).ToList();
-        var usage = new TimeChartViewModel("Consumption", $"Meter {meter.MeterNumber}", period, "bar",
-            [new ChartSeries(meter.MeterNumber, usageTask.Result)]);
-        return View(new ZoneMeterDetailsViewModel(meter, ownerTask.Result, ownerMetersTask.Result.Items, meterAlerts, usage));
     }
 
     [HttpGet("users")]
@@ -182,9 +188,9 @@ public sealed class ZoneController(
     {
         var zoneMeters = await meters.AllAsync(zone, null, null, null, null, "meterNumber", ct);
         DateOnly end = to ?? latest;
-        DateOnly start = from ?? end.AddDays(-29);
+        DateOnly start = from ?? end.AddDays(-Math.Min(29, end.DayNumber));
 
-        // Only meters of this zone can be chosen; other ids are ignored (the API checks again).
+        // Resolve the selection against the signed-in zone's meters before reading or exporting.
         var selected = zoneMeters.Where(m => meterIds.Contains(m.Id)).ToList();
         var selectedIds = selected.Select(m => m.Id).ToList();
 
@@ -192,7 +198,8 @@ public sealed class ZoneController(
         if (ModelState.TryGetValue("from", out var fromState) && fromState.Errors.Count > 0) errors["from"] = "Enter a valid date.";
         if (ModelState.TryGetValue("to", out var toState) && toState.Errors.Count > 0) errors["to"] = "Enter a valid date.";
         if (errors.Count == 0 && start > end) errors["to"] = "'To' must be on or after 'From'.";
-        else if (errors.Count == 0 && end > start.AddYears(1)) errors["to"] = "Choose a period of at most one year.";
+        else if (errors.Count == 0 && end.DayNumber - start.DayNumber >= 366) errors["to"] = "Choose a period of at most 366 days.";
+        if (meterIds.Except(selectedIds).Any()) errors["meters"] = "Choose meters from your zone.";
         if (selected.Count > ZoneConsumptionReportViewModel.MaxMeters)
             errors["meters"] = $"Choose at most {ZoneConsumptionReportViewModel.MaxMeters} meters.";
         if (errors.Count > 0)
@@ -238,19 +245,34 @@ public sealed class ZoneController(
         return new(start, end, zoneMeters, selectedIds, errors, reportCards, chart);
     }
 
-    /// <summary>Daily consumption of the zone over the chosen period (at most 366 days), as a PDF.</summary>
-    [HttpGet("reports/pdf")]
-    public async Task<IActionResult> ReportPdf(DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default)
+    [HttpGet("reports/{format:regex(^(pdf|csv)$)}")]
+    public async Task<IActionResult> DownloadReport(string format, DateOnly? from, DateOnly? to,
+        [FromQuery(Name = "meters")] int[]? meterIds, CancellationToken ct)
     {
-        var (start, end) = await ReportPeriodAsync(from, to, ct);
-        var zoneTask = zones.GetAsync(MyZone, ct);
-        var rowsTask = zones.ConsumptionAsync(MyZone, start, end, ct);
-        await Task.WhenAll(zoneTask, rowsTask);
+        int zoneId = MyZone;
+        var latest = to ?? ConsumptionCharts.AnchorDay(await meters.LatestDayAsync(zoneId, ct));
+        var report = await ConsumptionReportAsync(zoneId, latest, from, to, meterIds ?? [], ct);
+        if (report.Chart is not { } chart)
+            return BadRequest(string.Join(" ", report.Errors.Values));
 
+        string name = $"zone-{zoneId}-consumption-{report.From:yyyy-MM-dd}-to-{report.To:yyyy-MM-dd}";
         var now = clock.GetUtcNow();
-        return File(PdfReports.ZoneConsumption(zoneTask.Result, start, end, rowsTask.Result, now), "application/pdf",
-            PdfReports.FileName($"zone-{zoneTask.Result.Id}-consumption-{start:yyyy-MM-dd}-to-{end:yyyy-MM-dd}", now));
+        if (format == "csv")
+        {
+            var csv = new CsvFile("Date", "Meter", "Consumption (kWh)");
+            foreach (var series in chart.Series)
+                for (int i = 0; i < series.Values.Count; i++)
+                    csv.Row(report.From.AddDays(i), series.Label, series.Values[i]);
+            return Csv(csv, name);
+        }
+
+        var zone = await zones.GetAsync(zoneId, ct);
+        byte[] pdf = report.SelectedMeterIds.Count == 0
+            ? PdfReports.ZoneConsumption(zone, report.From, report.To, await zones.ConsumptionAsync(zoneId, report.From, report.To, ct), now)
+            : PdfReports.SelectedMeterConsumption(zone, report.From, report.To, chart.Series, now);
+        return File(pdf, "application/pdf", PdfReports.FileName(name, now));
     }
+
 
     [HttpGet("alerts")]
     public async Task<IActionResult> Alerts(int page = 1, string? search = null, string? severity = null,
@@ -444,24 +466,12 @@ public sealed class ZoneController(
         (Trim(search),
          UrlState.Allowed(status, FilterOptions.Values(FilterOptions.MeterStatus)),
          UrlState.Allowed(tariff, FilterOptions.Values(FilterOptions.Tariff)),
-         UrlState.Allowed(sort, "meterNumber", "-lastReadingAt", "status") ?? "meterNumber");
+         UrlState.AllowedSort(sort, "meterNumber", "meterNumber", "ownerName", "tariffCategory", "lastReadingKwh", "lastReadingAt", "status"));
 
     private static (string? Search, string? Status, string Sort) UserFilters(string? search, string? status, string? sort) =>
         (Trim(search),
          UrlState.Allowed(status, FilterOptions.Values(FilterOptions.UserStatus)),
-         UrlState.Allowed(sort, "name", "-createdAt") ?? "name");
-
-    /// <summary>The chosen period, or the month of the zone's latest reading. Swapped if reversed, at most 366 days.</summary>
-    private async Task<(DateOnly From, DateOnly To)> ReportPeriodAsync(DateOnly? from, DateOnly? to, CancellationToken ct)
-    {
-        DateOnly end = to ?? from?.AddMonths(1).AddDays(-1)
-            ?? await meters.LatestDayAsync(MyZone, ct)
-            ?? DateOnly.FromDateTime(Format.ToIndia(clock.GetUtcNow()).DateTime);
-        DateOnly start = from ?? new DateOnly(end.Year, end.Month, 1);
-        if (start > end) (start, end) = (end, start);
-        if (end.DayNumber - start.DayNumber > 365) start = end.AddDays(-365);
-        return (start, end);
-    }
+         UrlState.AllowedSort(sort, "name", "name", "email", "phone", "meterCount", "createdAt", "status"));
 
     private async Task<int> CountByTariffAsync(int zone, string tariff, CancellationToken ct) =>
         (await meters.ListAsync(new MeterListQuery { ZoneId = zone, TariffCategory = tariff, PageSize = 1 }, ct)).TotalCount;

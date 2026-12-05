@@ -1,41 +1,56 @@
 @model Mdms.Web.ViewModels.Enterprise.ZoneDetailsViewModel
 @{
-    var z = Model.Zone;
-    ViewData["Title"] = z.Name;
+    var zone = Model.Zone;
+    bool customers = Model.Customers is not null;
+    var statuses = customers ? FilterOptions.UserStatus : FilterOptions.MeterStatus;
+    ViewData["Title"] = zone.Name;
 }
 <a class="btn btn--ghost back-link" href="/enterprise/zones">@Icons.Svg("arrow-left", 16) Back to zones</a>
-<partial name="_PageHeader" model='($"{z.Name} zone", $"{z.Location} · PIN {z.Pincode}")' />
-<div class="row no-print"><a class="btn" href="/enterprise/zones/@z.Id/delete">Delete zone</a></div>
-
-<partial name="_StatCards" model="Model.Cards" />
-
-<div class="grid grid--1-2">
-    <section class="card">
-        <h2 class="card__title">Zone</h2>
-        <dl class="details">
-            <div><dt>Status</dt><dd><partial name="_StatusBadge" model="z.Status" /></dd></div>
-            <div><dt>Description</dt><dd>@(z.Description ?? Format.Empty)</dd></div>
-            <div><dt>Admin</dt><dd>@(z.AdminName ?? Format.Empty)</dd></div>
-        </dl>
-        <h3 class="card__subtitle">Zone admins</h3>
-        <ul class="list">
-            @foreach (var a in Model.Admins)
-            {
-                <li class="list__item list__item--stack"><strong>@a.Name</strong><span class="muted">@a.Email</span></li>
-            }
-        </ul>
-    </section>
-
-    <section class="card">
-        <h2 class="card__title">Meters in this zone</h2>
-        @if (Model.Meters.Items.Count == 0)
-        {
-            <partial name="_EmptyState" model='new EmptyStateViewModel("No meters", "This zone has no meters yet.", "gauge")' />
-        }
-        else
-        {
-            <partial name="_MeterTable" model='(Model.Meters.Items, false, (string?)null, (string?)null)' />
-            <partial name="_Pager" model="new PagerViewModel(Model.Meters.Page, Model.Meters.PageSize, Model.Meters.TotalCount)" />
-        }
-    </section>
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">@zone.Name <partial name="_StatusBadge" model="zone.Status" /></h1>
+        <p class="page-header__subtitle">@zone.Location · PIN @zone.Pincode</p>
+    </div>
+    <div class="page-header__actions no-print">
+        <a class="btn" href="/enterprise/zones/@zone.Id/edit" data-management-dialog>Edit zone</a>
+        <a class="btn" href="/enterprise/zones/@zone.Id/delete" data-management-dialog>Delete zone</a>
+    </div>
 </div>
+<partial name="_StatCards" model="Model.Cards" />
+<section class="card">
+    <h2 class="card__title">Zone information</h2>
+    <dl class="details">
+        <div><dt>Zone ID</dt><dd>@zone.Id</dd></div>
+        <div><dt>Assigned admin</dt><dd>@(zone.AdminName ?? Format.Empty)</dd></div>
+        <div><dt>Location</dt><dd>@zone.Location</dd></div>
+        <div><dt>Pincode</dt><dd>@zone.Pincode</dd></div>
+        <div><dt>Description</dt><dd>@(zone.Description ?? Format.Empty)</dd></div>
+        <div><dt>Coordinates</dt><dd>@Format.Number(zone.Latitude, 6), @Format.Number(zone.Longitude, 6)</dd></div>
+    </dl>
+</section>
+<section class="card">
+    <nav class="segmented" aria-label="Zone details">
+        <a class="segmented__item @(!customers ? "segmented__item--active" : "")" href="?tab=meters" aria-current="@(!customers ? "page" : null)">Meters (@zone.TotalMeters)</a>
+        <a class="segmented__item @(customers ? "segmented__item--active" : "")" href="?tab=users" aria-current="@(customers ? "page" : null)">Customers (@zone.TotalUsers)</a>
+    </nav>
+    <form method="get" class="filters">
+        <input name="tab" type="hidden" value="@(customers ? "users" : "meters")" />
+        <input name="sort" type="hidden" value="@Model.Sort" />
+        <partial name="_Search" model='(Model.Search, customers ? "Name, email or phone" : "Meter number or owner")' />
+        <partial name="_Select" model='("status", "Status", "All statuses", statuses.AsEnumerable(), Model.Status)' />
+    </form>
+    @if (Model.Customers is { } accounts && accounts.Items.Count > 0)
+    {
+        <partial name="_UserTable" model='(accounts.Items, false, (string?)Model.Sort)' />
+        <partial name="_Pager" model="new PagerViewModel(accounts.Page, accounts.PageSize, accounts.TotalCount)" />
+    }
+    else if (Model.Meters is { } meters && meters.Items.Count > 0)
+    {
+        <partial name="_MeterTable" model='(meters.Items, false, (string?)"/enterprise/meters", (string?)Model.Sort)' />
+        <partial name="_Pager" model="new PagerViewModel(meters.Page, meters.PageSize, meters.TotalCount)" />
+    }
+    else
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel(customers ? "No customers found" : "No meters found", "Try another search or status.", "list")' />
+    }
+</section>

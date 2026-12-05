@@ -2,6 +2,27 @@
 (function () {
   "use strict";
   var root = document.documentElement;
+  function setupMeterAssignment(form) {
+    var newCustomer = form.querySelector('#owner-new');
+    if (!newCustomer) return;
+    var ownerFields = form.querySelector('[data-owner-fields]');
+    var customerFields = form.querySelector('[data-customer-fields]');
+    function updateAssignment() {
+      ownerFields.hidden = newCustomer.checked;
+      customerFields.hidden = !newCustomer.checked;
+      ownerFields.querySelector('select').disabled = newCustomer.checked;
+      ownerFields.querySelector('select').required = !newCustomer.checked;
+      customerFields.querySelectorAll('input').forEach(function (input) {
+        input.disabled = !newCustomer.checked;
+        input.required = newCustomer.checked;
+      });
+    }
+    form.querySelectorAll('[name="OwnerMode"]').forEach(function (radio) { radio.addEventListener('change', updateAssignment); });
+    updateAssignment();
+  }
+  window.mdmsSetupMeterAssignment = setupMeterAssignment;
+  document.querySelectorAll('[data-meter-form]').forEach(setupMeterAssignment);
+  document.querySelector(".input-validation-error:not(:disabled)")?.focus();
   var sidebarButton = document.querySelector(".app-header [data-sidebar-toggle]");
   try {
     document.body.classList.toggle("sidebar-collapsed", localStorage.getItem("mdms.sidebarCollapsed") === "true");
@@ -31,7 +52,7 @@
 
   // Close open dropdowns (bell, profile menu) on an outside click or Escape.
   function closeMenus(except) {
-    document.querySelectorAll("details[open]").forEach(function (d) { if (d !== except) d.removeAttribute("open"); });
+    document.querySelectorAll("details.native-menu[open]").forEach(function (d) { if (d !== except) d.removeAttribute("open"); });
   }
   document.addEventListener("click", function (e) {
     var inside = e.target.closest ? e.target.closest("details") : null;

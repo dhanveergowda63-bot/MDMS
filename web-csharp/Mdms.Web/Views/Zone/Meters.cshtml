@@ -6,7 +6,7 @@
 <partial name="_PageHeader" model='("Meter Management", $"Devices in zone {Model.ZoneName}")' />
 
 <div class="row no-print">
-    <a class="btn btn--primary" href="/zone/meters/new">Add meter</a>
+    <a class="btn btn--primary" href="/zone/meters/new" data-management-dialog>Add meter</a>
     <a class="btn btn--secondary" href="/zone/import?kind=meters">@Icons.Svg("upload", 16) Import CSV</a>
     @* Same search, filters and sort as the table, every page. *@
     <a class="btn btn--secondary" href="/zone/meters/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>

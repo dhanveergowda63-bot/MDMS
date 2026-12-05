@@ -2,8 +2,12 @@ using Mdms.Web.Infrastructure;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services.ApiClient;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DataProtection:UseEphemeralKeys"))
+    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 
 // PDF downloads (bills, zone report, audit log). Free for this project under the Community licence.
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;

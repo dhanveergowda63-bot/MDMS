@@ -11,7 +11,7 @@ namespace Mdms.Web.ViewModels.Enterprise;
 
 public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
-    BarChartViewModel MetersPerZone,
+    BarChartViewModel ConsumptionByZone,
     IReadOnlyList<AlertDto> RecentCritical,
     IReadOnlyList<ZoneDto> Zones,
     ZoneMapViewModel ZoneMap,
@@ -22,8 +22,9 @@ public sealed record ZonesViewModel(PagedResult<ZoneDto> Zones, string? Search, 
 public sealed record ZoneDetailsViewModel(
     ZoneDto Zone,
     IReadOnlyList<StatCardViewModel> Cards,
-    PagedResult<MeterDto> Meters,
-    IReadOnlyList<UserDto> Admins);
+    PagedResult<MeterDto>? Meters,
+    PagedResult<UserDto>? Customers,
+    string? Search, string? Status, string Sort);
 
 public sealed record EnterpriseMetersViewModel(
     PagedResult<MeterDto> Meters, IReadOnlyList<SelectOption> Zones,
@@ -47,7 +48,7 @@ public sealed record EnterpriseAlertsViewModel(
     string? Search, int? ZoneId, string? Severity, string? Status, string? Sort);
 
 public sealed record AuditLogsViewModel(
-    PagedResult<AuditLogDto> Logs, string? Search, string? Status, DateOnly? From, DateOnly? To, string? Sort);
+    PagedResult<AuditLogDto> Logs, AuditLogListQuery Filters);
 
 /// <summary>The Settings & Configuration form.</summary>
 public sealed class EnterpriseSettingsForm : IValidatableObject

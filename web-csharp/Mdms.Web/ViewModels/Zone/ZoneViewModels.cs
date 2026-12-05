@@ -9,16 +9,15 @@ using Mdms.Web.ViewModels.Shared;
 namespace Mdms.Web.ViewModels.Zone;
 
 public sealed record ZoneDashboardViewModel(
-    ZoneDto Zone,
+    ZoneDto? Zone,
+    string? ZoneName,
     IReadOnlyList<StatCardViewModel> Cards,
-    DonutViewModel MeterStatus,
-    IReadOnlyList<AlertDto> RecentAlerts);
+    TrendChartViewModel Consumption,
+    bool Monthly,
+    string? ConsumptionError);
 
 public sealed record ZoneMetersViewModel(
     string ZoneName, PagedResult<MeterDto> Meters, string? Search, string? Status, string? Tariff, string? Sort);
-
-public sealed record ZoneMeterDetailsViewModel(
-    MeterDto Meter, UserDto Owner, IReadOnlyList<MeterDto> OwnerMeters, IReadOnlyList<AlertDto> Alerts, TimeChartViewModel Usage);
 
 public sealed record ZoneUsersViewModel(string ZoneName, PagedResult<UserDto> Users, string? Search, string? Status, string? Sort);
 

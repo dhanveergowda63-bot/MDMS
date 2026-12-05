@@ -5,8 +5,8 @@
         <a class="menu__item" href="@Model.ListPath/@Model.Id">View details</a>
         @if (Model.CanEdit)
         {
-            <a class="menu__item" href="@Model.ListPath/@Model.Id/edit">Edit</a>
-            <a class="menu__item" href="@Model.ListPath/status?ids=@Model.Id&amp;status=@(Model.Status == "Active" ? "Deactivated" : "Active")">
+            <a class="menu__item" href="@Model.ListPath/@Model.Id/edit" data-management-dialog>Edit</a>
+            <a class="menu__item" data-management-dialog href="@Model.ListPath/status?ids=@Model.Id&amp;status=@(Model.Status == "Active" ? "Deactivated" : "Active")">
                 @(Model.Status == "Active" ? "Deactivate" : "Activate")
             </a>
         }
