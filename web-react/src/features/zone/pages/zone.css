@@ -1,5 +1,5 @@
 .settings__intro {
-  margin: -8px 0 16px;
+  margin: 0 0 var(--space-3);
 }
 .settings__actions {
   justify-content: flex-end;

@@ -26,14 +26,14 @@
             <div><dt>Unmapped</dt><dd data-meter-unmapped></dd></div>
             <div><dt>Coverage</dt><dd data-meter-coverage></dd></div>
         </dl>
-        <label class="field" data-meter-filter-row hidden>
-            <span class="field__label">Map status filter</span>
-            <select class="field__input" data-meter-filter>
+        <div class="meter-map__filter" data-meter-filter-row hidden>
+            <label class="sr-only" for="meter-map-filter">Map status filter</label>
+            <select id="meter-map-filter" class="field__input" data-meter-filter>
                 <option value="">All meters</option>
                 @foreach (var status in statuses) { <option>@status</option> }
             </select>
             <span class="muted" data-meter-visible role="status"></span>
-        </label>
+        </div>
     </div>
     <p class="mdms-map__message" data-meter-message role="status" hidden></p>
     <p class="mdms-map__message" data-meter-alert-error role="status" hidden>Alert information unavailable. Use Refresh map to try again.</p>

@@ -1,12 +1,10 @@
 @model StatCardViewModel
 <section class="stat-card stat-card--@Model.Tone">
+    <p class="stat-card__label">@Model.Label</p>
     <span class="stat-card__icon" aria-hidden="true">@Icons.Svg(Model.Icon)</span>
-    <div>
-        <p class="stat-card__label">@Model.Label</p>
-        <p class="stat-card__value">@Model.Value</p>
-        @if (!string.IsNullOrEmpty(Model.Hint))
-        {
-            <p class="stat-card__hint">@Model.Hint</p>
-        }
-    </div>
+    <p class="stat-card__value">@Model.Value</p>
+    @if (!string.IsNullOrEmpty(Model.Hint))
+    {
+        <p class="stat-card__hint">@Model.Hint</p>
+    }
 </section>

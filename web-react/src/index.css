@@ -85,9 +85,23 @@
   --shadow-lg: 0 10px 30px rgb(15 23 42 / 12%);
   --overlay: rgb(15 23 42 / 48%);
   --radius: 10px;
-  --header-h: 56px;
-  --sidebar-w: 232px;
-  --sidebar-w-collapsed: 68px;
+  /* Operational spacing and control sizes */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --page-gutter: var(--space-5);
+  --control-h: 36px;
+  --button-h: 36px;
+  --button-sm-h: 32px;
+  --icon-button-size: 36px;
+  --tab-h: 36px;
+  --nav-row-h: 36px;
+  --header-h: 48px;
+  --sidebar-w: 212px;
+  --sidebar-w-collapsed: 56px;
 
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
@@ -180,24 +194,26 @@ input[type="checkbox"] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 20px;
+  padding: var(--space-4);
 }
 .card__title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-3);
 }
 .page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  min-width: 0;
+  gap: var(--space-4);
 }
 .grid {
   display: grid;
-  gap: 16px;
+  min-width: 0;
+  gap: var(--space-3);
 }
 .grid--stats {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 .grid--2 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -225,7 +241,7 @@ input[type="checkbox"] {
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: 16px 24px;
+  gap: var(--space-3) var(--space-4);
   margin: 0;
 }
 .detail-grid dt {
@@ -251,8 +267,10 @@ input[type="checkbox"] {
 .filters-bar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 0 16px;
-  padding-bottom: 4px;
+  gap: var(--space-2) var(--space-3);
+}
+.filters-bar > .field {
+  margin-bottom: 0;
 }
 /* Trend colours: more consumption is a warning, less is good */
 .text-up {
@@ -267,8 +285,8 @@ input[type="checkbox"] {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -294,7 +312,7 @@ input[type="checkbox"] {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -313,6 +331,18 @@ input[type="checkbox"] {
 }
 .menu__item--danger {
   color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --button-h: 44px;
+    --button-sm-h: 40px;
+    --icon-button-size: 44px;
+    --tab-h: 44px;
+    --nav-row-h: 44px;
+    --header-h: 52px;
+  }
 }
 
 @media print {

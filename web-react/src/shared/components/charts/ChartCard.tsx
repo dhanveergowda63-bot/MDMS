@@ -18,7 +18,7 @@ interface ChartCardProps {
   error?: string;
   empty?: boolean;
   emptyMessage?: string;
-  height?: number;
+  height?: number | string;
   children: ReactNode; // the chart, rendered inside a box of `height`
 }
 

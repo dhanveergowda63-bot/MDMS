@@ -5,19 +5,18 @@
 }
 <partial name="_PageHeader" model='("Meter Management", $"Devices in zone {Model.ZoneName}")' />
 
-<div class="row no-print">
-    <a class="btn btn--primary" href="/zone/meters/new" data-management-dialog>Add meter</a>
-    <a class="btn btn--secondary" href="/zone/import?kind=meters">@Icons.Svg("upload", 16) Import CSV</a>
-    @* Same search, filters and sort as the table, every page. *@
-    <a class="btn btn--secondary" href="/zone/meters/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
-</div>
-
 <section class="card">
     <form method="get" class="filters">
         <partial name="_Search" model='(Model.Search, "Meter number or owner")' />
         <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.MeterStatus.AsEnumerable(), Model.Status)' />
         <partial name="_Select" model='("tariff", "Tariff", "All tariffs", FilterOptions.Tariff.AsEnumerable(), Model.Tariff)' />
         <input type="hidden" name="sort" value="@Model.Sort" />
+        <div class="row filters__actions no-print">
+            <a class="btn btn--primary" href="/zone/meters/new" data-management-dialog>Add meter</a>
+            <a class="btn btn--secondary" href="/zone/import?kind=meters">@Icons.Svg("upload", 16) Import CSV</a>
+            @* Same search, filters and sort as the table, every page. *@
+            <a class="btn btn--secondary" href="/zone/meters/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
+        </div>
     </form>
 
     @if (list.Items.Count == 0)

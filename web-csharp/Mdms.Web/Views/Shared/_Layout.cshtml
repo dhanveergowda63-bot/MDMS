@@ -16,8 +16,10 @@
         <button type="button" class="icon-btn" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="sidebar">
             @Icons.Svg("menu", 20)
         </button>
-        <a class="app-header__brand" href="@Roles.HomePath(role)">MDMS</a>
-        <span class="app-header__role">@Roles.Label(role)</span>
+        <div class="app-header__identity">
+            <a class="app-header__brand" href="@Roles.HomePath(role)">MDMS</a>
+            <span class="app-header__role">@Roles.Label(role)</span>
+        </div>
 
         <div class="app-header__right">
             @await Component.InvokeAsync("NotificationBell")
@@ -36,7 +38,7 @@
             </select>
 
             <details class="profile-menu">
-                <summary class="profile-menu__trigger">
+                <summary class="profile-menu__trigger" aria-label="Profile menu">
                     <span class="avatar" aria-hidden="true">@initials</span>
                     <span class="profile-menu__name">@User.DisplayName()</span>
                 </summary>
@@ -62,7 +64,7 @@
                 {
                     bool active = Menu.IsActive(item, path);
                     <li>
-                        <a class="nav__link @(active ? "nav__link--active" : "")" href="@item.Url" aria-label="@item.Label" aria-current="@(active ? "page" : null)">
+                        <a class="nav__link @(active ? "nav__link--active" : "")" href="@item.Url" title="@item.Label" aria-label="@item.Label" aria-current="@(active ? "page" : null)">
                             @Icons.Svg(item.Icon) <span>@item.Label</span>
                         </a>
                     </li>

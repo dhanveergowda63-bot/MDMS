@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px;
+  padding: 2px var(--space-2);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -46,16 +46,17 @@
 .data-table__toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 14px 16px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 .data-table__search {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 220px;
+  flex: 1 1 200px;
+  min-width: 0;
   max-width: 340px;
   padding: 0 10px;
   border: 1px solid var(--control-border);
@@ -70,8 +71,8 @@
 .data-table__search input {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
-  padding: 8px 0;
+  min-height: calc(var(--control-h) - 2px);
+  padding: var(--space-1) 0;
   border: none;
   outline: none;
   background: transparent;
@@ -90,6 +91,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-left: auto;
+  min-width: 0;
 }
 .data-table__scroll {
   position: relative;
@@ -111,7 +113,7 @@
 }
 .data-table th,
 .data-table td {
-  padding: 12px 16px;
+  padding: var(--space-2) 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -155,16 +157,20 @@
   color: var(--info);
 }
 .data-table__check {
-  width: 44px;
+  width: 36px;
 }
 .data-table__actions {
-  width: 56px;
+  width: 48px;
   text-align: right;
 }
 .data-table td.data-table__actions {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-block: var(--space-1);
   text-align: right;
+}
+
+.data-table__actions .icon-btn {
+  width: var(--button-sm-h);
+  height: var(--button-sm-h);
 }
 
 /* Pagination */
@@ -172,9 +178,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 12px 16px;
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
 }
 .pagination__info {
@@ -193,8 +199,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  min-width: 32px;
-  height: 32px;
+  min-width: var(--button-sm-h);
+  height: var(--button-sm-h);
   padding: 0 8px;
   justify-content: center;
   border: 1px solid var(--border);

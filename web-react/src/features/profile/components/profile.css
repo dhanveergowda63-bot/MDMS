@@ -11,7 +11,7 @@
 /* Password rules: grey until met, then green with a tick. */
 .profile-rules {
   list-style: none;
-  margin: -4px 0 16px;
+  margin: -4px 0 var(--space-3);
   padding: 0;
   display: grid;
   gap: 4px;

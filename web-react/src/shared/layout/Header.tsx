@@ -38,11 +38,10 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
       >
         <Menu size={20} />
       </button>
-      <Link to={menuConfig[role][0].to} className="app-header__brand">
-        {" "}
-        MDMS{" "}
-      </Link>
-      <span className="app-header__role">{roleLabels[role]}</span>
+      <div className="app-header__identity">
+        <Link to={menuConfig[role][0].to} className="app-header__brand">MDMS</Link>
+        <span className="app-header__role">{roleLabels[role]}</span>
+      </div>
 
       <div className="app-header__right">
         <NotificationBell userId={account.id} alertsPath={alertsPath[role]} />

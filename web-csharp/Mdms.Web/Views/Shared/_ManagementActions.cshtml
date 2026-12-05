@@ -1,6 +1,17 @@
 @model (string ListPath, int Id, string Label, string Status, bool CanEdit)
 <details class="native-menu">
-    <summary class="icon-btn" aria-label="Actions for @Model.Label">?</summary>
+    <summary class="icon-btn" aria-label="Actions for @Model.Label">
+        <svg xmlns="http://www.w3.org/2000/svg"
+             width="18"
+             height="18"
+             viewBox="0 0 24 24"
+             fill="currentColor"
+             aria-hidden="true">
+            <circle cx="12" cy="5" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="12" cy="19" r="1.8" />
+        </svg>
+    </summary>
     <div class="menu">
         <a class="menu__item" href="@Model.ListPath/@Model.Id">View details</a>
         @if (Model.CanEdit)

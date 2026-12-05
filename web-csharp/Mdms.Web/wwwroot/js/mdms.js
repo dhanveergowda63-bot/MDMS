@@ -58,7 +58,37 @@
     var inside = e.target.closest ? e.target.closest("details") : null;
     closeMenus(inside);
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenus(null); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var rowMenu = document.activeElement?.closest(".table-wrap details.native-menu[open]");
+    rowMenu?.querySelector("summary")?.focus();
+    closeMenus(null);
+  });
+
+  // Position row menus against the viewport so the table's scroll region cannot clip them.
+  document.querySelectorAll(".table-wrap details.native-menu").forEach(function (details) {
+    details.addEventListener("toggle", function () {
+      if (!details.open) return;
+      var trigger = details.querySelector("summary").getBoundingClientRect();
+      var menu = details.querySelector(".menu");
+      var gutter = 8;
+      var gap = 4;
+      var below = window.innerHeight - trigger.bottom - gap - gutter;
+      var above = trigger.top - gap - gutter;
+      var openAbove = below < menu.scrollHeight + 2 && above > below;
+      menu.style.setProperty("--row-menu-height", Math.max(0, openAbove ? above : below) + "px");
+      menu.style.setProperty("--row-menu-left", Math.max(gutter, trigger.right - menu.offsetWidth) + "px");
+      menu.style.setProperty("--row-menu-top", (openAbove ? trigger.top - gap - menu.offsetHeight : trigger.bottom + gap) + "px");
+    });
+  });
+  function closeRowMenus(event) {
+    if (event.target.closest?.(".table-wrap .menu")) return;
+    document.querySelectorAll(".table-wrap details.native-menu[open]").forEach(function (details) {
+      details.open = false;
+    });
+  }
+  document.addEventListener("scroll", closeRowMenus, true);
+  window.addEventListener("resize", closeRowMenus);
 
   // Filters: changing a dropdown or date submits its form, so the server does the filtering
   // and the choice stays in the address. A new filter always starts at page 1.

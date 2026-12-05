@@ -72,6 +72,7 @@ export default function MeterManagementPage() {
       <ChartCard
         title="Consumption by zone"
         subtitle={`Total kWh, last ${CHART_DAYS} days`}
+        height="clamp(220px, 30dvh, 280px)"
         loading={consumption.loading}
         error={consumption.error ? errorMessage(consumption.error) : undefined}
         empty={(consumption.data ?? []).length === 0}
