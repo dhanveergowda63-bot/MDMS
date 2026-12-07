@@ -24,6 +24,8 @@ namespace Mdms.Web.Controllers;
 public sealed class ManagementController(ZonesApiClient zones, MetersApiClient meters, UsersApiClient users,
     TimeProvider clock, IDataProtectionProvider dataProtection, AlertsApiClient alerts, ConsumptionCharts consumption) : Controller
 {
+    private const string ConfirmStatusView = "~/Views/Management/ConfirmStatus.cshtml";
+
     private bool Enterprise => Request.Path.StartsWithSegments("/enterprise");
     private string Workspace => Enterprise ? "enterprise" : "zone";
     private bool AllowedWorkspace => User.IsInRole(Enterprise ? Roles.Enterprise : Roles.ZoneAdmin);
@@ -326,7 +328,7 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
     {
         if (!AllowedWorkspace || entity == "zones" && !Enterprise) return Forbid();
         if (!ValidStatus(ids, status)) return BadRequest();
-        return View("ConfirmStatus", await StatusModel(entity, ids, status, ct));
+        return View(ConfirmStatusView, await StatusModel(entity, ids, status, ct));
     }
 
     [HttpPost("/{area:regex(^(zone|enterprise)$)}/{entity:regex(^(zones|meters|users)$)}/status")]
@@ -347,7 +349,7 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
         }
         catch (ApiValidationException ex) { ModelState.AddApiErrors(ex); }
         catch (ApiConflictException ex) { ModelState.AddModelError("", ex.Message); }
-        return View("ConfirmStatus", await StatusModel(entity, ids, status, ct));
+        return View(ConfirmStatusView, await StatusModel(entity, ids, status, ct));
     }
 
     private IActionResult AfterSave(string destination) =>
