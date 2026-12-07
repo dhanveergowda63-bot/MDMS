@@ -21,7 +21,8 @@ public sealed class LoginCommands(
     LoginLockoutPolicy lockout,
     IJwtTokenService jwt,
     AuditWriter audit,
-    RefreshTokenCommands refreshTokens)
+    RefreshTokenCommands refreshTokens,
+    SessionPolicy sessionPolicy)
 {
     public async Task<CommandResult<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -76,19 +77,22 @@ public sealed class LoginCommands(
         await db.SaveChangesAsync(ct);
 
         var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
-        return CommandResult<LoginResponse>.Ok(ToResponse(user, token, refresh.RawToken, refresh.ExpiresAt));
+        int idleMinutes = await sessionPolicy.IdleMinutesAsync(ct);
+        return CommandResult<LoginResponse>.Ok(ToResponse(user, token, refresh.RawToken, refresh.ExpiresAt, idleMinutes));
     }
 
     private static int MinutesLeft(DateTimeOffset? until) =>
         until is DateTimeOffset end ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes)) : 1;
 
     /// <summary>The answer to a login and to a refresh: both hand out a new token pair.</summary>
-    internal static LoginResponse ToResponse(User user, AccessToken access, string refreshToken, DateTimeOffset refreshExpiresAt) => new()
+    internal static LoginResponse ToResponse(
+        User user, AccessToken access, string refreshToken, DateTimeOffset refreshExpiresAt, int idleMinutes) => new()
     {
         Token = access.Token,
         ExpiresAt = access.ExpiresAt,
         RefreshToken = refreshToken,
         RefreshExpiresAt = refreshExpiresAt,
+        IdleTimeoutMinutes = idleMinutes,
         User = new LoginUserDto
         {
             Id = user.UserId,

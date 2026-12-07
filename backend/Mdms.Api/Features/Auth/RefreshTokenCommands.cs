@@ -18,7 +18,8 @@ public sealed class RefreshTokenCommands(
     IOptions<JwtOptions> options,
     TimeProvider clock,
     IJwtTokenService jwt,
-    AuditWriter audit)
+    AuditWriter audit,
+    SessionPolicy sessionPolicy)
 {
     private const string SessionExpired = "Your session has expired. Please sign in again.";
 
@@ -66,6 +67,14 @@ public sealed class RefreshTokenCommands(
         {
             return Expired();
         }
+        // An active client swaps about once per access token. A token unused for longer than that plus the
+        // inactivity limit belongs to a closed or abandoned client: the Enterprise auto-logout ends it here too.
+        int idleMinutes = await sessionPolicy.IdleMinutesAsync(ct);
+        if (token.CreatedAt.AddMinutes(options.Value.AccessTokenMinutes + idleMinutes) <= now)
+        {
+            await RevokeFamilyAsync(token.FamilyId, now, ct);
+            return Expired();
+        }
         if (user.Status != ActiveStatus.Active)
         {
             await RevokeFamilyAsync(token.FamilyId, now, ct);
@@ -101,7 +110,7 @@ public sealed class RefreshTokenCommands(
         await tx.CommitAsync(ct);
 
         AccessToken access = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
-        return CommandResult<LoginResponse>.Ok(LoginCommands.ToResponse(user, access, next.RawToken, next.ExpiresAt));
+        return CommandResult<LoginResponse>.Ok(LoginCommands.ToResponse(user, access, next.RawToken, next.ExpiresAt, idleMinutes));
     }
 
     /// <summary>
