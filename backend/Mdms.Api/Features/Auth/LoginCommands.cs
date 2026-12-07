@@ -20,7 +20,8 @@ public sealed class LoginCommands(
     IPasswordHasher hasher,
     LoginLockoutPolicy lockout,
     IJwtTokenService jwt,
-    AuditWriter audit)
+    AuditWriter audit,
+    RefreshTokenCommands refreshTokens)
 {
     public async Task<CommandResult<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -70,6 +71,8 @@ public sealed class LoginCommands(
         user.LockedUntil = null;
         user.LastLoginAt = DateTimeOffset.UtcNow;
         audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Success, user.UserId);
+        // A new login starts a new token family. Issued before saving, so it is stored in the same SaveChanges.
+        var refresh = refreshTokens.Issue(user.UserId, Guid.NewGuid());
         await db.SaveChangesAsync(ct);
 
         var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
@@ -77,6 +80,8 @@ public sealed class LoginCommands(
         {
             Token = token.Token,
             ExpiresAt = token.ExpiresAt,
+            RefreshToken = refresh.RawToken,
+            RefreshExpiresAt = refresh.ExpiresAt,
             User = new LoginUserDto
             {
                 Id = user.UserId,

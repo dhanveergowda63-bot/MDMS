@@ -6,6 +6,8 @@ public sealed record LoginResponse
     public string Token { get; init; } = string.Empty;
     public DateTimeOffset ExpiresAt { get; init; }
     public LoginUserDto User { get; init; } = new();
+    public string RefreshToken { get; init; } = string.Empty;
+    public DateTimeOffset RefreshExpiresAt { get; init; }
 }
 
 public sealed record LoginUserDto

@@ -46,6 +46,7 @@ builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<LoginCommands>();
+builder.Services.AddScoped<RefreshTokenCommands>();
 builder.Services.AddScoped<MeterCommands>();
 builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
