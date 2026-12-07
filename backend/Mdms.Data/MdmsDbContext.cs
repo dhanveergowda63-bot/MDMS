@@ -10,6 +10,7 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
     public DbSet<BillDay> BillDays => Set<BillDay>();
     public DbSet<PasswordHistory> PasswordHistory => Set<PasswordHistory>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Meter> Meters => Set<Meter>();
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
     public DbSet<Alert> Alerts => Set<Alert>();
@@ -37,6 +38,11 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
         // Daily lines are part of their bill.
         modelBuilder.Entity<BillDay>()
             .HasOne(d => d.Bill).WithMany(bill => bill.Days)
+            .OnDelete(DeleteBehavior.Cascade);
+            
+        // Refresh tokens have no meaning without their user.
+        modelBuilder.Entity<RefreshToken>()
+            .HasOne(t => t.User).WithMany(u => u.RefreshTokens)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
