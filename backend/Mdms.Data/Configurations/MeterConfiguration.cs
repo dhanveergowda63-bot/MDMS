@@ -62,7 +62,15 @@ internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
         b.Property(a => a.Status).HasDefaultValue(AlertStatus.Open);
         b.Property(a => a.CreatedAt).HasDefaultValueSql("now()");
         b.HasOne(a => a.Meter).WithMany(m => m.Alerts).HasForeignKey(a => a.MeterId);
+        b.Property(a => a.StatusChangeNote).HasMaxLength(500);
+        b.HasOne<User>().WithMany().HasForeignKey(a => a.StatusChangedBy);
+        // Keep the unfiltered meter index available for queries across all alerts.
+        b.HasIndex(a => a.MeterId);
         b.HasIndex(a => new { a.Status, a.CreatedAt });
+        b.HasIndex(a => new { a.MeterId, a.Type })
+            .HasDatabaseName("ux_alerts_meter_type_unresolved")
+            .IsUnique()
+            .HasFilter($"status <> '{AlertStatus.Resolved}' AND {Sql.In("type", AlertType.Automatic)}");
 
         b.ToTable(t =>
         {

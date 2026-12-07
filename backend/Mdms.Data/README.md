@@ -153,6 +153,23 @@ Close the terminal afterwards. Without the variable, `dotnet ef` uses the local 
 2. `dotnet ef migrations add <Name> --project backend/Mdms.Data`
 3. Read the generated migration before committing it.
 
+### Preflight for `AddAutomaticAlertPersistence`
+
+Before Alex applies this migration to the shared database, run this read-only query there.
+
+```sql
+SELECT meter_id, type, COUNT(*) AS duplicate_count
+FROM alerts
+WHERE status <> 'Resolved'
+  AND type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')
+GROUP BY meter_id, type
+HAVING COUNT(*) > 1;
+```
+
+The migration requires an empty result. If the query returns rows, wait for the team to approve a compatibility strategy before applying it. The checked-in seed fixture has no duplicates covered by the index. Its two open `Tamper detected` alerts for `M-1047` are outside the predicate. Existing alerts keep their values and receive null lifecycle metadata.
+
+Future alert creation should use the partial unique index as its concurrency guard. A PostgreSQL insert can use `ON CONFLICT (meter_id, type) WHERE status <> 'Resolved' AND type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter') DO NOTHING RETURNING alert_id`. This lets the caller distinguish a new alert from a conflict with an open or acknowledged alert. A resolved alert releases the key for a new occurrence. Protection against replaying an already evaluated event requires separate event or evaluation-window tracking.
+
 ## Use it from the API
 
 ```csharp

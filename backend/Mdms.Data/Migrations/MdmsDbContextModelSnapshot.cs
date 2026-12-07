@@ -63,6 +63,19 @@ namespace Mdms.Data.Migrations
                         .HasDefaultValue("Open")
                         .HasColumnName("status");
 
+                    b.Property<string>("StatusChangeNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("status_change_note");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<int?>("StatusChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_changed_by");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text")
@@ -73,6 +86,14 @@ namespace Mdms.Data.Migrations
 
                     b.HasIndex("MeterId")
                         .HasDatabaseName("ix_alerts_meter_id");
+
+                    b.HasIndex("StatusChangedBy")
+                        .HasDatabaseName("ix_alerts_status_changed_by");
+
+                    b.HasIndex("MeterId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ux_alerts_meter_type_unresolved")
+                        .HasFilter("status <> 'Resolved' AND type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_alerts_status_created_at");
@@ -827,6 +848,12 @@ namespace Mdms.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_alerts_meters_meter_id");
+
+                    b.HasOne("Mdms.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StatusChangedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_alerts_users_status_changed_by");
 
                     b.Navigation("Meter");
                 });
