@@ -8,6 +8,7 @@ using Mdms.Api.Features.Dashboards;
 using Mdms.Api.Features.Imports;
 using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Notifications;
+using Mdms.Api.Features.Payments;
 using Mdms.Api.Features.Profile;
 using Mdms.Api.Features.Readings;
 using Mdms.Api.Features.Settings;
@@ -27,8 +28,6 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
-// Email is optional on a teammate's machine: without Email:Password the API still
-// starts, and only the forgot/reset endpoints answer 503.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Password"]))
     builder.Services.AddMdmsMessaging(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
@@ -53,6 +52,10 @@ builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection(PaymentGatewayOptions.SectionName));
+builder.Services.AddSingleton<IPaymentGateway, MockPaymentGateway>();
+builder.Services.AddScoped<PaymentCommands>();
+builder.Services.AddScoped<PaymentQueries>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
