@@ -71,6 +71,16 @@ public sealed class RefreshTokenCommands(
             await RevokeFamilyAsync(token.FamilyId, now, ct);
             return Expired();
         }
+        // The session began before the last password change (profile or reset link): a stolen copy must not
+        // outlive the new password. Checked on the family's first token, because later ones are newer.
+        DateTimeOffset sessionStart = await db.RefreshTokens
+            .Where(t => t.FamilyId == token.FamilyId)
+            .MinAsync(t => t.CreatedAt, ct);
+        if (sessionStart < user.PasswordChangedAt)
+        {
+            await RevokeFamilyAsync(token.FamilyId, now, ct);
+            return Expired();
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
