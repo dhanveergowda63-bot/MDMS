@@ -21,6 +21,7 @@ public static class ApiClientServiceCollectionExtensions
         services.AddTransient<BearerTokenHandler>();
 
         Add<AuthApiClient>(services);
+        Add<DashboardsApiClient>(services);
         Add<ProfileApiClient>(services);
         Add<ZonesApiClient>(services);
         Add<MetersApiClient>(services);

@@ -25,10 +25,8 @@ export default function StatCard({
 }: StatCardProps) {
   return (
     <div className={`card stat-card stat-card--${tone}`}>
-      <div className="stat-card__top">
-        <span className="stat-card__label">{label}</span>
-        {icon && <span className="stat-card__icon">{icon}</span>}
-      </div>
+      <span className="stat-card__label">{label}</span>
+      {icon && <span className="stat-card__icon">{icon}</span>}
       <div className="stat-card__value mono">
         {loading ? <Skeleton width="60%" height={30} /> : value}
       </div>

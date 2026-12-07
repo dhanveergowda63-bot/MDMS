@@ -4,22 +4,30 @@
     var list = Model.Users;
     var yearOptions = Model.Years.Select(y => new SelectOption(y.ToString(), y.ToString()));
 }
-<partial name="_PageHeader" model='("User & Role Management", "Admins and customers across all zones")' />
-
-<div class="row no-print">
-    <a class="btn btn--secondary" href="/enterprise/users/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">User &amp; Role Management</h1>
+        <p class="page-header__subtitle">Admins and customers across all zones</p>
+    </div>
+    <div class="page-header__actions no-print">
+        <a class="btn btn--secondary" href="/enterprise/users/export.csv@(Context.Request.QueryString)">@Icons.Svg("download", 16) Export CSV</a>
+    </div>
 </div>
 
-<div class="grid grid--1-2">
-    <section class="page">
-        <form method="get" class="card filters">
+<section class="card enterprise-users__analytics" aria-labelledby="user-analytics-title">
+    <div class="card__head">
+        <div class="chart-card__head">
+            <h2 class="card__title" id="user-analytics-title">@Model.YearSplit.Title</h2>
+            <p class="muted">@Model.YearSplit.Subtitle</p>
+        </div>
+        <form method="get">
             @* Keep the table filters when changing the donut's year. *@
             <input type="hidden" name="search" value="@Model.Search" />
             <input type="hidden" name="role" value="@Model.Role" />
             <input type="hidden" name="status" value="@Model.Status" />
             <input type="hidden" name="zoneId" value="@Model.ZoneId" />
             <input type="hidden" name="sort" value="@Model.Sort" />
-            <label class="field field--compact">
+            <label class="row">
                 <span class="field__label">Year</span>
                 <select class="field__input" name="year" data-autosubmit>
                     @foreach (var o in yearOptions)
@@ -29,27 +37,27 @@
                 </select>
             </label>
         </form>
-        <partial name="_Donut" model="Model.YearSplit" />
-    </section>
+    </div>
+    <partial name="_DonutBody" model="Model.YearSplit" />
+</section>
 
-    <section class="card">
-        <form method="get" class="filters">
-            <input type="hidden" name="year" value="@Model.Year" />
-            <partial name="_Search" model='(Model.Search, "Name or email")' />
-            <partial name="_Select" model='("role", "Role", "All roles", FilterOptions.Roles.AsEnumerable(), Model.Role)' />
-            <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.UserStatus.AsEnumerable(), Model.Status)' />
-            <partial name="_Select" model='("zoneId", "Zone", "All zones", Model.Zones.AsEnumerable(), Model.ZoneId?.ToString())' />
-            <input type="hidden" name="sort" value="@Model.Sort" />
-        </form>
+<section class="card enterprise-users__table">
+    <form method="get" class="filters">
+        <input type="hidden" name="year" value="@Model.Year" />
+        <partial name="_Search" model='(Model.Search, "Name or email")' />
+        <partial name="_Select" model='("role", "Role", "All roles", FilterOptions.Roles.AsEnumerable(), Model.Role)' />
+        <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.UserStatus.AsEnumerable(), Model.Status)' />
+        <partial name="_Select" model='("zoneId", "Zone", "All zones", Model.Zones.AsEnumerable(), Model.ZoneId?.ToString())' />
+        <input type="hidden" name="sort" value="@Model.Sort" />
+    </form>
 
-        @if (list.Items.Count == 0)
-        {
-            <partial name="_EmptyState" model='new EmptyStateViewModel("No users found", "No users match these filters.", "users")' />
-        }
-        else
-        {
-            <partial name="_UserTable" model='(list.Items, true, (string?)Model.Sort)' />
-            <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
-        }
-    </section>
-</div>
+    @if (list.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No users found", "No users match these filters.", "users")' />
+    }
+    else
+    {
+        <partial name="_UserTable" model='(list.Items, true, (string?)Model.Sort)' />
+        <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
+    }
+</section>

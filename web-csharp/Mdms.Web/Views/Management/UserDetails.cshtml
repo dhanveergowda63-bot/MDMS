@@ -15,7 +15,7 @@
     </dl>
     @if (Model.CanEdit)
     {
-        <div class="row"><a class="btn" href="@basePath/users/@account.Id/edit">Edit account</a></div>
+        <div class="row"><a class="btn" href="@basePath/users/@account.Id/edit" data-management-dialog>Edit account</a></div>
     }
 </section>
 @if (Model.Meters is { } meters)

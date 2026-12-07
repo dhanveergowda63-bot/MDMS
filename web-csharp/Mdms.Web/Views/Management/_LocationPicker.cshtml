@@ -1,9 +1,13 @@
+@model (string Label, decimal? Latitude, decimal? Longitude)
+@using System.Globalization
 @inject IConfiguration Configuration
 <partial name="_MapAssets" />
-<details class="mdms-location-picker" data-location-picker data-map-style="@Configuration["Maps:StyleUrl"]">
+<details class="mdms-location-picker" data-location-picker data-map-style="@Configuration["Maps:StyleUrl"]"
+         data-center-latitude="@Model.Latitude?.ToString(CultureInfo.InvariantCulture)"
+         data-center-longitude="@Model.Longitude?.ToString(CultureInfo.InvariantCulture)">
     <summary class="btn">Choose on map</summary>
     <p class="field__hint">Click the map or drag the marker to set the coordinates.</p>
-    <div class="mdms-map mdms-map--picker" data-map-canvas role="region" aria-label="Select zone location"></div>
+    <div class="mdms-map mdms-map--picker" data-map-canvas role="region" aria-label="@Model.Label"></div>
     <p data-map-message class="mdms-map__message" role="status" hidden></p>
     <button type="button" class="btn" data-map-confirm>Use selected coordinates</button>
 </details>

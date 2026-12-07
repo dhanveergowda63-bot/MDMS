@@ -20,12 +20,13 @@
   cursor: not-allowed;
 }
 .btn--md {
-  min-height: 40px;
-  padding: 8px 14px;
-  font-size: 14px;
+  min-height: var(--button-h);
+  padding: 4px var(--space-3);
+  font-size: 13px;
 }
 .btn--sm {
-  padding: 5px 10px;
+  min-height: var(--button-sm-h);
+  padding: 3px 10px;
   font-size: 13px;
 }
 .btn--primary {
@@ -62,9 +63,13 @@
 .stat-card {
   --metric-ink: var(--info);
   --metric-surface: var(--primary-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+  min-height: 110px;
+  padding: var(--space-3);
+  gap: 0 var(--space-2);
 }
 .stat-card--success {
   --metric-ink: var(--success);
@@ -86,29 +91,26 @@
   --metric-ink: var(--analytics);
   --metric-surface: var(--analytics-soft);
 }
-.stat-card__top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
 .stat-card__label {
-  font-size: 13px;
+  grid-area: 1 / 1;
+  font-size: 14px;
   color: var(--text-muted);
   font-weight: 500;
 }
 .stat-card__icon {
   display: grid;
   place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
+  grid-area: 1 / 2 / span 2;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   background: var(--metric-surface);
   color: var(--metric-ink);
 }
 .stat-card__value {
-  font-size: clamp(28px, 2.4vw, 32px);
+  grid-area: 2 / 1;
+  margin-top: 2px;
+  font-size: clamp(26px, 2.2vw, 30px);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
@@ -118,6 +120,8 @@
   letter-spacing: normal;
 }
 .stat-card__hint {
+  grid-area: 3 / 1 / auto / -1;
+  margin-top: 2px;
   font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -125,10 +129,11 @@
 .stat-card__link {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
+  grid-area: 4 / 1 / auto / -1;
+  align-self: end;
+  justify-self: start;
   gap: 2px;
-  margin-top: auto;
-  padding-top: 6px;
+  margin-top: var(--space-1);
   font-size: 13px;
 }
 
@@ -136,18 +141,18 @@
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   flex-wrap: wrap;
 }
 .page-header__title {
-  font-size: clamp(24px, 2.2vw, 28px);
+  font-size: clamp(24px, 2.2vw, 26px);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.25;
 }
 .page-header__subtitle {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--text-muted);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -163,12 +168,13 @@
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: var(--space-3);
   overflow-x: auto;
   overflow-y: hidden; /* the active tab's -1px margin would otherwise add a vertical scrollbar */
 }
 .tabs__tab {
-  padding: 10px 14px;
+  min-height: var(--tab-h);
+  padding: var(--space-1) var(--space-3);
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;

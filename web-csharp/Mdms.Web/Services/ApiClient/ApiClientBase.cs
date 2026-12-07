@@ -133,9 +133,18 @@ public abstract class ApiClientBase(HttpClient http, ILogger logger)
         }
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
-        await response.Content.ReadFromJsonAsync<T>(Json, ct)
-            ?? throw new ApiException(500, "The MDMS API returned an empty response.");
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(Json, ct)
+                ?? throw new ApiException(502, "The MDMS API returned an empty response.");
+        }
+        catch (JsonException ex)
+        {
+            throw new ApiException(502, "The MDMS API returned an unreadable response.", ex);
+        }
+    }
 
     private static async Task<ProblemBody?> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)
     {

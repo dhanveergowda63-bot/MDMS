@@ -30,6 +30,12 @@ public static class UrlState
     public static string SortArrow(string field, string? current) =>
         current == field ? "↑" : current == "-" + field ? "↓" : "";
 
+    public static string AllowedSort(string? value, string fallback, params string[] fields)
+    {
+        string? field = value?.StartsWith('-') == true ? value[1..] : value;
+        return Allowed(field, fields) is not null ? value! : fallback;
+    }
+
     /// <summary>Returns the value only if it is one of the allowed ones (protects the API from bad input).</summary>
     public static string? Allowed(string? value, params string[] allowed) =>
         value is not null && allowed.Contains(value, StringComparer.Ordinal) ? value : null;

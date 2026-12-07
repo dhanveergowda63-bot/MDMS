@@ -1,0 +1,12 @@
+using Mdms.Contracts.Dashboards;
+
+namespace Mdms.Web.Services.ApiClient;
+
+public sealed class DashboardsApiClient(HttpClient http, ILogger<DashboardsApiClient> logger) : ApiClientBase(http, logger)
+{
+    public Task<ZoneDashboardDto> ZoneAsync(int zoneId, CancellationToken ct) =>
+        GetAsync<ZoneDashboardDto>($"api/v1/dashboards/zone/{zoneId}", null, ct);
+
+    public Task<EnterpriseDashboardDto> EnterpriseAsync(CancellationToken ct) =>
+        GetAsync<EnterpriseDashboardDto>("api/v1/dashboards/enterprise", null, ct);
+}

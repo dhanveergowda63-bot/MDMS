@@ -1,0 +1,55 @@
+@model (decimal? Latitude, decimal? Longitude)
+@using System.Globalization
+@inject IConfiguration Configuration
+@{
+    string[] statuses = ["Healthy", "Warning", "Critical", "Pending", "Deactivated", "Unknown"];
+}
+<partial name="_MapAssets" />
+<section class="card" data-meter-map data-map-style="@Configuration["Maps:StyleUrl"]"
+         data-refresh-url="@Url.Action("MapMeters", "Zone")"
+         data-center-latitude="@(Model.Latitude?.ToString(CultureInfo.InvariantCulture))"
+         data-center-longitude="@(Model.Longitude?.ToString(CultureInfo.InvariantCulture))" aria-labelledby="meter-map-title">
+    <div class="card__head mdms-map__heading">
+        <div>
+            <h2 class="card__title" id="meter-map-title">Meter locations</h2>
+            <p class="muted">Monitor meter locations and alerts across your zone.</p>
+        </div>
+        <div class="row">
+            <button type="button" class="btn" data-map-refresh disabled>Refresh map</button>
+            <button type="button" class="btn" data-map-fit disabled>Reset view</button>
+        </div>
+    </div>
+    <div class="meter-map__toolbar" data-meter-toolbar hidden>
+        <dl class="meter-map__coverage" aria-label="Location coverage">
+            <div><dt>Total meters</dt><dd data-meter-total></dd></div>
+            <div><dt>Mapped</dt><dd data-meter-mapped></dd></div>
+            <div><dt>Unmapped</dt><dd data-meter-unmapped></dd></div>
+            <div><dt>Coverage</dt><dd data-meter-coverage></dd></div>
+        </dl>
+        <div class="meter-map__filter" data-meter-filter-row hidden>
+            <label class="sr-only" for="meter-map-filter">Map status filter</label>
+            <select id="meter-map-filter" class="field__input" data-meter-filter>
+                <option value="">All meters</option>
+                @foreach (var status in statuses) { <option>@status</option> }
+            </select>
+            <span class="muted" data-meter-visible role="status"></span>
+        </div>
+    </div>
+    <p class="mdms-map__message" data-meter-message role="status" hidden></p>
+    <p class="mdms-map__message" data-meter-alert-error role="status" hidden>Alert information unavailable. Use Refresh map to try again.</p>
+    <p class="mdms-map__message muted" data-meter-empty role="status" hidden></p>
+    <div class="mdms-map" data-map-canvas role="region" aria-label="Zone meter map" hidden></div>
+    <p data-map-message class="mdms-map__message" role="status" hidden></p>
+    <ul class="meter-map__legend" aria-label="Map status legend" data-meter-legend hidden>
+        @foreach (var status in statuses)
+        {
+            <li><span class="meter-map--@status.ToLowerInvariant()" aria-hidden="true"></span>@status</li>
+        }
+    </ul>
+    <details class="mdms-map__directory" data-map-directory hidden>
+        <summary>Unmapped meters</summary>
+        <p class="muted">Choose a meter to edit its installation location.</p>
+        <ul></ul>
+    </details>
+    <noscript><p>Enable JavaScript to view locations, or open <a href="/zone/meters">Meter Management</a>.</p></noscript>
+</section>

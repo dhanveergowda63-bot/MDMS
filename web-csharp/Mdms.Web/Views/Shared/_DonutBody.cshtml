@@ -1,0 +1,20 @@
+@model DonutViewModel
+@if (Model.Total == 0)
+{
+    <partial name="_EmptyState" model='new EmptyStateViewModel(Model.Title, "No data to show yet.", "chart")' />
+}
+else
+{
+    <div class="donut">
+        @Charts.Donut(Model)
+        <ul class="donut__legend">
+            @foreach (var s in Model.Segments)
+            {
+                <li>
+                    <span class="dot dot--@s.Tone" aria-hidden="true"></span>@s.Label <strong>@s.Value</strong>
+                    <span class="muted">(@Math.Round(100.0 * s.Value / Model.Total)%)</span>
+                </li>
+            }
+        </ul>
+    </div>
+}

@@ -14,7 +14,7 @@ public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)
 public sealed record ChartPoint(string Label, decimal Value);
 
 /// <summary>A bar chart of categories (meters per zone, alerts by severity …), drawn by Chart.js.</summary>
-public sealed record BarChartViewModel(string Title, string Subtitle, IReadOnlyList<ChartPoint> Points, string Unit = "kWh");
+public sealed record BarChartViewModel(string Title, string Subtitle, IReadOnlyList<ChartPoint> Points, string Unit = "kWh", string? Error = null);
 
 /// <summary>One line or set of bars in a chart.</summary>
 public sealed record ChartSeries(string Label, IReadOnlyList<decimal> Values);

@@ -15,16 +15,16 @@
             <tr>
                 @if (manage) { <th scope="col"><input type="checkbox" data-select-page aria-label="Select users on this page" /></th> }
                 <partial name="_SortHeader" model='("Name", "name", Model.Sort)' />
-                <th scope="col">Email</th>
-                <th scope="col">Phone</th>
+                <partial name="_SortHeader" model='("Email", "email", Model.Sort)' />
+                <partial name="_SortHeader" model='("Phone", "phone", Model.Sort)' />
                 @if (Model.ShowRoleAndZone)
                 {
-                    <th scope="col">Role</th>
-                    <th scope="col">Zone</th>
+                    <partial name="_SortHeader" model='("Role", "role", Model.Sort)' />
+                    <partial name="_SortHeader" model='("Zone", "zoneId", Model.Sort)' />
                 }
-                <th scope="col" class="num">Meters</th>
-                <partial name="_SortHeader" model='("Joined", "-createdAt", Model.Sort)' />
-                <th scope="col">Status</th>
+                <partial name="_SortHeader" model='("Meters", "meterCount", Model.Sort)' />
+                <partial name="_SortHeader" model='("Joined", "createdAt", Model.Sort)' />
+                <partial name="_SortHeader" model='("Status", "status", Model.Sort)' />
                 @if (manage) { <th scope="col"><span class="sr-only">Actions</span></th> }
             </tr>
         </thead>

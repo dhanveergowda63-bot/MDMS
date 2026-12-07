@@ -1,4 +1,4 @@
-.meter-map__subtitle { margin: 4px 0 0; }
+.meter-map__subtitle { margin: 2px 0 0; }
 
 .meter-map__toolbar,
 .meter-map__coverage,
@@ -7,13 +7,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--space-1) var(--space-3);
 }
 
-.meter-map__toolbar { justify-content: space-between; margin-bottom: 12px; }
+.meter-map__toolbar { justify-content: space-between; margin-bottom: var(--space-2); }
 .meter-map__coverage { margin: 0; }
+.meter-map__coverage > div { display: flex; align-items: baseline; gap: var(--space-1); }
 .meter-map__coverage dt { color: var(--text-muted); font-size: 12px; }
-.meter-map__coverage dd { margin: 0; font-weight: 600; }
+.meter-map__coverage dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .meter-map__filter { font-size: 13px; }
 
 .mdms-map__pin.meter-map__pin {
@@ -22,7 +23,7 @@
   background: var(--meter-pin-color);
 }
 
-.meter-map__legend { padding: 0; margin: 12px 0 0; list-style: none; font-size: 13px; }
+.meter-map__legend { padding: 0; margin: var(--space-2) 0 0; list-style: none; font-size: 13px; }
 .meter-map__legend li { display: flex; align-items: center; gap: 5px; }
 .meter-map__legend li span { width: 10px; height: 10px; border-radius: 50%; }
 

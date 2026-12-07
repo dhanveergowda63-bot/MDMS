@@ -23,13 +23,23 @@
                 {
                     <th scope="col">Meter</th>
                 }
-                <th scope="col">Owner</th>
-                @if (Model.ShowZone) { <th scope="col">Zone</th> }
-                <th scope="col">Tariff</th>
-                <th scope="col" class="num">Last reading</th>
                 @if (Model.Sort is not null)
                 {
-                    <partial name="_SortHeader" model='("Last read", "-lastReadingAt", Model.Sort)' />
+                    <partial name="_SortHeader" model='("Owner", "ownerName", Model.Sort)' />
+                    @if (Model.ShowZone) { <partial name="_SortHeader" model='("Zone", "zoneName", Model.Sort)' /> }
+                    <partial name="_SortHeader" model='("Tariff", "tariffCategory", Model.Sort)' />
+                    <partial name="_SortHeader" model='("Last reading", "lastReadingKwh", Model.Sort)' />
+                }
+                else
+                {
+                    <th scope="col">Owner</th>
+                    @if (Model.ShowZone) { <th scope="col">Zone</th> }
+                    <th scope="col">Tariff</th>
+                    <th scope="col" class="num">Last reading</th>
+                }
+                @if (Model.Sort is not null)
+                {
+                    <partial name="_SortHeader" model='("Last read", "lastReadingAt", Model.Sort)' />
                     <partial name="_SortHeader" model='("Status", "status", Model.Sort)' />
                 }
                 else

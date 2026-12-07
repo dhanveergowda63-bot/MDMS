@@ -1,12 +1,23 @@
 @model (string ListPath, int Id, string Label, string Status, bool CanEdit)
 <details class="native-menu">
-    <summary class="icon-btn" aria-label="Actions for @Model.Label">?</summary>
+    <summary class="icon-btn" aria-label="Actions for @Model.Label">
+        <svg xmlns="http://www.w3.org/2000/svg"
+             width="18"
+             height="18"
+             viewBox="0 0 24 24"
+             fill="currentColor"
+             aria-hidden="true">
+            <circle cx="12" cy="5" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="12" cy="19" r="1.8" />
+        </svg>
+    </summary>
     <div class="menu">
         <a class="menu__item" href="@Model.ListPath/@Model.Id">View details</a>
         @if (Model.CanEdit)
         {
-            <a class="menu__item" href="@Model.ListPath/@Model.Id/edit">Edit</a>
-            <a class="menu__item" href="@Model.ListPath/status?ids=@Model.Id&amp;status=@(Model.Status == "Active" ? "Deactivated" : "Active")">
+            <a class="menu__item" href="@Model.ListPath/@Model.Id/edit" data-management-dialog>Edit</a>
+            <a class="menu__item" data-management-dialog href="@Model.ListPath/status?ids=@Model.Id&amp;status=@(Model.Status == "Active" ? "Deactivated" : "Active")">
                 @(Model.Status == "Active" ? "Deactivate" : "Activate")
             </a>
         }

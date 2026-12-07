@@ -1,4 +1,7 @@
 .auth-page {
+  --field-gap: 6px;
+  --field-margin: var(--space-4);
+  --field-height: max(42px, var(--control-h));
   min-height: 100dvh;
   display: grid;
   background: var(--bg);

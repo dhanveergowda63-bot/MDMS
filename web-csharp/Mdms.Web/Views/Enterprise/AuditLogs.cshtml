@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Audit Logs";
     var list = Model.Logs;
+    var filters = Model.Filters;
 }
 <partial name="_PageHeader" model='("Audit Logs", "Who did what, across all zones")' />
 
@@ -13,17 +14,25 @@
 
 <section class="card">
     <form method="get" class="filters">
-        <partial name="_Search" model='(Model.Search, "User, action or resource")' />
-        <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.AuditStatus.AsEnumerable(), Model.Status)' />
+        <partial name="_Search" model='(filters.Search, "User, action or resource")' />
+        <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.AuditStatus.AsEnumerable(), filters.Status)' />
         <label class="field field--compact">
             <span class="field__label">From</span>
-            <input class="field__input" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" data-autosubmit />
+            <input class="field__input" type="date" name="from" value="@filters.From?.ToString("yyyy-MM-dd")" data-autosubmit />
         </label>
         <label class="field field--compact">
             <span class="field__label">To</span>
-            <input class="field__input" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" data-autosubmit />
+            <input class="field__input" type="date" name="to" value="@filters.To?.ToString("yyyy-MM-dd")" data-autosubmit />
         </label>
-        <input type="hidden" name="sort" value="@Model.Sort" />
+        <label class="field field--compact">
+            <span class="field__label">User ID</span>
+            <input class="field__input" type="number" min="1" name="userId" value="@filters.UserId" />
+        </label>
+        <label class="field field--compact">
+            <span class="field__label">Zone ID</span>
+            <input class="field__input" type="number" min="1" name="zoneId" value="@filters.ZoneId" />
+        </label>
+        <input type="hidden" name="sort" value="@filters.Sort" />
     </form>
 
     @if (list.Items.Count == 0)
@@ -37,12 +46,12 @@
                 <caption class="sr-only">Audit log</caption>
                 <thead>
                     <tr>
-                        <th scope="col">Log ID</th>
-                        <partial name="_SortHeader" model='("Timestamp", "loggedAt", Model.Sort)' />
-                        <th scope="col">User</th>
-                        <th scope="col">Action</th>
-                        <th scope="col">Resource</th>
-                        <th scope="col">Status</th>
+                        <partial name="_SortHeader" model='("Log ID", "id", filters.Sort)' />
+                        <partial name="_SortHeader" model='("Timestamp", "loggedAt", filters.Sort)' />
+                        <partial name="_SortHeader" model='("User", "userName", filters.Sort)' />
+                        <partial name="_SortHeader" model='("Action", "actionType", filters.Sort)' />
+                        <partial name="_SortHeader" model='("Resource", "resourceType", filters.Sort)' />
+                        <partial name="_SortHeader" model='("Status", "status", filters.Sort)' />
                     </tr>
                 </thead>
                 <tbody>

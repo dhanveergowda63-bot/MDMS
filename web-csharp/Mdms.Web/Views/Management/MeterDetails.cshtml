@@ -1,10 +1,16 @@
-@model Mdms.Web.ViewModels.Zone.ZoneMeterDetailsViewModel
+@model Mdms.Web.ViewModels.Shared.ManagedMeterViewModel
 @{
     var m = Model.Meter;
     ViewData["Title"] = $"Meter {m.MeterNumber}";
 }
-<a class="btn btn--ghost back-link" href="/zone/meters">@Icons.Svg("arrow-left", 16) Back to meters</a>
-<partial name="_PageHeader" model='($"Meter {m.MeterNumber}", $"{m.Address} · {m.ZoneName}")' />
+<a class="btn btn--ghost back-link" href="/@Model.Workspace/meters">@Icons.Svg("arrow-left", 16) Back to meters</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Meter @m.MeterNumber</h1>
+        <p class="page-header__subtitle">@m.Address · @m.ZoneName</p>
+    </div>
+    <a class="btn" data-management-dialog href="/@Model.Workspace/meters/@m.Id/edit">Edit meter</a>
+</div>
 
 <div class="grid grid--2">
     <section class="card">
@@ -13,7 +19,8 @@
             <div><dt>Status</dt><dd><partial name="_StatusBadge" model="m.Status" /></dd></div>
             <div><dt>Tariff</dt><dd>@m.TariffCategory</dd></div>
             <div><dt>Installed</dt><dd>@Format.Date(m.InstalledOn)</dd></div>
-            <div><dt>Last reading</dt><dd>@Format.Kwh(m.LastReadingKwh, 2)</dd></div>
+            <div><dt>Installation location</dt><dd>@(m.Latitude is { } lat && m.Longitude is { } lng ? $"{Format.Number(lat, 6)}, {Format.Number(lng, 6)}" : "Unmapped")</dd></div>
+            <div><dt>Last register reading</dt><dd>@(m.LastReadingKwh.HasValue ? Format.Kwh(m.LastReadingKwh, 2) : "No readings yet")</dd></div>
             <div><dt>Read at</dt><dd>@Format.DateTime(m.LastReadingAt)</dd></div>
         </dl>
     </section>

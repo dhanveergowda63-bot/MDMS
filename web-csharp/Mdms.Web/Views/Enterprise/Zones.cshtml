@@ -5,11 +5,11 @@
 }
 <partial name="_PageHeader" model='("Zone Management", "Every zone, its admin and size")' />
 
-<div class="row no-print"><a class="btn btn--primary" href="/enterprise/zones/new">Add zone</a></div>
+<div class="row no-print"><a class="btn btn--primary" href="/enterprise/zones/new" data-management-dialog>Add zone</a></div>
 
 <section class="card">
     <form method="get" class="filters">
-        <partial name="_Search" model='(Model.Search, "Zone name, location or PIN")' />
+        <partial name="_Search" model='(Model.Search, "Zone name or location")' />
         <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.UserStatus.AsEnumerable(), Model.Status)' />
         <input type="hidden" name="sort" value="@Model.Sort" />
     </form>
@@ -28,12 +28,12 @@
                     <tr>
                         <th scope="col"><input type="checkbox" data-select-page aria-label="Select zones on this page" /></th>
                         <partial name="_SortHeader" model='("Zone", "name", Model.Sort)' />
-                        <th scope="col">Location</th>
+                        <partial name="_SortHeader" model='("Location", "location", Model.Sort)' />
                         <th scope="col">PIN</th>
-                        <th scope="col">Admin</th>
+                        <partial name="_SortHeader" model='("Admin", "adminName", Model.Sort)' />
                         <partial name="_SortHeader" model='("Meters", "totalMeters", Model.Sort)' />
-                        <th scope="col" class="num">Users</th>
-                        <th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th>
+                        <partial name="_SortHeader" model='("Customers", "totalUsers", Model.Sort)' />
+                        <partial name="_SortHeader" model='("Status", "status", Model.Sort)' /><th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
