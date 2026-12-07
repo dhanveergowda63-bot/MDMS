@@ -23,6 +23,10 @@ const router = createBrowserRouter([
         ...page(() => import("../features/auth/pages/LoginPage")),
       },
       {
+        path: "/session-expired",
+        ...page(() => import("../shared/pages/SessionExpired")),
+      },
+      {
         path: "/forgot-password",
         ...page(() => import("../features/auth/pages/ForgotPasswordPage")),
       },

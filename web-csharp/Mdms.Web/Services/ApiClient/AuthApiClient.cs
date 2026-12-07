@@ -19,6 +19,33 @@ public sealed class AuthApiClient(HttpClient http, ILogger<AuthApiClient> logger
             return null;
         }
     }
+
+    /// <summary>POST /api/v1/auth/refresh: a new token pair, or null when the API session is over.</summary>
+    public async Task<LoginResponse?> RefreshAsync(string refreshToken, CancellationToken ct = default)
+    {
+        try
+        {
+            return await PostAsync<LoginResponse>("api/v1/auth/refresh", new RefreshRequest { RefreshToken = refreshToken }, ct);
+        }
+        catch (ApiUnauthorizedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>POST /api/v1/auth/logout. Best effort: signing out of the site never fails because of it.</summary>
+    public async Task LogoutAsync(string refreshToken, CancellationToken ct = default)
+    {
+        try
+        {
+            await PostAsync("api/v1/auth/logout", new RefreshRequest { RefreshToken = refreshToken }, ct);
+        }
+        catch (ApiException)
+        {
+            // API down: the refresh token still expires on its own.
+        }
+    }
+
         /// <summary>Asks the API to email a reset link. Same result whether or not the email exists.</summary>
     public Task RequestResetAsync(string email, CancellationToken ct = default) =>
         PostAsync("api/v1/auth/forgot-password", new ForgotPasswordRequest { Email = email, App = "csharp" }, ct); // link opens this app, not React

@@ -15,7 +15,10 @@ export interface AuthUser {
 export interface AuthSession {
   user: AuthUser;
   token: string | null; // null only in the dev mock login (no API yet)
-  expiresAt: string; // ISO date
+  expiresAt: string; // ISO date, end of the access token
+  refreshToken: string | null; // null only in the dev mock login
+  refreshExpiresAt: string; // ISO date, after this the session cannot be renewed
+  idleTimeoutMinutes: number; // Enterprise auto-logout: sign out after this long without activity
 }
 
 // Role area of the app (URL prefix and sidebar) for each API role.
