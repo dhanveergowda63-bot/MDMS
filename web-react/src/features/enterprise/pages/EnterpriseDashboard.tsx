@@ -3,7 +3,6 @@ import { Bell, Layers, Zap } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import StatCard from "../../../shared/components/ui/StatCard";
 import ChartCard from "../../../shared/components/charts/ChartCard";
-import ConsumptionChart from "../../../shared/components/charts/ConsumptionChart";
 import StatusBadge from "../../../shared/components/data/StatusBadge";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
@@ -15,6 +14,7 @@ import {
   getRecentCriticalAlerts,
 } from "../services/dashboardService";
 import ZoneMap from "../components/ZoneMap";
+import ZoneConsumptionChart from "../components/ZoneConsumptionChart";
 import { getDashboardConsumption, getDashboardZones, getOpenCriticalCounts } from "../services/zoneMapService";
 import { refreshZones, useZoneRevision } from "../services/zoneRefresh";
 
@@ -23,7 +23,19 @@ const RECENT_ALERTS = 5;
 
 export default function EnterpriseDashboard() {
   const revision = useZoneRevision();
-  const zones = useApi(async (signal) => ({ revision, zones: await getDashboardZones(signal) }), `zones:${revision}`);
+  const zoneRequest = useApi(async (signal) => {
+    try {
+      return { snapshot: { revision, zones: await getDashboardZones(signal) } };
+    } catch (error) {
+      signal.throwIfAborted();
+      return { error };
+    }
+  }, `zones:${revision}`);
+  const zones = {
+    loading: zoneRequest.loading,
+    data: zoneRequest.data?.snapshot,
+    error: zoneRequest.loading ? undefined : zoneRequest.data?.error,
+  };
   const metres = useApi(countAllMeters, `meters:${revision}`);
   const critical = useApi(countCriticalAlerts, `critical:${revision}`);
   const recent = useApi((signal) => getRecentCriticalAlerts(RECENT_ALERTS, signal), `recent:${revision}`);
@@ -37,8 +49,8 @@ export default function EnterpriseDashboard() {
     snapshot?.zones.some((zone) => zone.status === "Active") ? `open-critical:${snapshot.revision}` : null,
   );
   const chartError = zones.error || consumption.error;
-  const failedConsumption = consumption.data?.unavailable.size ?? 0;
-  const chart = consumption.data?.chart ?? [];
+  const chartLoading = zones.loading || consumption.loading;
+  const chart = consumption.data;
 
   return (
     <div className="page">
@@ -71,20 +83,17 @@ export default function EnterpriseDashboard() {
         />
       </div>
       <ZoneMap zones={zones} consumption={consumption} alerts={openCritical} onRefresh={refreshZones} />
-      <div className="grid grid--2">
+      <div className="grid grid--2 enterprise-dashboard__charts">
         <ChartCard
           title="Average consumption per zone"
-          subtitle={`kWh per day, last ${CHART_DAYS} days${failedConsumption && chart.length ? " · Some zones unavailable" : ""}`}
-          loading={zones.loading || consumption.loading}
-          error={chartError ? errorMessage(chartError) : failedConsumption && !chart.length ? "Consumption is unavailable." : undefined}
-          empty={chart.length === 0}
+          subtitle={`kWh per day, last ${CHART_DAYS} days`}
+          loading={chartLoading}
+          error={chartError ? errorMessage(chartError) : undefined}
+          empty={!chart?.chart.length}
+          emptyMessage="Zones will appear here as they are added."
+          height={chartLoading ? 232 : "auto"}
         >
-          <ConsumptionChart
-            data={chart}
-            xKey="zone"
-            series={[{ key: "kwh", name: "Average per day" }]}
-            type="bar"
-          />
+          {chart && <ZoneConsumptionChart data={chart.chart} unavailable={chart.unavailable} />}
         </ChartCard>
 
         <section className="card">
