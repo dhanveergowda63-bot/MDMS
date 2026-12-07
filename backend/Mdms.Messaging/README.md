@@ -30,7 +30,8 @@ builder.Services.AddMdmsMessaging(builder.Configuration);
   "Username": "<your ethereal username>",
   "FromAddress": "no-reply@mdms.local",
   "FromName": "MDMS",
-  "AppBaseUrl": "http://localhost:5173"
+  "AppBaseUrl": "http://localhost:5173",
+  "AppBaseUrls": { "csharp": "http://localhost:5210" }
 }
 ```
 
@@ -52,7 +53,7 @@ For development we use [Ethereal](https://ethereal.email), a fake SMTP service: 
 | Service | Use it for |
 |---|---|
 | `IEmailSender.SendCredentialsAsync(email, name, password)` | Right after creating a zone admin or a customer |
-| `IEmailSender.SendPasswordResetAsync(email, name, rawToken, validFor)` | Forgot password: sends the link `{AppBaseUrl}/reset-password/{rawToken}` |
+| `IEmailSender.SendPasswordResetAsync(email, name, rawToken, validFor, app)` | Forgot password: sends the link `{base}/reset-password/{rawToken}`. `base` is `AppBaseUrls[app]`, or `AppBaseUrl` when `app` is missing or unknown. Clients send only the key (`ForgotPasswordRequest.App`, e.g. `"csharp"`), never a URL |
 | `PasswordResetService` | Forgot password (`RequestResetAsync`), opening the reset page (`CheckLinkAsync`) and saving the new password (`ResetPasswordAsync`). Links last 30 minutes, work once, and only their SHA-256 hash is stored |
 
 Rules:

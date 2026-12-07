@@ -24,7 +24,7 @@ public sealed class PasswordResetController : ControllerBase
     public async Task<IActionResult> Forgot(ForgotPasswordRequest request, CancellationToken ct)
     {
         if (Resets is not { } resets) return EmailNotConfigured();
-        await resets.RequestResetAsync(request.Email, ct);
+        await resets.RequestResetAsync(request.Email, request.App, ct);
         return NoContent();
     }
 
