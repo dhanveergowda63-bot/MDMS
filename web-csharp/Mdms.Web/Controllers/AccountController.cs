@@ -61,7 +61,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         // The cookie lasts as long as the refresh token; ApiSessionRefresher renews the access token inside it.
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            CurrentUser.Create(login),
+            CurrentUser.Create(login, DateTimeOffset.UtcNow),
             new AuthenticationProperties { ExpiresUtc = login.RefreshExpiresAt, AllowRefresh = false, IsPersistent = model.RememberMe });
         return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
     }
@@ -71,10 +71,26 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
         // End the API session too, so the refresh token from this cookie cannot be used again.
-        if (User.ApiTokens() is { } tokens) await auth.LogoutAsync(tokens.Refresh, ct);
+        if (User.ApiSession() is { } api) await auth.LogoutAsync(api.Refresh, ct);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }
+
+    // Enterprise auto-logout. ApiSessionRefresher has already ended the session when the user gets here.
+    [AllowAnonymous]
+    [HttpGet("/session-expired")]
+    public IActionResult SessionExpired(string? returnUrl)
+    {
+        if (User.Identity?.IsAuthenticated == true) return Redirect(Roles.HomePath(User.Role()));
+        string login = Url.IsLocalUrl(returnUrl) ? $"/login?returnUrl={Uri.EscapeDataString(returnUrl)}" : "/login";
+        return View(model: login);
+    }
+
+    // Activity on a page that sends no requests (a long form): mdms.js calls this, so the server
+    // sees the user as active. ApiSessionRefresher does the work; this only answers.
+    [HttpGet("/session/ping")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Ping() => NoContent();
 
     [AllowAnonymous]
     [HttpGet("/forgot-password")]

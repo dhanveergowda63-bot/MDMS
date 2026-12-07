@@ -40,7 +40,7 @@ public sealed class ProfileController(ProfileApiClient me) : Controller
                 var auth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
                     CurrentUser.Create(saved.Id, saved.Name, saved.Email, saved.Role, saved.ZoneId,
-                        User.ApiTokens() ?? throw new InvalidOperationException("Signed in without API tokens.")),
+                        User.ApiSession() ?? throw new InvalidOperationException("Signed in without an API session.")),
                     auth.Properties);
                 TempData["Toast"] = "Profile saved.";
                 return RedirectToAction(nameof(Index), new { tab = "profile" });

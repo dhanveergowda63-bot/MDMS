@@ -35,6 +35,18 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = true;
         // Renews the API access token inside the cookie before it expires.
         options.Events.OnValidatePrincipal = ApiSessionRefresher.ValidateAsync;
+        // Signed out by the Enterprise auto-logout: show Session expired instead of Login.
+        var toLogin = options.Events.OnRedirectToLogin;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.HttpContext.Items.ContainsKey(ApiSessionRefresher.IdleExpiredItem))
+            {
+                var request = context.Request;
+                context.RedirectUri = "/session-expired?returnUrl="
+                    + Uri.EscapeDataString(request.PathBase + request.Path + request.QueryString);
+            }
+            return toLogin(context);
+        };
     });
 
 // One policy per area: a role can never open another role's pages.

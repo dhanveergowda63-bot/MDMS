@@ -9,7 +9,7 @@
 <head>
     <partial name="_Head" />
 </head>
-<body>
+<body data-idle-minutes="@User.ApiSession()?.IdleMinutes">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="app-header">
