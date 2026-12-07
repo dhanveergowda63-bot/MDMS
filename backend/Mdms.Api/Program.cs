@@ -49,6 +49,7 @@ builder.Services.AddScoped<MeterCommands>();
 builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 

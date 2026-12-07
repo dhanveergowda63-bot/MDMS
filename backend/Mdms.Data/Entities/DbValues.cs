@@ -71,3 +71,11 @@ public static class ReadingSource
     public const string Estimated = "Estimated";
     public static readonly string[] All = [SmartMeter, Manual, Estimated];
 }
+
+
+public static class MessageChannel
+{
+    public const string Email = "Email";
+    public const string Sms = "Sms";
+    public static readonly string[] All = [Email, Sms];
+}
