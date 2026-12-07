@@ -33,6 +33,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        // Renews the API access token inside the cookie before it expires.
+        options.Events.OnValidatePrincipal = ApiSessionRefresher.ValidateAsync;
     });
 
 // One policy per area: a role can never open another role's pages.

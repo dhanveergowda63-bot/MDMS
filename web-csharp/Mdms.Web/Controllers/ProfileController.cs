@@ -39,7 +39,8 @@ public sealed class ProfileController(ProfileApiClient me) : Controller
                 // Refresh the sign-in cookie (same token), so the header shows the new name at once.
                 var auth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-                    CurrentUser.Create(saved.Id, saved.Name, saved.Email, saved.Role, saved.ZoneId, User.ApiToken() ?? ""),
+                    CurrentUser.Create(saved.Id, saved.Name, saved.Email, saved.Role, saved.ZoneId,
+                        User.ApiTokens() ?? throw new InvalidOperationException("Signed in without API tokens.")),
                     auth.Properties);
                 TempData["Toast"] = "Profile saved.";
                 return RedirectToAction(nameof(Index), new { tab = "profile" });

@@ -58,18 +58,20 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
         }
 
         LoginUserDto user = login.User;
-        // The cookie ends when the token does, so the site never holds an expired token for long.
+        // The cookie lasts as long as the refresh token; ApiSessionRefresher renews the access token inside it.
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            CurrentUser.Create(user.Id, user.Name, user.Email, user.Role, user.ZoneId, login.Token),
-            new AuthenticationProperties { ExpiresUtc = login.ExpiresAt, AllowRefresh = false, IsPersistent = model.RememberMe });
+            CurrentUser.Create(login),
+            new AuthenticationProperties { ExpiresUtc = login.RefreshExpiresAt, AllowRefresh = false, IsPersistent = model.RememberMe });
         return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
     }
 
     [HttpPost("/logout")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout(CancellationToken ct)
     {
+        // End the API session too, so the refresh token from this cookie cannot be used again.
+        if (User.ApiTokens() is { } tokens) await auth.LogoutAsync(tokens.Refresh, ct);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }
