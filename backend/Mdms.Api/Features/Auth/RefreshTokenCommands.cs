@@ -94,6 +94,27 @@ public sealed class RefreshTokenCommands(
         return CommandResult<LoginResponse>.Ok(LoginCommands.ToResponse(user, access, next.RawToken, next.ExpiresAt));
     }
 
+    /// <summary>
+    /// Ends the session the refresh token belongs to (its whole family). Always succeeds,
+    /// so the answer never tells whether a token existed.
+    /// </summary>
+    public async Task<CommandResult<bool>> LogoutAsync(string rawToken, CancellationToken ct)
+    {
+        byte[] hash = RefreshTokens.Hash(rawToken);
+        var token = await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.TokenHash == hash)
+            .Select(t => new { t.FamilyId, t.UserId, t.User.ZoneId })
+            .FirstOrDefaultAsync(ct);
+
+        // Audit only a real logout: a second logout with the same token revokes nothing.
+        if (token is not null && await RevokeFamilyAsync(token.FamilyId, clock.GetUtcNow(), ct) > 0)
+        {
+            audit.Add("Logout", "Session", null, token.ZoneId, AuditStatus.Success, token.UserId);
+            await db.SaveChangesAsync(ct);
+        }
+        return CommandResult<bool>.Ok(true);
+    }
+
     private async Task<CommandResult<LoginResponse>> ReuseDetectedAsync(
         RefreshToken token, User user, DateTimeOffset now, CancellationToken ct)
     {

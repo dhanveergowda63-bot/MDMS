@@ -25,4 +25,11 @@ public sealed class AuthController(LoginCommands commands, RefreshTokenCommands 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<LoginResponse>> Refresh(RefreshRequest request, CancellationToken ct) =>
         this.ToActionResult(await refreshTokens.RotateAsync(request.RefreshToken, ct));
+
+    // Anonymous for the same reason as refresh: the access token may already have expired.
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken ct) =>
+        this.ToNoContentResult(await refreshTokens.LogoutAsync(request.RefreshToken, ct));
 }
