@@ -71,5 +71,29 @@ internal static class EmailTemplates
         return new EmailContent("Reset your MDMS password", text, html);
     }
 
+    public static EmailContent Notification(string name, string title, string message, string appUrl)
+    {
+        string text =
+            $"""
+            Hello {name},
+
+            {message}
+
+            Open MDMS to see the details: {appUrl}
+
+            You get this email because email notifications are on in Profile > Notifications.
+            """;
+
+        string html =
+            $"""
+            <p>Hello {Encode(name)},</p>
+            <p>{Encode(message)}</p>
+            <p><a href="{Encode(appUrl)}">Open MDMS</a></p>
+            <p>You get this email because email notifications are on in Profile &gt; Notifications.</p>
+            """;
+
+        return new EmailContent($"MDMS: {title}", text, html);
+    }
+
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 }

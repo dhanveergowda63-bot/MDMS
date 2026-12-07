@@ -37,6 +37,18 @@ public sealed class MailKitEmailSender(
         return SendAsync(toEmail, toName, content, cancellationToken);
     }
 
+    public Task SendNotificationAsync(
+        string toEmail,
+        string toName,
+        string title,
+        string message,
+        CancellationToken cancellationToken = default)
+    {
+        EmailContent content = EmailTemplates.Notification(toName, title, message, AppUrl("/"));
+        return SendAsync(toEmail, toName, content, cancellationToken);
+    }
+
+
     private string AppUrl(string path, string? app = null) => _options.BaseUrlFor(app).TrimEnd('/') + path;
 
     private async Task SendAsync(

@@ -24,4 +24,15 @@ public interface IEmailSender
         TimeSpan validFor,
         string? app = null,
         CancellationToken cancellationToken = default);
+
+
+    // Sends a notification (bill, payment, alert) as an email.
+    // Only called when the user has email notifications turned on.
+
+    Task SendNotificationAsync(
+        string toEmail,
+        string toName,
+        string title,
+        string message,
+        CancellationToken cancellationToken = default);
 }
