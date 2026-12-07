@@ -15,12 +15,14 @@ public interface IEmailSender
     
     // Sends the link /reset-password/{rawToken}. Only the hash of the token is
     // stored in the database, the raw token exists only in this email.
+    // app picks the frontend from Email:AppBaseUrls (null = the default AppBaseUrl).
 
      Task SendPasswordResetAsync(
         string toEmail,
         string toName,
         string rawToken,
         TimeSpan validFor,
+        string? app = null,
         CancellationToken cancellationToken = default);
 
 

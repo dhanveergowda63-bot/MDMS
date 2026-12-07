@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Mdms.Security.Authorization;
 using Mdms.Security.Cors;
 using Mdms.Security.CurrentUser;
@@ -76,6 +77,41 @@ public static class SecurityServiceCollectionExtensions
                         ClockSkew = TimeSpan.FromSeconds(30),
                         NameClaimType = SecurityClaims.UserId,
                         RoleClaimType = SecurityClaims.Role,
+                    };
+                    bearer.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = async context =>
+                        {
+                            string? subValue = context.Principal?.FindFirstValue(SecurityClaims.UserId);
+                            string? iatValue = context.Principal?.FindFirstValue("iat");
+                            if (!int.TryParse(subValue, out int sub) ||
+                                !long.TryParse(iatValue, out long iat))
+                            {
+                                context.Fail("Invalid token claims.");
+                                return ;
+                            }
+
+
+                            DateTimeOffset issuedAt;
+
+                            try
+                            {
+                                issuedAt = DateTimeOffset.FromUnixTimeSeconds(iat);
+                            }
+                            catch (ArgumentOutOfRangeException)
+                            {
+                                context.Fail("Invalid token claims.");
+                                return;
+                            }
+
+                            var check = context.HttpContext.RequestServices.GetRequiredService<IUserSessionCheck>();
+                            if (!await check.IsValidAsync(sub, issuedAt, context.HttpContext.RequestAborted))
+                            {
+                                context.Fail("The session is no longer valid.");
+                            }
+
+                            return ;
+                        },
                     };
                 });
         }

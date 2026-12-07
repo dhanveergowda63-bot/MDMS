@@ -16,6 +16,7 @@ using Mdms.Api.Features.Zones;
 using Mdms.Data;
 using Mdms.Security;
 using Scalar.AspNetCore;
+using Mdms.Security.CurrentUser;
 
 // Before the builder: .env values become env vars, which override appsettings and user-secrets.
 DotEnvFile.Load();
@@ -52,6 +53,7 @@ builder.Services.AddScoped<NotificationCommands>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
+builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.

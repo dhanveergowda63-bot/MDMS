@@ -29,9 +29,10 @@ public sealed class MailKitEmailSender(
         string toName,
         string rawToken,
         TimeSpan validFor,
+        string? app = null,
         CancellationToken cancellationToken = default)
     {
-        string resetUrl = AppUrl($"/reset-password/{Uri.EscapeDataString(rawToken)}");
+        string resetUrl = AppUrl($"/reset-password/{Uri.EscapeDataString(rawToken)}", app);
         EmailContent content = EmailTemplates.PasswordReset(toName, resetUrl, validFor);
         return SendAsync(toEmail, toName, content, cancellationToken);
     }
@@ -48,7 +49,7 @@ public sealed class MailKitEmailSender(
     }
 
 
-    private string AppUrl(string path) => _options.AppBaseUrl.TrimEnd('/') + path;
+    private string AppUrl(string path, string? app = null) => _options.BaseUrlFor(app).TrimEnd('/') + path;
 
     private async Task SendAsync(
         string toEmail,
