@@ -6,7 +6,7 @@ Everything is shown in the **C# app** (http://localhost:5210); the React app use
 ## Before the demo (15 minutes earlier)
 
 - [ ] Use a **freshly seeded local database**, not the shared one. It has unread notifications for the demo accounts and uses none of the shared free-tier quota. See README, "Set up and run" steps 2–4.
-- [ ] In `.env`, set `Email__AppBaseUrl=http://localhost:5210` so the reset email opens the C# app. Check `Email__Username` / `Email__Password` (Ethereal) are set.
+- [ ] Check `Email__Username` / `Email__Password` (Ethereal) are set in `.env`. A reset requested from the C# app already links to the C# app, so leave `Email__AppBaseUrl` unset.
 - [ ] Start the API and the C# app. The API log must say `Database: localhost/...`.
 - [ ] Open these tabs:
   1. http://localhost:5210/login

@@ -21,7 +21,7 @@ public sealed class AuthApiClient(HttpClient http, ILogger<AuthApiClient> logger
     }
         /// <summary>Asks the API to email a reset link. Same result whether or not the email exists.</summary>
     public Task RequestResetAsync(string email, CancellationToken ct = default) =>
-        PostAsync("api/v1/auth/forgot-password", new ForgotPasswordRequest { Email = email }, ct);
+        PostAsync("api/v1/auth/forgot-password", new ForgotPasswordRequest { Email = email, App = "csharp" }, ct); // link opens this app, not React
 
     /// <summary>"valid", "expired", "used" or "invalid".</summary>
     public async Task<string> CheckResetLinkAsync(string token, CancellationToken ct = default) =>

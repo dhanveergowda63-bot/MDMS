@@ -24,7 +24,11 @@ public sealed class PasswordResetService(
     /// Forgot password. If the email belongs to an active user, emails them a new link.
     /// Returns nothing either way, so the caller cannot tell whether the email exists.
 
-    public async Task RequestResetAsync(string email, CancellationToken cancellationToken = default)
+    public Task RequestResetAsync(string email, CancellationToken cancellationToken = default) =>
+        RequestResetAsync(email, app: null, cancellationToken);
+
+    /// Same, but the link opens the frontend named by app (a key in Email:AppBaseUrls).
+    public async Task RequestResetAsync(string email, string? app, CancellationToken cancellationToken = default)
     {
         string normalized = email.Trim().ToLowerInvariant();
         User? user = await db.Users.SingleOrDefaultAsync(u => u.Email == normalized, cancellationToken);
@@ -51,7 +55,7 @@ public sealed class PasswordResetService(
         });
         await db.SaveChangesAsync(cancellationToken);
 
-        await emailSender.SendPasswordResetAsync(user.Email, user.Name, rawToken, LinkLifetime, cancellationToken);
+        await emailSender.SendPasswordResetAsync(user.Email, user.Name, rawToken, LinkLifetime, app, cancellationToken);
         logger.LogInformation("Password reset link sent to user {UserId}", user.UserId);
     }
 
