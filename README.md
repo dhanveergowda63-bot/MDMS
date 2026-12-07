@@ -250,7 +250,7 @@ Invoke-RestMethod -Uri $uri -Method Post -ContentType 'application/json' -Header
 
 Read the two stored rows in the isolated database to verify consumption of `0.000` and `1.333` kWh in timestamp order. Change a register at the same timestamp to verify a conflict. To verify concurrency, submit the same fresh reading simultaneously twice and check for one acceptance, one duplicate, and one stored row. For two distinct concurrent timestamps, either both commit in chronological order with the correct consumption or the older input is rejected after the newer one commits.
 
-Future writers should use the same meter-row locking protocol. D2 can pass the persisted rows and their generated IDs to `AlertEvaluator` after `CommitAsync` in `ReadingCommands.PersistAsync`.
+Future reading writers should use the same meter-row locking protocol. Once a batch commits, ingestion can signal the high-consumption worker with the accepted meter IDs and reading dates.
 
 ---
 
@@ -314,10 +314,36 @@ Transient network failures, throttling, and invalid response bodies get up to th
 
 ---
 
+## High daily consumption alerts
+
+The evaluator opens a `Critical` high-consumption alert when an active meter's stored daily `ConsumptionKwh` sum exceeds the threshold from its current zone settings. A total equal to the threshold does not trigger an alert. The query groups requested meter days and uses the existing meter/timestamp index with UTC bounds for `[IST midnight, next IST midnight)`. Invalid or missing high thresholds are skipped and logged. During a communication gap that crosses midnight, ingestion assigns the full interval delta to the resumed reading's timestamp, so it may appear in the following day's total.
+
+After reading persistence commits, the API offers only accepted meter days to a coalesced queue with capacity for 1,024 distinct keys. One background worker evaluates batches through fresh database scopes. A full queue drops excess signals, and evaluator errors are logged separately from the ingestion response. Recovery begins when the worker is ready and revisits one bounded page of active meters per interval, using a rolling range of IST dates that includes today. After the last page, the cursor returns to the start. A missed signal is recoverable while the meter's day remains in that window and the scan reaches it. Long downtime, repeated failures, and days that age out before their page is visited can leave missed evaluations. Immediate signals can include accepted dates outside the recovery window.
+
+Qualifying meters are locked in meter-ID order during alert insertion. The worker rechecks eligibility and the occurrence key after acquiring the locks. The D2.2 partial unique index makes both `Open` and `Acknowledged` alerts block duplicates. Each new alert and an audit entry with the structured meter/IST-date key commit together. The audit entry suppresses replay for that day after resolution and restart while the entry is retained. Legacy alerts lack this occurrence key. Keep these audit entries if future retention or cleanup is introduced. A qualifying later day can create a new alert after the unresolved alert clears. The worker obtains IDs only from committed inserts for future notification integration.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `AlertEvaluation__Enabled` | `false` | Enables the evaluator and recovery worker after an API restart |
+| `AlertEvaluation__RecoveryIntervalSeconds` | `60` | Seconds between recovery pages, range 10–3,600 |
+| `AlertEvaluation__RecoveryLookbackDays` | `2` | IST days in the rolling recovery window, including today, range 1–7 |
+| `AlertEvaluation__BatchSize` | `100` | Maximum meter/day keys per evaluation, range 1–500 |
+
+The worker waits for migration `20261207141112_AddAutomaticAlertPersistence` to appear in migration history. Only Alex applies migrations to the shared database and activation there requires team authorization. With the switch off, ingestion continues and the worker makes no database requests.
+
+### Verify in an isolated environment
+
+1. Use an approved isolated database that already has the D2.2 migration and an active test meter. Confirm the database in the API startup log and read the meter's zone threshold and latest register.
+2. Set `$env:AlertEvaluation__Enabled = 'true'` in the isolated API's shell and start the API. Through the simulator-authenticated ingestion endpoint, submit strictly increasing UTC timestamps on one IST day and cumulative registers that bring the day's total below, equal to, and then above the configured threshold. Establish a baseline first if the meter has no readings. Use the persisted register and the day's existing total when choosing the test increments.
+3. Use the authorized alerts GET to verify that only the above-threshold total creates a `Critical`, `Open` alert. Submit another accepted reading on that day and verify that the unresolved alert count for that meter and type stays at one.
+4. To check recovery, commit a qualifying reading for a separate approved meter with evaluation disabled, then restart the isolated API with evaluation enabled. Verify that the recovery scan creates the alert when it reaches that meter. Run resolved-day replay and concurrent insert checks with isolated PostgreSQL fixtures.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 automation is in progress.** The simulator can submit readings to the API. Automatic alerts, live polling and billing calculation are later tasks.
+- **Phase 3 automation is in progress.** The simulator can submit readings and high daily consumption evaluation is available behind its configuration switch. Other alert rules, notification delivery, live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.

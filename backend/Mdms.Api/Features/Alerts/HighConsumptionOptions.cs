@@ -1,0 +1,35 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Mdms.Api.Features.Alerts;
+
+public sealed class HighConsumptionOptions
+{
+    public const string SectionName = "AlertEvaluation";
+    public bool Enabled { get; init; }
+
+    [Range(10, 3600)]
+    public int RecoveryIntervalSeconds { get; init; } = 60;
+
+    [Range(1, 7)]
+    public int RecoveryLookbackDays { get; init; } = 2;
+
+    [Range(1, 500)]
+    public int BatchSize { get; init; } = 100;
+}
+
+internal readonly record struct MeterAlertDay(int MeterId, DateOnly IstDate)
+{
+    private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
+
+    public string OccurrenceId => FormattableString.Invariant($"{MeterId}:{IstDate:yyyy-MM-dd}");
+
+    public static DateOnly DateInIst(DateTimeOffset instant) => DateOnly.FromDateTime(instant.ToOffset(Ist).DateTime);
+
+    public static DateTimeOffset StartUtc(DateOnly day) => day == DateOnly.MinValue
+        ? DateTimeOffset.MinValue
+        : new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime();
+
+    public static DateTimeOffset EndUtc(DateOnly day) => day == DateOnly.MaxValue
+        ? DateTimeOffset.MaxValue
+        : StartUtc(day.AddDays(1));
+}

@@ -1,4 +1,5 @@
 using System.Data;
+using Mdms.Api.Features.Alerts;
 using Mdms.Contracts.Readings;
 using Mdms.Data;
 using Mdms.Data.Entities;
@@ -7,7 +8,7 @@ using Npgsql;
 
 namespace Mdms.Api.Features.Readings;
 
-public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
+public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock, HighConsumptionWorkQueue highConsumption)
 {
     private const decimal MaxRegisterKwh = 999_999_999.999m;
     private const decimal MaxConsumptionKwh = 9_999_999.999m;
@@ -35,11 +36,12 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
 
         if (candidates.Count > 0)
         {
+            IReadOnlyList<MeterReading> committed;
             for (int attempt = 1; ; attempt++)
             {
                 try
                 {
-                    await PersistAsync(candidates, results, ct);
+                    committed = await PersistAsync(candidates, results, ct);
                     break;
                 }
                 catch (DbUpdateException ex) when (attempt < MaxWriteAttempts && ex.InnerException is PostgresException
@@ -51,6 +53,9 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
                     // A writer outside this lock protocol inserted the timestamp. Read the committed state again.
                 }
             }
+
+            // The transaction has committed and disposed. Signaling never waits for evaluation.
+            highConsumption.Publish(committed);
         }
 
         int accepted = results.Count(result => result.Status == IngestReadingStatus.Accepted);
@@ -74,7 +79,7 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
         return null;
     }
 
-    private async Task PersistAsync(
+    private async Task<IReadOnlyList<MeterReading>> PersistAsync(
         IReadOnlyList<Candidate> candidates, IngestReadingResult[] results, CancellationToken ct)
     {
         var meterIds = candidates.Select(reading => reading.MeterId).Distinct().ToArray();
@@ -148,7 +153,7 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
             throw;
         }
 
-        // D2 can use the committed rows in inserts, including their generated reading IDs, here.
+        return inserts;
     }
 
     private static IngestReadingResult Evaluate(

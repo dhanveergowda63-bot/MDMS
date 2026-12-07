@@ -35,6 +35,13 @@ builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
 builder.Services.AddScoped<AlertQueries>();
+builder.Services.AddOptions<HighConsumptionOptions>()
+    .BindConfiguration(HighConsumptionOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<HighConsumptionWorkQueue>();
+builder.Services.AddScoped<HighConsumptionEvaluator>();
+builder.Services.AddHostedService<HighConsumptionWorker>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();
 builder.Services.AddScoped<SettingsQueries>();
