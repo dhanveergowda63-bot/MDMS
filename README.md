@@ -254,10 +254,70 @@ Future writers should use the same meter-row locking protocol. D2 can pass the p
 
 ---
 
+## Smart meter simulator
+
+`tools/Mdms.Simulator` is a .NET 10 console application for generating cumulative readings. It uses the simulator key to discover active meters and their latest persisted registers through `GET /api/v1/readings/simulator/meters`. It submits batches through the ingestion endpoint above. Discovery can use repeated `meterId` and `meterNumber` filters (up to 25 combined) or walk pages using `afterMeterId`, `limit` (1–200), and the returned `nextAfterMeterId`. The API returns the meter ID, meter number, tariff, latest UTC timestamp, and latest register.
+
+### Run against an approved test environment
+
+Start the MDMS API on an isolated database with approved active test meters. Confirm the database in the API startup log. Use the API's final URL with HTTPS outside localhost. The client rejects redirects and requires a trusted certificate for HTTPS.
+
+The simulator reads process environment variables. The API can read the git-ignored root `.env` through its existing loader. Supply the same `Simulator__ApiKey` to the simulator through private configuration, such as this PowerShell prompt.
+
+```powershell
+$env:Simulator__ApiKey = [Net.NetworkCredential]::new('', (Read-Host 'Simulator API key' -AsSecureString)).Password
+$testApi = 'https://localhost:7248'
+$testMeterId = [int](Read-Host 'Approved active test meter ID')
+
+dotnet run --project tools/Mdms.Simulator -- --api-url $testApi --meter-ids $testMeterId --interval-seconds 10 --cycles 2 --dry-run
+dotnet run --project tools/Mdms.Simulator -- --api-url $testApi --meter-ids $testMeterId --interval-seconds 10 --cycles 2 --live
+```
+
+Dry-run is the default. It bootstraps and advances an in-memory preview while issuing only GET requests. Use the live command only for the approved meter and isolated database. The console prints the target API, mode, selection count, generated readings, authoritative batch outcomes, and final totals. Press Ctrl+C to cancel waits and in-flight HTTP and print the summary.
+
+### Options
+
+Command-line values take precedence over environment values. Meter lists are comma-separated. Explicit selection supports IDs, numbers, or both. Select all active meters only by enabling all-meters mode. It uses at most the configured meter limit.
+
+| CLI option | Environment variable | Default or range |
+|---|---|---|
+| `--api-url` | `Simulator__ApiBaseUrl` | `http://localhost:5184` |
+| | `Simulator__ApiKey` | Required in both modes |
+| `--interval-seconds` | `Simulator__IntervalSeconds` | 20, range 10–30 |
+| `--meter-ids` | `Simulator__MeterIds` | Comma-separated positive IDs |
+| `--meter-numbers` | `Simulator__MeterNumbers` | Comma-separated meter numbers |
+| `--all-meters` | `Simulator__AllMeters` | `false` |
+| `--max-meters` | `Simulator__MaxMeters` | 25, range 1–5000 |
+| `--spike-probability` | `Simulator__SpikeProbability` | 0.02, range 0–1 |
+| `--gap-probability` | `Simulator__GapProbability` | 0.01, range 0–1 |
+| `--gap-seconds` | `Simulator__GapDurationSeconds` | 60, range 10–3600 |
+| `--low-probability` | `Simulator__LowConsumptionProbability` | 0.03, range 0–1 |
+| `--scenario` | `Simulator__Scenario` | `random`, `normal`, `spike`, `low`, or `gap` |
+| `--seed` | `Simulator__RandomSeed` | Optional integer |
+| `--cycles` | `Simulator__MaxCycles` | Optional positive integer |
+| `--timeout-seconds` | `Simulator__RequestTimeoutSeconds` | 15 per HTTP attempt, range 1–120 |
+| `--dry-run` or `--live` | | Dry-run |
+
+### Load and communication scenarios
+
+- The first reading of a new meter establishes a zero-consumption baseline. Existing meters start at their persisted register and accrue energy from the start of the simulation. A future latest timestamp pauses generation until the UTC clock passes it.
+- The load profile uses India time. It models low overnight use, a morning peak, moderate daytime use, and an evening peak with small random variation and different baseline loads for the existing tariffs. The simulator integrates `power in kW × elapsed seconds ÷ 3600` internally and rounds only the transmitted register to three decimals.
+- Add `--scenario spike --seed 42` to force one 3–5× load spike in the first energy interval per selected meter. A new meter's baseline precedes this. Use `--scenario low --seed 42` to run at 5% of normal load. `--scenario normal` disables random spikes, low-load intervals, and gaps.
+- Use `--scenario gap --gap-seconds 20 --interval-seconds 10 --cycles 5` to demonstrate one temporary communication gap. The register continues to accumulate energy during the gap. The next transmitted reading includes that energy in the cumulative register.
+- Normal transmission samples each selected meter every configured interval. Slow cycles wait a full interval before the next cycle. Spikes and low load affect energy while gaps suppress transmission. There is no high-frequency mode.
+
+### Retries and limits
+
+The simulator submits at most 500 readings in a request and verifies each response by batch index, meter ID, and timestamp. Matching duplicates confirm a previous write. For other skips or rejections, the simulator reloads the affected meters in bounded requests. It resumes an eligible meter from a newer persisted reading and pauses a meter whose eligibility or register cannot be recovered.
+
+Transient network failures, throttling, and invalid response bodies get up to three attempts with backoff. Retries send the same serialized batch, and long `Retry-After` values over one minute stop the run. Authentication or non-transient HTTP failures stop immediately. An unresolved batch stops the run with unconfirmed readings in the summary. Restart to discover the latest persisted state. Run one simulator per meter for predictable load generation. A meter at its register limit pauses for the run, and newly activated or added meters are discovered on restart.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 simulator and billing are pending.** The API accepts submitted readings. The simulator, automatic alerts, live polling and billing calculation are later tasks.
+- **Phase 3 automation is in progress.** The simulator can submit readings to the API. Automatic alerts, live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.

@@ -82,8 +82,9 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
 
         // Lock meters in a common order, including meters that have no readings yet. Subsequent
         // statements see readings committed by the previous lock holder under READ COMMITTED.
+        // SqlQuery result types also use the configured snake_case column names.
         var meters = await db.Database.SqlQuery<LockedMeter>($"""
-            SELECT meter_id AS "MeterId", status AS "Status"
+            SELECT meter_id, status
             FROM meters
             WHERE meter_id = ANY ({meterIds})
             ORDER BY meter_id
@@ -105,14 +106,14 @@ public sealed class ReadingCommands(MdmsDbContext db, TimeProvider clock)
             var submittedIds = activeKeys.Select(key => key.MeterId).ToArray();
             var submittedTimes = activeKeys.Select(key => key.ReadAt).ToArray();
             registers = await db.Database.SqlQuery<ReadingPosition>($"""
-                SELECT r.meter_id AS "MeterId", r.read_at AS "ReadAt", r.register_kwh AS "RegisterKwh"
+                SELECT r.meter_id, r.read_at, r.register_kwh
                 FROM unnest({submittedIds}, {submittedTimes}) AS submitted(meter_id, read_at)
                 JOIN meter_readings AS r USING (meter_id, read_at)
                 """).ToDictionaryAsync(reading => (reading.MeterId, reading.ReadAt), reading => reading.RegisterKwh, ct);
 
             // One backward index lookup per active meter, without loading each meter's history.
             latest = await db.Database.SqlQuery<ReadingPosition>($"""
-                SELECT r.meter_id AS "MeterId", r.read_at AS "ReadAt", r.register_kwh AS "RegisterKwh"
+                SELECT r.meter_id, r.read_at, r.register_kwh
                 FROM unnest({activeIds}) AS active(meter_id)
                 CROSS JOIN LATERAL (
                     SELECT meter_id, read_at, register_kwh

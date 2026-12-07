@@ -10,8 +10,15 @@ namespace Mdms.Api.Features.Readings;
 [Produces("application/json")]
 [Route("api/v1/readings")]
 [Authorize(AuthenticationSchemes = SimulatorApiKeyHandler.SchemeName)]
-public sealed class ReadingIngestController(ReadingCommands commands) : ControllerBase
+public sealed class ReadingIngestController(ReadingCommands commands, SimulatorMeterQueries meters) : ControllerBase
 {
+    [HttpGet("simulator/meters")]
+    [ProducesResponseType<SimulatorMetersPage>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public Task<SimulatorMetersPage> GetSimulatorMeters([FromQuery] SimulatorMetersQuery query, CancellationToken ct) =>
+        meters.GetAsync(query, ct);
+
     [HttpPost("ingest")]
     [RequestSizeLimit(128 * 1024)]
     [IngestRequestSizeExceptionFilter]

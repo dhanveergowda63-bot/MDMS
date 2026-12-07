@@ -42,6 +42,7 @@ builder.Services.AddScoped<SettingsCommands>();
 builder.Services.AddScoped<UserCommands>();
 builder.Services.AddScoped<ReadingQueries>();
 builder.Services.AddScoped<ReadingCommands>();
+builder.Services.AddScoped<SimulatorMeterQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 builder.Services.AddScoped<AuditWriter>();
