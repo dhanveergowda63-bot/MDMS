@@ -5,6 +5,8 @@ export interface AuthContextValue {
   user: AuthUser | null;
   // True after the user pressed Logout (vs. an expired or rejected token).
   signedOutByUser: boolean;
+  // Minutes of inactivity that ended the session (Enterprise auto-logout), else null.
+  idleTimeout: number | null;
   login: (email: string, password: string, remember: boolean) => Promise<AuthSession>;
   logout: () => void;
   // Keeps the header in step after the user edits their own profile.

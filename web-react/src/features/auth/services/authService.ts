@@ -66,6 +66,7 @@ async function mockLogin(email: string): Promise<AuthSession> {
     expiresAt,
     refreshToken: null,
     refreshExpiresAt: expiresAt,
+    idleTimeoutMinutes: 30,
     user: { id: user.id, name: user.name, email: user.email, role: user.role, zoneId: user.zoneId },
   };
 }

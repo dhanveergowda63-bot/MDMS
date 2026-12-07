@@ -9,6 +9,7 @@ export interface TokenResponse {
   expiresAt: string;
   refreshToken: string;
   refreshExpiresAt: string;
+  idleTimeoutMinutes: number;
   user: { id: number; name: string; email: string; role: ApiRole; zoneId: number | null };
 }
 
@@ -18,6 +19,7 @@ export function toSession(data: TokenResponse): AuthSession {
     expiresAt: data.expiresAt,
     refreshToken: data.refreshToken,
     refreshExpiresAt: data.refreshExpiresAt,
+    idleTimeoutMinutes: data.idleTimeoutMinutes,
     user: {
       id: String(data.user.id),
       name: data.user.name,

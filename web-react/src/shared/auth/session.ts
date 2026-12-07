@@ -43,7 +43,9 @@ function isAuthSession(value: unknown): value is AuthSession {
     !Number.isNaN(Date.parse(s.expiresAt)) &&
     (typeof s.refreshToken === "string" || s.refreshToken === null) &&
     typeof s.refreshExpiresAt === "string" &&
-    !Number.isNaN(Date.parse(s.refreshExpiresAt))
+    !Number.isNaN(Date.parse(s.refreshExpiresAt)) &&
+    typeof s.idleTimeoutMinutes === "number" &&
+    s.idleTimeoutMinutes > 0
   );
 }
 
@@ -99,6 +101,18 @@ export function replaceSession(session: AuthSession): void {
       // Storage blocked: the change lives in memory until the page reloads.
     }
   }
+}
+
+/** The storage that holds the current session, or null when signed out. */
+export function sessionStore(): Storage | null {
+  for (const store of stores()) {
+    try {
+      if (store.getItem(KEY)) return store;
+    } catch {
+      // Storage blocked.
+    }
+  }
+  return null;
 }
 
 export function clearSession(): void {
