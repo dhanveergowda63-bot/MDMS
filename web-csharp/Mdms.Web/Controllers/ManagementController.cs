@@ -321,7 +321,7 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
         return await MeterForm(form, meter.ZoneId, meter, ct);
     }
 
-    [HttpGet("/{area:regex(^(zone|enterprise)$)}/{entity:regex(^(zones|meters|users)$)}/status")]
+    [HttpGet("/{workspace:regex(^(zone|enterprise)$)}/{entity:regex(^(zones|meters|users)$)}/status")]
     public async Task<IActionResult> ConfirmStatus(string entity, List<int> ids, string status, CancellationToken ct)
     {
         if (!AllowedWorkspace || entity == "zones" && !Enterprise) return Forbid();
@@ -329,7 +329,7 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
         return View("ConfirmStatus", await StatusModel(entity, ids, status, ct));
     }
 
-    [HttpPost("/{area:regex(^(zone|enterprise)$)}/{entity:regex(^(zones|meters|users)$)}/status")]
+    [HttpPost("/{workspace:regex(^(zone|enterprise)$)}/{entity:regex(^(zones|meters|users)$)}/status")]
     public async Task<IActionResult> ChangeStatus(string entity, List<int> ids, string status, CancellationToken ct)
     {
         if (!AllowedWorkspace || entity == "zones" && !Enterprise) return Forbid();
