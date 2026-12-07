@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` in the repo root. `.env` is git-ignored: **never c
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | The local Docker database and its user (Docker creates them) |
 | `ConnectionStrings__Mdms` | **The database the API and `dotnet ef` use.** A `Host=...;Port=...;Database=...;Username=...;Password=...` string or a `postgres://` URL |
 | `Email__Username`, `Email__Password` | SMTP login (see [Email](#email-ethereal-or-real-smtp)) |
-| `Email__AppBaseUrl` *(optional)* | Which frontend the email links open: React `http://localhost:5173` (default) or the C# app `http://localhost:5210` |
+| `Email__AppBaseUrl` *(optional)* | Default frontend for email links: React `http://localhost:5173`. A "Forgot password" link opens the app it was requested from (C# app: `Email:AppBaseUrls:csharp`, `http://localhost:5210` in Development) |
 | `Security__RequireAuthentication` *(optional)* | Leave unset (= `true`). `false` is refused outside Development |
 
 For the React app, copy `web-react/.env.example` to `web-react/.env.local` if you need to change `VITE_API_URL` (default `http://localhost:5184`) or `VITE_MAP_STYLE_URL`. These values reach the browser, so never put secrets there.
@@ -115,7 +115,8 @@ The API sends two emails: the "set your password" email for new customers and zo
 | `Email:Port` / `Email:UseSslOnConnect` | `587` / `false` | `587` / `false` (STARTTLS) or `465` / `true` (TLS) |
 | `Email__Username`, `Email__Password` | from your Ethereal account, in `.env` | your SMTP login, in `.env` or user-secrets |
 | `Email:FromAddress`, `Email:FromName` | `no-reply@mdms.local`, `MDMS` | an address your provider lets you send from |
-| `Email__AppBaseUrl` | `http://localhost:5173` (React) or `http://localhost:5210` (C# app) | the public address of the frontend |
+| `Email__AppBaseUrl` | `http://localhost:5173` (React) | the public address of the default frontend |
+| `Email:AppBaseUrls:csharp` | `http://localhost:5210` (already in `appsettings.Development.json`) | the public address of the C# app, so its "Forgot password" links open it |
 
 **Ethereal** is a fake SMTP service: emails are caught and never reach real people. Create an account at https://ethereal.email, put its username and password in `.env`, and read the sent mail under **Messages** on the Ethereal site.
 

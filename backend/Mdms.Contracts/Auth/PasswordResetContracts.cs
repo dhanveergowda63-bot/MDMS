@@ -7,6 +7,10 @@ public sealed class ForgotPasswordRequest
 {
     [Required, EmailAddress, MaxLength(254)]
     public string Email { get; set; } = string.Empty;
+
+    // Optional: which frontend the emailed link opens ("csharp" = the C# app). Leave out for the React app.
+    [MaxLength(20)]
+    public string? App { get; set; }
 }
 
 // POST /api/v1/auth/reset-password: 204, or 400 (link problem under "Token", weak password under "NewPassword").
