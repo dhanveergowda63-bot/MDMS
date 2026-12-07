@@ -136,7 +136,7 @@ Every seeded user has the seed password you set in step 4. On the shared databas
 
 Other zone admins: users 3–7 (zones 2–6). The seed also has deactivated users (for example `acaryatanaya.acharya51@example.com`), who cannot log in.
 
-**How access works:** every API request needs a valid token (except login and password reset). The API takes the user, role and zone **from the token, never from the URL or body**. A zone admin only sees their own zone, and a customer only their own meters, bills and notifications. Asking for someone else's record answers `404`, as if it did not exist. The C# app keeps the token in an encrypted HttpOnly cookie, so browser scripts never see it.
+**How access works:** user endpoints need a valid JWT, with public exceptions for login and password reset. The API takes the user, role and zone **from the token, never from the URL or body**. A zone admin only sees their own zone, and a customer only their own meters, bills and notifications. Asking for someone else's record answers `404`, as if it did not exist. The C# app keeps the token in an encrypted HttpOnly cookie, so browser scripts never see it. Reading ingestion uses a dedicated simulator key.
 
 ---
 
@@ -191,10 +191,73 @@ curl.exe -s -o NUL -w "%{http_code}\n" -H "Authorization: Bearer $t" http://loca
 
 ---
 
+## Simulator reading ingestion
+
+Set `Simulator__ApiKey` for the API through a deployment secret, .NET user secrets (`Simulator:ApiKey`), or the git-ignored root `.env`. Use a randomly generated key with at least 32 bytes of entropy. Give the same key to the simulator through its private configuration and send it in `X-Simulator-Api-Key`. Use HTTPS outside localhost and keep the key out of frontend settings and request logs. Missing server configuration, a missing or invalid header, and JWT-only requests receive `401`.
+
+Send `POST /api/v1/readings/ingest` with `Content-Type: application/json`.
+
+```json
+{
+  "readings": [
+    { "meterId": 101, "readAt": "2026-12-07T09:00:00Z", "registerKwh": 1250.010 }
+  ]
+}
+```
+
+- Submit 1–500 readings per batch with a body up to 128 KiB. An invalid envelope, malformed JSON or wrong JSON field types receive `400`. An oversized body receives `413`. A processed batch returns `200` with an outcome for each item, including individual rejections for missing or invalid reading values.
+- Use a positive integer backend meter ID. Valid readings for unknown, pending or deactivated meters are `Skipped`. Use an ISO 8601 timestamp with `Z` or a numeric offset and microsecond precision. The API stores UTC and allows up to five minutes of clock skew into the future.
+- Use a JSON number between `0` and `999999999.999` kWh with up to three significant fractional decimal places. The API stores `SmartMeter` readings and calculates interval consumption from the preceding accepted register. The first reading establishes a baseline with zero consumption for billing. Decreasing registers and differences above `9999999.999` kWh are `Rejected`.
+- Within a meter, candidates are evaluated chronologically, with request order breaking ties. An existing timestamp and matching register are `Skipped` as a duplicate. A different register at the same timestamp is `Rejected` as a conflict. Older timestamps without a matching stored timestamp are `Rejected`. Valid readings commit in one transaction. Each response entry includes the zero-based request `index` and the UTC `readAt` when it could be parsed.
+
+```json
+{
+  "received": 1,
+  "accepted": 1,
+  "skipped": 0,
+  "rejected": 0,
+  "results": [
+    { "index": 0, "meterId": 101, "readAt": "2026-12-07T09:00:00+00:00", "status": "Accepted", "reason": null }
+  ]
+}
+```
+
+### Manual verification
+
+Use an explicitly approved **active test meter with no readings** in a disposable local database or isolated test environment with the existing schema. Verify the API startup log shows that database before sending any valid requests. Make `Simulator__ApiKey` available to both the API and the testing shell through private configuration.
+
+```powershell
+$uri = 'https://localhost:7248/api/v1/readings/ingest'
+$meterId = [int](Read-Host 'Approved test meter ID')
+$now = [DateTime]::UtcNow
+$body = @{
+    readings = @(
+        @{ meterId = $meterId; readAt = $now.ToString('yyyy-MM-ddTHH:mm:ssZ'); registerKwh = 1251.343 },
+        @{ meterId = $meterId; readAt = $now.AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ssZ'); registerKwh = 1250.010 }
+    )
+} | ConvertTo-Json -Depth 4
+$headers = @{ 'X-Simulator-Api-Key' = $env:Simulator__ApiKey }
+
+try {
+    Invoke-RestMethod -Uri $uri -Method Post -ContentType 'application/json' -Body $body
+    throw 'Expected HTTP 401 without a simulator key.'
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 401) { throw }
+}
+Invoke-RestMethod -Uri $uri -Method Post -ContentType 'application/json' -Headers $headers -Body $body # 2 accepted
+Invoke-RestMethod -Uri $uri -Method Post -ContentType 'application/json' -Headers $headers -Body $body # 2 duplicates skipped
+```
+
+Read the two stored rows in the isolated database to verify consumption of `0.000` and `1.333` kWh in timestamp order. Change a register at the same timestamp to verify a conflict. To verify concurrency, submit the same fresh reading simultaneously twice and check for one acceptance, one duplicate, and one stored row. For two distinct concurrent timestamps, either both commit in chronological order with the correct consumption or the older input is rejected after the newer one commits.
+
+Future writers should use the same meter-row locking protocol. D2 can pass the persisted rows and their generated IDs to `AlertEvaluator` after `CommitAsync` in `ReadingCommands.PersistAsync`.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **No live readings and no billing run (Phase 3).** Readings, bills, alerts and notifications come from the seed data (readings up to 24 Nov 2026). Nothing new arrives while the app runs, and bills are not calculated, so charts and reports end at the latest seeded reading.
+- **Phase 3 simulator and billing are pending.** The API accepts submitted readings. The simulator, automatic alerts, live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.
