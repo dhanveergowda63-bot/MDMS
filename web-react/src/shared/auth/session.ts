@@ -40,11 +40,22 @@ function isAuthSession(value: unknown): value is AuthSession {
     isAuthUser(s.user) &&
     (typeof s.token === "string" || s.token === null) &&
     typeof s.expiresAt === "string" &&
-    !Number.isNaN(Date.parse(s.expiresAt))
+    !Number.isNaN(Date.parse(s.expiresAt)) &&
+    (typeof s.refreshToken === "string" || s.refreshToken === null) &&
+    typeof s.refreshExpiresAt === "string" &&
+    !Number.isNaN(Date.parse(s.refreshExpiresAt))
   );
 }
 
-export const isExpired = (session: AuthSession): boolean => Date.parse(session.expiresAt) <= Date.now();
+/** The session is over: its refresh token can no longer be swapped for a new access token. */
+export const isExpired = (session: AuthSession): boolean => Date.parse(session.refreshExpiresAt) <= Date.now();
+
+// Swap a little early, so a request never reaches the API with a token that expires on the way.
+const ACCESS_TOKEN_MARGIN_MS = 30_000;
+
+/** True when the access token has expired or is about to. */
+export const accessTokenExpired = (session: AuthSession): boolean =>
+  Date.parse(session.expiresAt) - ACCESS_TOKEN_MARGIN_MS <= Date.now();
 
 /** The stored session, or null when there is none, it is corrupted or it has expired. */
 export function loadSession(): AuthSession | null {

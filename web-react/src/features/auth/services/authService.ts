@@ -5,7 +5,9 @@ import type { PagedResult } from "../../../services/api";
 import { mapUser } from "../../../services/mdms";
 import type { UserDto } from "../../../services/mdms";
 import type { User } from "../../../shared/types/models";
-import type { ApiRole, AuthSession } from "../../../shared/auth/types";
+import { toSession } from "../../../shared/auth/refresh";
+import type { TokenResponse } from "../../../shared/auth/refresh";
+import type { AuthSession } from "../../../shared/auth/types";
 
 /**
  * "api" (default): POST /api/v1/auth/login on the C# backend.
@@ -29,29 +31,12 @@ export class LoginError extends Error {
   }
 }
 
-// Agreed contract of POST /api/v1/auth/login.
-interface LoginResponse {
-  token: string;
-  expiresAt: string;
-  user: { id: number; name: string; email: string; role: ApiRole; zoneId: number | null };
-}
-
 const MOCK_SESSION_HOURS = 8;
 
 async function apiLogin(email: string, password: string): Promise<AuthSession> {
   try {
-    const { data } = await API.post<LoginResponse>("/api/v1/auth/login", { email, password });
-    return {
-      token: data.token,
-      expiresAt: data.expiresAt,
-      user: {
-        id: String(data.user.id),
-        name: data.user.name,
-        email: data.user.email,
-        role: data.user.role,
-        zoneId: data.user.zoneId === null ? null : String(data.user.zoneId),
-      },
-    };
+    const { data } = await API.post<TokenResponse>("/api/v1/auth/login", { email, password });
+    return toSession(data);
   } catch (error) {
     if (!isAxiosError(error) || !error.response) throw new LoginError("network");
     // 401 says why in its title: unknown email, deactivated, locked or wrong password.
@@ -75,9 +60,12 @@ async function mockLogin(email: string): Promise<AuthSession> {
   }
   if (!user || user.status !== "Active") throw new LoginError("invalid");
 
+  const expiresAt = new Date(Date.now() + MOCK_SESSION_HOURS * 3_600_000).toISOString();
   return {
     token: null,
-    expiresAt: new Date(Date.now() + MOCK_SESSION_HOURS * 3_600_000).toISOString(),
+    expiresAt,
+    refreshToken: null,
+    refreshExpiresAt: expiresAt,
     user: { id: user.id, name: user.name, email: user.email, role: user.role, zoneId: user.zoneId },
   };
 }

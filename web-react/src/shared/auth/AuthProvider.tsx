@@ -4,6 +4,7 @@ import { setUnauthorizedHandler } from "../../services/http";
 import { login as loginRequest } from "../../features/auth/services/authService";
 import { AuthContext } from "./auth-context";
 import type { AuthContextValue } from "./auth-context";
+import { revokeSession } from "./refresh";
 import { clearSession, loadSession, replaceSession, saveSession } from "./session";
 import type { AuthSession } from "./types";
 
@@ -20,7 +21,9 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, []);
 
+  // Logout also ends the session on the server, so its refresh token cannot be used again.
   const logout = useCallback(() => {
+    revokeSession(loadSession()?.refreshToken ?? null);
     setSignedOutByUser(true);
     endSession();
   }, [endSession]);
@@ -42,10 +45,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Sign out when the token expires; RequireAuth then sends the user to Login.
+  // Sign out when the session can no longer be renewed; RequireAuth then sends the user to Login.
+  // The short-lived access token is swapped by the API client (services/http.ts) as needed.
   useEffect(() => {
     if (!session) return;
-    const ms = Math.min(Math.max(Date.parse(session.expiresAt) - Date.now(), 0), MAX_TIMEOUT_MS);
+    const ms = Math.min(Math.max(Date.parse(session.refreshExpiresAt) - Date.now(), 0), MAX_TIMEOUT_MS);
     const id = window.setTimeout(endSession, ms);
     return () => window.clearTimeout(id);
   }, [session, endSession]);
