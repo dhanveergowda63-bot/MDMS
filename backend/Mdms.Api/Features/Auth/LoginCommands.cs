@@ -76,23 +76,26 @@ public sealed class LoginCommands(
         await db.SaveChangesAsync(ct);
 
         var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
-        return CommandResult<LoginResponse>.Ok(new LoginResponse
-        {
-            Token = token.Token,
-            ExpiresAt = token.ExpiresAt,
-            RefreshToken = refresh.RawToken,
-            RefreshExpiresAt = refresh.ExpiresAt,
-            User = new LoginUserDto
-            {
-                Id = user.UserId,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                ZoneId = user.ZoneId,
-            },
-        });
+        return CommandResult<LoginResponse>.Ok(ToResponse(user, token, refresh.RawToken, refresh.ExpiresAt));
     }
 
     private static int MinutesLeft(DateTimeOffset? until) =>
         until is DateTimeOffset end ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes)) : 1;
+
+    /// <summary>The answer to a login and to a refresh: both hand out a new token pair.</summary>
+    internal static LoginResponse ToResponse(User user, AccessToken access, string refreshToken, DateTimeOffset refreshExpiresAt) => new()
+    {
+        Token = access.Token,
+        ExpiresAt = access.ExpiresAt,
+        RefreshToken = refreshToken,
+        RefreshExpiresAt = refreshExpiresAt,
+        User = new LoginUserDto
+        {
+            Id = user.UserId,
+            Name = user.Name,
+            Email = user.Email,
+            Role = user.Role,
+            ZoneId = user.ZoneId,
+        },
+    };
 }
