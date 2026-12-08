@@ -503,6 +503,42 @@ Run the MVC map popup fixtures with `node --test web-csharp/scripts/dashboard-ma
 
 ---
 
+## Incremental latest meter readings (D4.1)
+
+`GET /api/v1/meters/{meterId}/readings/latest` accepts an optional `cursor` and a `limit` from 1 to 500. The default is 100. Use a user's bearer token. Enterprise Admins can read any meter, Zone Admins can read meters in their assigned zone, and customers can read their own meters. An unknown or out-of-scope meter returns `404`. A simulator key alone cannot read this endpoint.
+
+```http
+GET /api/v1/meters/126/readings/latest?limit=100
+GET /api/v1/meters/126/readings/latest?limit=100&cursor=2026-12-08T05%3A30%3A00.123456%2B00%3A00
+```
+
+The initial request returns the newest bounded batch, in chronological order. It starts the stream at that batch's newest timestamp. Earlier history is available through the existing date-range API. When a cursor is supplied, the API returns the oldest eligible readings strictly after it, still in chronological order. If `hasMore` is true, process the batch and immediately request the next page using `nextCursor`.
+
+```json
+{
+  "meterId": 126,
+  "readings": [
+    {
+      "readingId": 12345,
+      "readAt": "2026-12-08T05:30:00.123457+00:00",
+      "registerKwh": 45.125,
+      "consumptionKwh": 0.025
+    }
+  ],
+  "nextCursor": "2026-12-08T05:30:00.123457+00:00",
+  "hasMore": false,
+  "serverTime": "2026-12-08T05:30:05+00:00"
+}
+```
+
+The cursor is scoped to one meter. It accepts an ISO 8601 timestamp with an explicit offset (`Z` or `±HH:MM`) and up to six fractional digits. The API normalizes it to UTC. Keep the returned cursor as a string so JavaScript date conversion does not discard the stored microseconds. Advance it only after processing the batch. An empty incremental response carries forward the same instant. A meter with no readings returns an empty initial batch and a null cursor. Invalid cursors and limits return `400`.
+
+The query reads at most `limit + 1` indexed rows from the existing unique `(meter_id, read_at)` index. D1 inserts in timestamp order for each meter. A backdated row inserted outside D1 can fall behind an existing cursor. `registerKwh` is cumulative and `consumptionKwh` is the persisted interval usage. The existing meter-hourly endpoint still emits one row per reading, so multiple rows can share the same IST hour. The MVC charts currently sum interval consumption into hour buckets. The endpoint's aggregation is tracked for D4.3.
+
+Run the isolated HTTP and SQL-interception fixture with `dotnet run --file backend/scripts/latest-readings-smoke.cs`. It uses fixture data and does not connect to PostgreSQL. For live verification, use an approved isolated database with the existing migrations applied and automatic evaluation disabled. Request an initial batch for a disposable meter, then ingest several chronologically increasing readings through D1, including two within one second. Request with the previous cursor and a limit of 1. Follow each returned cursor through the backlog, repeat the final cursor for an empty response, and check access with the assigned Zone Admin, the owner, and an unrelated account.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

@@ -23,7 +23,7 @@ public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
         ["lastReadingKwh"] = m => m.LastReadingKwh ?? -1m,
         ["lastReadingAt"] = m => m.LastReadingAt ?? new DateTimeOffset(1970, 1, 1, 0, 0, 0, TimeSpan.Zero),
     };
-    public IQueryable<MeterDto> Project()
+    internal IQueryable<Meter> InScope()
     {
         IQueryable<Meter> meters = db.Meters.AsNoTracking();
 
@@ -38,7 +38,11 @@ public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
             meters = meters.Where(m => m.OwnerId == userId);
         }
 
-        return meters.Select(m => new MeterDto {
+        return meters;
+    }
+
+    public IQueryable<MeterDto> Project() =>
+        InScope().Select(m => new MeterDto {
                 Id = m.MeterId,
                 MeterNumber = m.MeterNumber,
                 OwnerId = m.OwnerId,
@@ -54,7 +58,6 @@ public sealed class MeterQueries(MdmsDbContext db, ICurrentUser user)
                 LastReadingKwh = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (decimal?)r.RegisterKwh).FirstOrDefault(),
                 LastReadingAt = m.Readings.OrderByDescending(r => r.ReadAt).Select(r => (DateTimeOffset?)r.ReadAt).FirstOrDefault(),
         });
-    }
     
 
 
