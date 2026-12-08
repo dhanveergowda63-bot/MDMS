@@ -35,6 +35,10 @@ builder.Services.AddScoped<ZoneQueries>();
 builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
+builder.Services.AddOptions<TariffOptions>()
+    .Bind(builder.Configuration.GetSection(TariffOptions.SectionName))
+    .Validate(t => t.IsValid(), "Tariff: check Slabs (ascending limits, last one without a limit), TaxRate and DueDay.")
+    .ValidateOnStart();
 builder.Services.AddScoped<AlertQueries>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();
@@ -56,6 +60,7 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
+
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
