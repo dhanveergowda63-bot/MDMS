@@ -1,6 +1,7 @@
 using System.Globalization;
 using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
+using Mdms.Contracts.Bills;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Users;
@@ -48,7 +49,8 @@ public sealed class EnterpriseController(
         var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
         var activeMetersTask = ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
         var customersTask = ApiSnapshot.ReadAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
-        await Task.WhenAll(zonesTask, summaryTask, activeMetersTask, customersTask);
+        var billingTask = ApiSnapshot.ReadAsync(() => LatestBillSummaryAsync(ct));
+        await Task.WhenAll(zonesTask, summaryTask, activeMetersTask, customersTask, billingTask);
 
         var (zoneRows, zoneError) = zonesTask.Result;
         var allZones = zoneRows ?? [];
@@ -65,9 +67,19 @@ public sealed class EnterpriseController(
             new("Critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
                 criticalCount > 0 ? "danger" : "neutral", "alert"),
         };
+        var (bill, billError) = billingTask.Result;
+        var billingCards = new List<StatCardViewModel>
+        {
+            new(bill is null ? "Billed" : $"Billed for {Format.Month(bill.Month)}", Format.Money(bill?.Billed),
+                billError ?? (bill!.Bills == 0 ? "Not generated yet" : $"{Format.Number(bill.Bills)} bills"), "primary", "receipt"),
+            new("Collected", Format.Money(bill?.Collected), bill is null ? null : $"{Format.Number(bill.Paid)} paid bills", "success", "check"),
+            new("Outstanding", Format.Money(bill?.Outstanding),
+                bill is null ? null : $"{Format.Number(bill.Pending)} pending · {Format.Number(bill.Overdue)} overdue",
+                bill is { Overdue: > 0 } ? "danger" : bill is { Outstanding: > 0 } ? "warning" : "neutral", "clock"),
+        };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
             summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
-        return View(new EnterpriseDashboardViewModel(cards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
+        return View(new EnterpriseDashboardViewModel(cards, billingCards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
             ZoneMapViewModel.FromZones(allZones, zoneError), summaryError));
     }
 
@@ -377,6 +389,14 @@ public sealed class EnterpriseController(
             .Select(i => first.AddMonths(-i))
             .Select(m => new SelectOption(m.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.ToString("MMMM yyyy", CultureInfo.InvariantCulture)))
             .ToList();
+    }
+
+    // The dashboard shows the last finished month, or the month before it while the last one is not billed yet.
+    private async Task<BillMonthSummaryDto> LatestBillSummaryAsync(CancellationToken ct)
+    {
+        var months = FinishedMonths(2).Select(m => ParseMonth(m.Value)).ToList();
+        var last = await bills.SummaryAsync(months[0].Year, months[0].Month, ct);
+        return last.Bills > 0 ? last : await bills.SummaryAsync(months[1].Year, months[1].Month, ct);
     }
 
     private static (int Year, int Month) ParseMonth(string value) =>

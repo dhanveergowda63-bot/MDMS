@@ -7,31 +7,8 @@ import Select from "../../../shared/components/forms/Select";
 import ConfirmDialog from "../../../shared/components/feedback/ConfirmDialog";
 import { useToast } from "../../../shared/components/feedback/toast-context";
 import { useApi } from "../../../shared/hooks/useApi";
-import { errorMessage, formatCurrency, formatMonth, formatNumber } from "../../../shared/utils/format";
-import { generateBills, getBillMonthSummary, processDueBills } from "../services/billingService";
-
-// The last `count` finished months in India time, newest first: { value: "2026-11", label: "November 2026" }.
-function finishedMonths(count: number) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(new Date());
-  let year = Number(parts.find((p) => p.type === "year")?.value);
-  let month = Number(parts.find((p) => p.type === "month")?.value);
-
-  const months = [];
-  for (let i = 0; i < count; i++) {
-    month -= 1;
-    if (month === 0) {
-      month = 12;
-      year -= 1;
-    }
-    const value = `${year}-${String(month).padStart(2, "0")}`;
-    months.push({ value, label: formatMonth(`${value}-01`) });
-  }
-  return months;
-}
+import { errorMessage, formatCurrency, formatNumber } from "../../../shared/utils/format";
+import { finishedMonths, generateBills, getBillMonthSummary, processDueBills } from "../services/billingService";
 
 type Action = "generate" | "due";
 

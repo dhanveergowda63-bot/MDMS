@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bell, Layers, Zap } from "lucide-react";
+import { Bell, CircleCheck, Clock, Layers, Receipt, Zap } from "lucide-react";
 import PageHeader from "../../../shared/components/ui/PageHeader";
 import StatCard from "../../../shared/components/ui/StatCard";
 import ChartCard from "../../../shared/components/charts/ChartCard";
@@ -8,12 +8,13 @@ import StatusBadge from "../../../shared/components/data/StatusBadge";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
 import { useApi } from "../../../shared/hooks/useApi";
-import { errorMessage, formatDateTime, formatNumber } from "../../../shared/utils/format";
+import { errorMessage, formatCurrency, formatDateTime, formatMonth, formatNumber } from "../../../shared/utils/format";
 import {
   countAllMeters,
   countCriticalAlerts,
   getRecentCriticalAlerts,
 } from "../services/dashboardService";
+import { getLatestBillSummary } from "../services/billingService";
 import ZoneMap from "../components/ZoneMap";
 import { getDashboardConsumption, getDashboardZones, getOpenCriticalCounts } from "../services/zoneMapService";
 import { refreshZones, useZoneRevision } from "../services/zoneRefresh";
@@ -27,6 +28,7 @@ export default function EnterpriseDashboard() {
   const metres = useApi(countAllMeters, `meters:${revision}`);
   const critical = useApi(countCriticalAlerts, `critical:${revision}`);
   const recent = useApi((signal) => getRecentCriticalAlerts(RECENT_ALERTS, signal), `recent:${revision}`);
+  const billing = useApi(getLatestBillSummary, "latest-bill-summary");
   const snapshot = zones.data;
   const consumption = useApi(
     (signal) => getDashboardConsumption(snapshot?.zones ?? [], CHART_DAYS, signal),
@@ -39,6 +41,8 @@ export default function EnterpriseDashboard() {
   const chartError = zones.error || consumption.error;
   const failedConsumption = consumption.data?.unavailable.size ?? 0;
   const chart = consumption.data?.chart ?? [];
+  const b = billing.data;
+  const money = (n: number | undefined) => (billing.error || n === undefined ? "—" : formatCurrency(n));
 
   return (
     <div className="page">
@@ -68,6 +72,32 @@ export default function EnterpriseDashboard() {
           value={critical.error ? "—" : formatNumber(critical.data ?? 0, 0)}
           hint="Open or acknowledged"
           link={{ to: "/enterprise/alerts", label: "Alerts" }}
+        />
+      </div>
+      <div className="grid grid--stats">
+        <StatCard
+          label={b ? `Billed for ${formatMonth(b.month)}` : "Billed"}
+          icon={<Receipt size={18} />}
+          loading={billing.loading}
+          value={money(b?.billed)}
+          hint={billing.error ? errorMessage(billing.error) : b && (b.bills === 0 ? "Not generated yet" : `${formatNumber(b.bills, 0)} bills`)}
+          link={{ to: "/enterprise/billing", label: "Billing" }}
+        />
+        <StatCard
+          label="Collected"
+          icon={<CircleCheck size={18} />}
+          tone="success"
+          loading={billing.loading}
+          value={money(b?.collected)}
+          hint={b && `${formatNumber(b.paid, 0)} paid bills`}
+        />
+        <StatCard
+          label="Outstanding"
+          icon={<Clock size={18} />}
+          tone={b && b.overdue > 0 ? "danger" : b && b.outstanding > 0 ? "warning" : undefined}
+          loading={billing.loading}
+          value={money(b?.outstanding)}
+          hint={b && `${formatNumber(b.pending, 0)} pending · ${formatNumber(b.overdue, 0)} overdue`}
         />
       </div>
       <ZoneMap zones={zones} consumption={consumption} alerts={openCritical} onRefresh={refreshZones} />
