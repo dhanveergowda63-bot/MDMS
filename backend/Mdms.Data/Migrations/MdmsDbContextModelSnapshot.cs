@@ -183,18 +183,44 @@ namespace Mdms.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<decimal?>("EnergyCharge")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("energy_charge");
+
+                    b.Property<decimal?>("FixedCharge")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("fixed_charge");
+
                     b.Property<DateOnly>("GeneratedOn")
                         .HasColumnType("date")
                         .HasColumnName("generated_on");
+
+                    b.Property<decimal>("LateFee")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("late_fee");
 
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date")
                         .HasColumnName("paid_on");
 
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("status");
+
+                    b.Property<decimal?>("TaxAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("tax_amount");
 
                     b.Property<decimal>("UnitsKwh")
                         .HasPrecision(10, 2)
@@ -212,7 +238,11 @@ namespace Mdms.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_bills_amounts", "units_kwh >= 0 AND amount >= 0");
 
+                            t.HasCheckConstraint("ck_bills_breakdown", "(energy_charge IS NULL AND fixed_charge IS NULL AND tax_amount IS NULL) OR (energy_charge >= 0 AND fixed_charge >= 0 AND tax_amount >= 0)");
+
                             t.HasCheckConstraint("ck_bills_due", "due_date >= generated_on");
+
+                            t.HasCheckConstraint("ck_bills_late_fee", "late_fee >= 0");
 
                             t.HasCheckConstraint("ck_bills_month_start", "extract(day from billing_month) = 1");
 

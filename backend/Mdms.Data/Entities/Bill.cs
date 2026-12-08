@@ -10,6 +10,11 @@ public class Bill
 
     public decimal UnitsKwh { get; set; }
     public decimal Amount { get; set; }
+    public decimal? EnergyCharge {get;set;}
+    public decimal? FixedCharge {get;set;}
+    public decimal? TaxAmount {get;set;}
+    public decimal LateFee {get;set;}
+    public DateTimeOffset? ReminderSentAt {get;set;}
     public DateOnly GeneratedOn { get; set; }
     public DateOnly DueDate { get; set; }
     public string Status { get; set; } = BillStatus.Pending;
