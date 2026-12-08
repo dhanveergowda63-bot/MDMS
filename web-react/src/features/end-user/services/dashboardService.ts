@@ -2,9 +2,10 @@ import type { TimeRange } from "../../../shared/components/charts/TimeRangeToggl
 import type { Meter, User } from "../../../shared/types/models";
 import { formatDate, formatMonth, formatShortDate } from "../../../shared/utils/format";
 import { translate as t } from "../../../shared/i18n/i18n";
-import type { Bill } from "../types/endUser";
+import type { Bill, Payment } from "../types/endUser";
 import { addDays, monthStart, today, weekOfMonth } from "../utils/dates";
 import { getLastPaidBill, getRecentBills, getUnpaidBills } from "./billService";
+import { getMyPayments } from "./paymentService";
 import {
   getCustomer,
   getCustomerMeters,
@@ -13,6 +14,15 @@ import {
   getLatestReading,
 } from "./meterService";
 
+// The newest successful payment. Bills paid before online payments existed (seed data)
+// have no payment record, so their paid date is used instead.
+export interface LastPayment {
+  amount: number;
+  date: string; // ISO date or date-time
+  method: string | null; // null for bills paid before online payments
+}
+
+
 export interface DashboardSummary {
   customer: User;
   meter: Meter; // the meter shown as the data source
@@ -20,7 +30,7 @@ export interface DashboardSummary {
   monthToDateKwh: number; // usage from the 1st of that month to that day
   currentBill: Bill | null; // the newest bill
   unpaidBills: Bill[]; // Pending and Overdue, oldest first
-  lastPaidBill: Bill | null;
+  lastPayment: LastPayment | null;
 }
 
 // Everything the dashboard needs except the chart, loaded in parallel.
@@ -28,12 +38,13 @@ export async function getDashboardSummary(
   customerId: string,
   signal?: AbortSignal,
 ): Promise<DashboardSummary> {
-  const [customer, meters, recentBills, unpaid, lastPaidBill] = await Promise.all([
+  const [customer, meters, recentBills, unpaid, lastPaidBill, payments] = await Promise.all([
     getCustomer(customerId, signal),
     getCustomerMeters(customerId, signal),
     getRecentBills(customerId, 1, signal),
     getUnpaidBills(customerId, signal),
     getLastPaidBill(customerId, signal),
+    getMyPayments(signal),
   ]);
 
   const meter = meters.find((m) => m.status === "Active") ?? meters[0];
@@ -56,7 +67,7 @@ export async function getDashboardSummary(
     monthToDateKwh: monthReadings.reduce((sum, r) => sum + r.consumptionKwh, 0),
     currentBill: recentBills[0] ?? null,
     unpaidBills: [...unpaid].sort((a, b) => a.month.localeCompare(b.month)),
-    lastPaidBill,
+    lastPayment: latestPayment(payments, lastPaidBill),
   };
 }
 
@@ -118,4 +129,13 @@ export async function getConsumptionSeries(
       };
     }
   }
+}
+
+
+function latestPayment(payments: Payment[], lastPaidBill: Bill | null): LastPayment | null {
+  // getMyPayments is newest first.
+  const online = payments.find((p) => p.status === "Success");
+  if (online) return { amount: online.amount, date: online.createdAt, method: online.method };
+  if (lastPaidBill?.paidOn) return { amount: lastPaidBill.amountDue, date: lastPaidBill.paidOn, method: null };
+  return null;
 }
