@@ -8,6 +8,7 @@ using Mdms.Api.Features.Dashboards;
 using Mdms.Api.Features.Imports;
 using Mdms.Api.Features.Meters;
 using Mdms.Api.Features.Notifications;
+using Mdms.Api.Features.Payments;
 using Mdms.Api.Features.Profile;
 using Mdms.Api.Features.Readings;
 using Mdms.Api.Features.Settings;
@@ -27,14 +28,16 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddMdmsData(builder.Configuration);
 builder.Services.AddMdmsSecurity(builder.Configuration);
-// Email is optional on a teammate's machine: without Email:Password the API still
-// starts, and only the forgot/reset endpoints answer 503.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Password"]))
     builder.Services.AddMdmsMessaging(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
 builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
+builder.Services.AddOptions<TariffOptions>()
+    .Bind(builder.Configuration.GetSection(TariffOptions.SectionName))
+    .Validate(t => t.IsValid(), "Tariff: check Slabs (ascending limits, last one without a limit), TaxRate and DueDay.")
+    .ValidateOnStart();
 builder.Services.AddScoped<AlertQueries>();
 builder.Services.AddScoped<AlertCommands>();
 builder.Services.AddOptions<HighConsumptionOptions>()
@@ -71,9 +74,22 @@ builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddSingleton<AutomaticAlertNotifications>();
+builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection(PaymentGatewayOptions.SectionName));
+builder.Services.AddSingleton<IPaymentGateway, MockPaymentGateway>();
+builder.Services.AddScoped<PaymentCommands>();
+builder.Services.AddScoped<PaymentQueries>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
+builder.Services.AddScoped<BillGenerator>();
+builder.Services.AddScoped<SeededBillRepricer>();
+builder.Services.AddOptions<BillDueOptions>()
+    .Bind(builder.Configuration.GetSection(BillDueOptions.SectionName))
+    .Validate(o => o.IsValid(), "BillDueJob: IntervalMinutes 1-1440, ReminderDaysBefore 0-28.")
+    .ValidateOnStart();
+builder.Services.AddScoped<BillDueProcessor>();
+builder.Services.AddHostedService<BillDueWorker>();
+
 
 var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
@@ -82,6 +98,21 @@ app.Logger.LogInformation("Database: {Database}",
 if(args.Contains("--seed"))
 {
     await SeedDatabase.RunAsync(app);
+    return;
+}
+if (args.Contains(GenerateBillsCli.Flag))
+{
+    Environment.ExitCode = await GenerateBillsCli.RunAsync(app, args);
+    return;
+}
+if (args.Contains(RepriceSeededBillsCli.Flag))
+{
+    Environment.ExitCode = await RepriceSeededBillsCli.RunAsync(app);
+    return;
+}
+if (args.Contains(ProcessDueBillsCli.Flag))
+{
+    Environment.ExitCode = await ProcessDueBillsCli.RunAsync(app);
     return;
 }
 

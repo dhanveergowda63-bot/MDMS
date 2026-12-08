@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Info } from "lucide-react";
+import { History, Info } from "lucide-react";
 import DataTable from "../../../shared/components/data/DataTable";
 import type { Column } from "../../../shared/components/data/DataTable";
 import StatusBadge from "../../../shared/components/data/StatusBadge";
@@ -29,14 +29,14 @@ const columns: Column<Bill>[] = [
     key: "action",
     header: "Action",
     // Paid bills can only be viewed; unpaid bills can also be paid.
-    // Both open Bill details, where "Pay now" lives (payments come in a later phase).
+    // Both open Bill details, where "Pay now" lives
     render: (b) => (
       <div className="row">
-        <Link to={`/user/bills/${b.id}`} className="btn btn--sm btn--secondary">
+        <Link to={`/user/bills/${b.id}/pay`} className="btn btn--sm btn--secondary">
           View
         </Link>
         {b.status !== "Paid" && (
-          <Link to={`/user/bills/${b.id}`} className="btn btn--sm btn--primary">
+          <Link to={`/user/bills/${b.id}/pay`} className="btn btn--sm btn--primary">
             Pay
           </Link>
         )}
@@ -66,7 +66,15 @@ export default function BillsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="My bills" subtitle="Your full billing history since you joined." />
+      <PageHeader
+        title="My bills"
+        subtitle="Your full billing history since you joined."
+        actions={
+          <Link to="/user/payments" className="btn btn--md btn--secondary">
+            <History size={16} /> Payment history
+          </Link>
+        }
+      />
 
       <DataTable
         caption="My bills"

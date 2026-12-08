@@ -3,7 +3,7 @@ import { formatDate } from "../../../shared/utils/format";
 import type { Bill, BillDay } from "../types/endUser";
 
 
-const rupees = (value: number) =>
+export const rupees = (value: number) =>
   `Rs. ${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const kwh = (value: number) => `${value.toFixed(2)} kWh`;
 

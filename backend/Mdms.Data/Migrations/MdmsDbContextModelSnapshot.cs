@@ -233,18 +233,44 @@ namespace Mdms.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<decimal?>("EnergyCharge")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("energy_charge");
+
+                    b.Property<decimal?>("FixedCharge")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("fixed_charge");
+
                     b.Property<DateOnly>("GeneratedOn")
                         .HasColumnType("date")
                         .HasColumnName("generated_on");
+
+                    b.Property<decimal>("LateFee")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("late_fee");
 
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date")
                         .HasColumnName("paid_on");
 
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("status");
+
+                    b.Property<decimal?>("TaxAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("tax_amount");
 
                     b.Property<decimal>("UnitsKwh")
                         .HasPrecision(10, 2)
@@ -262,7 +288,11 @@ namespace Mdms.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_bills_amounts", "units_kwh >= 0 AND amount >= 0");
 
+                            t.HasCheckConstraint("ck_bills_breakdown", "(energy_charge IS NULL AND fixed_charge IS NULL AND tax_amount IS NULL) OR (energy_charge >= 0 AND fixed_charge >= 0 AND tax_amount >= 0)");
+
                             t.HasCheckConstraint("ck_bills_due", "due_date >= generated_on");
+
+                            t.HasCheckConstraint("ck_bills_late_fee", "late_fee >= 0");
 
                             t.HasCheckConstraint("ck_bills_month_start", "extract(day from billing_month) = 1");
 
@@ -685,6 +715,88 @@ namespace Mdms.Data.Migrations
                             t.HasCheckConstraint("ck_password_reset_tokens_expiry", "expires_at > created_at");
 
                             t.HasCheckConstraint("ck_password_reset_tokens_hash", "octet_length(token_hash) = 32");
+                        });
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.Payment", b =>
+                {
+                    b.Property<int>("PaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("PaymentId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("BillId")
+                        .HasColumnType("integer")
+                        .HasColumnName("bill_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TransactionId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("transaction_id");
+
+                    b.HasKey("PaymentId")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("BillId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_one_success_per_bill")
+                        .HasFilter("status = 'Success'");
+
+                    b.HasIndex("CustomerId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_payments_customer_id_created_at");
+
+                    b.HasIndex("CustomerId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_customer_id_idempotency_key");
+
+                    b.ToTable("payments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payments_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_payments_method", "method IN ('UPI', 'Card', 'NetBanking')");
+
+                            t.HasCheckConstraint("ck_payments_status", "status IN ('Success', 'Failed')");
                         });
                 });
 
@@ -1158,6 +1270,27 @@ namespace Mdms.Data.Migrations
                         .HasConstraintName("fk_password_reset_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.Payment", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_bills_bill_id");
+
+                    b.HasOne("Mdms.Data.Entities.User", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_users_customer_id");
+
+                    b.Navigation("Bill");
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.RefreshToken", b =>

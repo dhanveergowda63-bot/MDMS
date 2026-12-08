@@ -8,6 +8,7 @@ public sealed record BillDto
     public DateOnly Month {get;init;}
     public decimal UnitsKwh {get;init;}
     public decimal Amount {get;init;}
+    public decimal AmountDue {get;init;}
     public DateOnly GeneratedOn {get;init;}
     public DateOnly DueDate {get;init;}
     public string Status {get;init;} = string.Empty;

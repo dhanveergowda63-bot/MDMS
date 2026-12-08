@@ -43,6 +43,8 @@ public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
            Month = b.BillingMonth,
            UnitsKwh = b.UnitsKwh,
            Amount = b.Amount,
+           // Same rule as BillAmounts.AmountDue (written out so EF can turn it into SQL).
+           AmountDue = b.Amount + b.LateFee,
            GeneratedOn = b.GeneratedOn,
            DueDate = b.DueDate,
            Status = b.Status,
@@ -74,6 +76,34 @@ public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
             .ToListAsync(ct);
 
         return new PagedResult<BillDto>(items, q.Page, q.PageSize, total);
+    }
+
+    /// <summary>Counts and money of one billing month, grouped in the database (Enterprise only, so no scope).</summary>
+    public async Task<BillMonthSummaryDto> SummaryAsync(int year, int month, CancellationToken ct)
+    {
+        var first = new DateOnly(year, month, 1);
+
+        // One SQL query: GROUP BY status with COUNT and SUM. At most three rows come back.
+        var rows = await db.Bills.AsNoTracking()
+            .Where(b => b.BillingMonth == first)
+            .GroupBy(b => b.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count(), Due = g.Sum(b => b.Amount + b.LateFee) })
+            .ToListAsync(ct);
+
+        int CountOf(string status) => rows.FirstOrDefault(r => r.Status == status)?.Count ?? 0;
+        decimal DueOf(string status) => rows.FirstOrDefault(r => r.Status == status)?.Due ?? 0;
+
+        return new BillMonthSummaryDto
+        {
+            Month = first,
+            Bills = rows.Sum(r => r.Count),
+            Pending = CountOf(BillStatus.Pending),
+            Paid = CountOf(BillStatus.Paid),
+            Overdue = CountOf(BillStatus.Overdue),
+            Billed = rows.Sum(r => r.Due),
+            Collected = DueOf(BillStatus.Paid),
+            Outstanding = DueOf(BillStatus.Pending) + DueOf(BillStatus.Overdue),
+        };
     }
 
     public async Task<BillDetailsDto?> GetAsync(int id, CancellationToken ct)

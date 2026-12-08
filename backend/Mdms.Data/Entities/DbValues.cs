@@ -90,3 +90,19 @@ public static class MessageChannel
     public const string Sms = "Sms";
     public static readonly string[] All = [Email, Sms];
 }
+
+
+public static class PaymentMethod
+{
+    public const string Upi = "UPI";
+    public const string Card = "Card";
+    public const string NetBanking = "NetBanking";
+    public static readonly string[] All = [Upi, Card, NetBanking];
+}
+
+public static class PaymentStatus
+{
+    public const string Success = "Success";
+    public const string Failed = "Failed";
+    public static readonly string[] All = [Success, Failed];
+}
