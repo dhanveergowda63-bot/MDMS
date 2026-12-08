@@ -41,6 +41,6 @@ public sealed class DashboardsController(DashboardQueries queries, ICurrentUser 
 
     [HttpGet("enterprise")]
     [Authorize(Policy = Policies.Enterprise)]
-    public async Task<ActionResult<EnterpriseDashboardDto>> GetEnterprise(CancellationToken ct) =>
-        await queries.GetEnterpriseAsync(ct);
+    public async Task<ActionResult<EnterpriseDashboardDto>> GetEnterprise(CancellationToken ct, bool includeConsumption = true) =>
+        await queries.GetEnterpriseAsync(ct, includeConsumption);
 }

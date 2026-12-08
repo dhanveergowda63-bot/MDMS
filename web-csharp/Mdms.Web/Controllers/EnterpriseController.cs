@@ -44,24 +44,28 @@ public sealed class EnterpriseController(
     {
         var zonesTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
         var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
-        var activeMetersTask = ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
         var customersTask = ApiSnapshot.ReadAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
-        await Task.WhenAll(zonesTask, summaryTask, activeMetersTask, customersTask);
+        await Task.WhenAll(zonesTask, summaryTask, customersTask);
 
         var (zoneRows, zoneError) = zonesTask.Result;
         var allZones = zoneRows ?? [];
         var (summary, summaryError) = summaryTask.Result;
-        var (activeMeters, activeMeterError) = activeMetersTask.Result;
+        var (activeMeters, activeMeterError) = summary?.ActiveMeters is { } active
+            ? (active, null)
+            : await ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
         var (customerCount, customerError) = customersTask.Result;
         int? criticalCount = summary?.CriticalAlerts;
         var cards = new List<StatCardViewModel>
         {
             new("Total zones", summary is null ? CountLabel(allZones.Count, zoneError) : Format.Number(summary.TotalZones),
-                zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
-            new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active", "neutral", "gauge"),
+                zoneError ?? $"{Format.Number(summary?.ActiveZones ?? allZones.Count(z => z.Status == "Active"))} active",
+                "primary", "map") { RefreshKey = "zones" },
+            new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active",
+                "neutral", "gauge") { RefreshKey = "meters" },
             new("Total customers", CountLabel(customerCount, customerError), customerError ?? "Across all zones", "neutral", "users"),
-            new("Unresolved critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
-                criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical() },
+            new("Unresolved critical alerts", Format.Number(criticalCount), summaryError ?? (summary?.UnresolvedAlerts is { } unresolved
+                ? $"{Format.Number(unresolved)} unresolved across all severities" : "Open or acknowledged"),
+                criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical(), RefreshKey = "critical" },
         };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
             summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
@@ -75,7 +79,7 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> MapZones(CancellationToken ct)
     {
         var zoneTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
-        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
+        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct, includeConsumption: false));
         await Task.WhenAll(zoneTask, summaryTask);
         var (rows, error) = await zoneTask;
         return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? [], (await summaryTask).Data?.UnresolvedCriticalByZone).Markers)

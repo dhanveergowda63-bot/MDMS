@@ -286,6 +286,9 @@ details > summary::-webkit-details-marker { display: none; }
 .page-header__title { font-size: clamp(24px, 2.2vw, 26px); line-height: 1.25; font-weight: 600; letter-spacing: -0.025em; }
 .page-header__subtitle { color: var(--text-muted); margin-top: 2px; }
 .page-header__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dashboard-sync { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
+.dashboard-sync [data-sync-state]:empty { display: none; }
+.dashboard-sync time { font-variant-numeric: tabular-nums; }
 .back-link { justify-self: start; }
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);

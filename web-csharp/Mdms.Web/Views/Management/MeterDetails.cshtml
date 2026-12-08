@@ -11,6 +11,9 @@
     </div>
     <a class="btn" data-management-dialog href="/@Model.Workspace/meters/@m.Id/edit">Edit meter</a>
 </div>
+<partial name="_DashboardSync" model='new DashboardSyncViewModel(
+    Url.Action("LatestReadings", "DashboardRefresh", new { meterId = m.Id })!,
+    "meter", DateTimeOffset.UtcNow, m.Id, m.LastReadingAt)' />
 
 <div class="grid grid--2">
     <section class="card">
@@ -20,8 +23,8 @@
             <div><dt>Tariff</dt><dd>@m.TariffCategory</dd></div>
             <div><dt>Installed</dt><dd>@Format.Date(m.InstalledOn)</dd></div>
             <div><dt>Installation location</dt><dd>@(m.Latitude is { } lat && m.Longitude is { } lng ? $"{Format.Number(lat, 6)}, {Format.Number(lng, 6)}" : "Unmapped")</dd></div>
-            <div><dt>Last register reading</dt><dd>@(m.LastReadingKwh.HasValue ? Format.Kwh(m.LastReadingKwh, 2) : "No readings yet")</dd></div>
-            <div><dt>Read at</dt><dd>@Format.DateTime(m.LastReadingAt)</dd></div>
+            <div><dt>Last register reading</dt><dd data-latest-register>@(m.LastReadingKwh.HasValue ? Format.Kwh(m.LastReadingKwh, 2) : "No readings yet")</dd></div>
+            <div><dt>Read at</dt><dd data-latest-read-at>@Format.DateTime(m.LastReadingAt)</dd></div>
         </dl>
     </section>
 

@@ -57,13 +57,16 @@ public sealed class ZoneController(
         var cards = new List<StatCardViewModel>
         {
             new("Active meters", summary is null ? Format.Empty : Format.Number(summary.ActiveMeters),
-                summary is null ? summaryError : $"of {Format.Number(summary.TotalMeters)} meters in the zone", "success", "gauge"),
-            new("Average usage", usage is null ? Format.Empty : $"{Format.Number(usage)}%", comparison, usage > 10 ? "warning" : "energy", "chart"),
+                summary is null ? summaryError : $"of {Format.Number(summary.TotalMeters)} meters in the zone",
+                "success", "gauge") { RefreshKey = "active" },
+            new("Average usage", usage is null ? Format.Empty : $"{Format.Number(usage)}%", comparison,
+                usage > 10 ? "warning" : "energy", "chart") { RefreshKey = "usage" },
             new("Pending alerts", summary is null ? Format.Empty : Format.Number(summary.PendingAlerts),
-                "Open or acknowledged", summary?.PendingAlerts > 0 ? "warning" : "neutral", "bell"),
+                "Open or acknowledged", summary?.PendingAlerts > 0 ? "warning" : "neutral", "bell") { RefreshKey = "pending" },
             new("Unresolved critical alerts", Format.Number(summary?.CriticalAlerts),
-                summary?.MetersWithCriticalAlerts is { } affected ? $"{Format.Number(affected)} affected meters" : summaryError,
-                summary?.CriticalAlerts > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.ZoneCritical() },
+                summary?.MetersWithCriticalAlerts is { } affected
+                    ? $"{Format.Number(affected)} affected {(affected == 1 ? "meter" : "meters")}" : summaryError,
+                summary?.CriticalAlerts > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.ZoneCritical(), RefreshKey = "critical" },
         };
         bool month = range == ConsumptionPeriod.Month;
         var history = summary?.History.OrderBy(d => d.Date).ToList() ?? [];

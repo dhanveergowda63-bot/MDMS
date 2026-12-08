@@ -47,6 +47,7 @@ public static class ApiSessionRefresher
         }
 
         IServiceProvider services = context.HttpContext.RequestServices;
+        bool background = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<DashboardRefreshAttribute>() is not null;
         DateTimeOffset now = services.GetRequiredService<TimeProvider>().GetUtcNow();
         var auth = services.GetRequiredService<AuthApiClient>();
 
@@ -79,10 +80,10 @@ public static class ApiSessionRefresher
                 return;
             }
             // Also picks up a new inactivity limit saved in Enterprise settings.
-            principal = CurrentUser.Create(next, now);
+            principal = CurrentUser.Create(next, background ? api.LastSeen : now);
             cookieExpires = next.RefreshExpiresAt;
         }
-        else if (now - api.LastSeen >= SeenStep)
+        else if (!background && now - api.LastSeen >= SeenStep)
         {
             principal = CurrentUser.Create(user.Id(), user.DisplayName(), user.Email(), user.Role(), user.ZoneId(),
                 api with { LastSeen = now });

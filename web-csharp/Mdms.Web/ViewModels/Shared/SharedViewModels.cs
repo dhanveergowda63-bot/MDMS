@@ -4,7 +4,11 @@ namespace Mdms.Web.ViewModels.Shared;
 public sealed record StatCardViewModel(string Label, string Value, string? Hint = null, string Tone = "neutral", string Icon = "zap")
 {
     public string? Link { get; init; }
+    public string? RefreshKey { get; init; }
 }
+
+public sealed record DashboardSyncViewModel(string Url, string Kind, DateTimeOffset? SyncedAt,
+    int? MeterId = null, DateTimeOffset? Cursor = null);
 
 /// <summary>Page numbers under a table. The API did the paging; this only draws the links.</summary>
 public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)

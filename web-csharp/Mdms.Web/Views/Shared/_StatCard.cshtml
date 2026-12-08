@@ -1,5 +1,5 @@
 @model StatCardViewModel
-<section class="stat-card stat-card--@Model.Tone">
+<section class="stat-card stat-card--@Model.Tone" data-dashboard-card="@Model.RefreshKey">
     <p class="stat-card__label">@Model.Label</p>
     <span class="stat-card__icon" aria-hidden="true">@Icons.Svg(Model.Icon)</span>
     <p class="stat-card__value">
@@ -12,8 +12,8 @@
             @Model.Value
         }
     </p>
-    @if (!string.IsNullOrEmpty(Model.Hint))
+    @if (Model.RefreshKey is not null || !string.IsNullOrEmpty(Model.Hint))
     {
-        <p class="stat-card__hint">@Model.Hint</p>
+        <p class="stat-card__hint" hidden="@(string.IsNullOrEmpty(Model.Hint))">@Model.Hint</p>
     }
 </section>

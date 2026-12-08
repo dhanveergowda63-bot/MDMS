@@ -1,0 +1,16 @@
+@using System.Globalization
+@model DashboardSyncViewModel
+@{
+    var time = Model.SyncedAt;
+    string? cursor = Model.Cursor?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", CultureInfo.InvariantCulture);
+}
+<p class="dashboard-sync muted" data-dashboard-sync data-refresh-url="@Model.Url" data-refresh-kind="@Model.Kind"
+   data-meter-id="@Model.MeterId" data-cursor="@cursor">
+    <span data-sync-state></span>
+    <span>Last synced</span>
+    <time data-sync-time datetime="@time?.ToString("O", CultureInfo.InvariantCulture)">@(time is { } at
+        ? Format.ToIndia(at).ToString("dd MMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)
+        : Format.Empty)</time>
+    <a class="link" href="@UrlState.With(Context.Request)" data-sync-reload hidden>Reload page</a>
+</p>
+<script type="module" src="~/js/dashboard-refresh.js" asp-append-version="true"></script>

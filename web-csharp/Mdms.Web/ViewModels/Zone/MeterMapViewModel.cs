@@ -25,7 +25,7 @@ public sealed record MeterMapViewModel(IReadOnlyList<MeterMapMarker> Markers, IR
             var latest = meterAlerts?.LatestAlert;
             if (meter.Latitude is not (>= -90 and <= 90) || meter.Longitude is not (>= -180 and <= 180))
             {
-                unmapped.Add(new(meter.MeterNumber, meter.OwnerName, $"{detailsUrl}/edit",
+                unmapped.Add(new(meter.Id, meter.MeterNumber, meter.OwnerName, $"{detailsUrl}/edit",
                     openCritical + acknowledgedCritical, criticalAlertsUrl));
                 continue;
             }
@@ -43,11 +43,14 @@ public sealed record MeterMapViewModel(IReadOnlyList<MeterMapMarker> Markers, IR
                 meter.OwnerName, meter.Address, meter.ZoneName, meter.TariffCategory, meter.Status,
                 Format.Date(meter.InstalledOn), meter.LastReadingKwh is { } reading ? Format.Kwh(reading, 2) : "No readings yet",
                 meter.LastReadingAt is { } readingAt ? Format.DateTime(readingAt) : null, openCritical, acknowledgedCritical,
-                warnings, latest is null ? null : new(string.IsNullOrWhiteSpace(latest.Message) ? latest.Type : latest.Message,
-                    latest.Severity, latest.Status, Format.DateTime(latest.CreatedAt)), detailsUrl, criticalAlertsUrl));
+                warnings, AlertPreview(latest), detailsUrl, criticalAlertsUrl));
         }
         return new(markers, unmapped, alerts is not null);
     }
+
+    public static MeterMapAlert? AlertPreview(LatestMeterAlertDto? alert) =>
+        alert is null ? null : new(string.IsNullOrWhiteSpace(alert.Message) ? alert.Type : alert.Message,
+            alert.Severity, alert.Status, Format.DateTime(alert.CreatedAt));
 }
 
 public sealed record MeterMapMarker(int Id, string MeterNumber, decimal Latitude, decimal Longitude, string MapStatus,
@@ -57,5 +60,5 @@ public sealed record MeterMapMarker(int Id, string MeterNumber, decimal Latitude
 
 public sealed record MeterMapAlert(string Message, string Severity, string Status, string CreatedAt);
 
-public sealed record UnmappedMeter(string MeterNumber, string Owner, string DetailsUrl, int? UnresolvedCriticalAlerts,
+public sealed record UnmappedMeter(int Id, string MeterNumber, string Owner, string DetailsUrl, int? UnresolvedCriticalAlerts,
     string CriticalAlertsUrl);

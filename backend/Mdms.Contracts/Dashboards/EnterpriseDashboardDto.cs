@@ -6,7 +6,10 @@ public sealed record EnterpriseDashboardDto
 {
     public int TotalZones { get; init; }
     public int TotalMeters { get; init; }
+    public int? ActiveZones { get; init; }
+    public int? ActiveMeters { get; init; }
 
+    public int? UnresolvedAlerts { get; init; }
     // Critical alerts that are Open or Acknowledged.
     public int CriticalAlerts { get; init; }
 

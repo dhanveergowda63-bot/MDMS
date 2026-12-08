@@ -4,8 +4,18 @@
     var options = Model.Months.Select(m => new SelectOption(m.Id.ToString(), Format.Month(m.Month)));
     string? selected = Model.Selected?.Bill.Id.ToString();
     string? range = Context.Request.Query["range"];
+    var currentMeter = Model.Meters.FirstOrDefault(m => m.Id == Model.MeterId);
 }
 <partial name="_PageHeader" model='("Meter Data", "Your consumption by day, week, month or year, and the daily readings of each bill.")' />
+
+@if (currentMeter is not null)
+{
+    <p class="muted">Last register reading <span data-latest-register>@Format.Kwh(currentMeter.LastReadingKwh, 2)</span>
+        · <span data-latest-read-at>@Format.DateTime(currentMeter.LastReadingAt)</span></p>
+    <partial name="_DashboardSync" model='new DashboardSyncViewModel(
+        Url.Action("LatestReadings", "DashboardRefresh", new { meterId = currentMeter.Id })!,
+        "meter", DateTimeOffset.UtcNow, currentMeter.Id, currentMeter.LastReadingAt)' />
+}
 
 @if (Model.Meters.Count > 1)
 {

@@ -539,6 +539,30 @@ Run the isolated HTTP and SQL-interception fixture with `dotnet run --file backe
 
 ---
 
+## MVC dashboard polling (D4.2)
+
+MVC uses the server-rendered snapshot on page load. While the page is visible, the browser starts the next refresh 10 seconds after the previous cycle finishes. A cycle has a 15-second timeout. Hiding or leaving the page cancels the current request. Returning to a visible page resumes polling.
+
+| Same-origin MVC endpoint | Data refreshed |
+| --- | --- |
+| `GET /enterprise/dashboard/refresh` | Zone and meter totals, active counts, unresolved and critical counts, per-zone critical counts, and recent critical alerts |
+| `GET /zone/dashboard/refresh` | Meter totals, unresolved and critical counts, affected meters, average usage summary, and alert rollups for mapped and unmapped meters |
+| `GET /meters/{meterId}/readings/latest?limit=100&cursor=…` | Latest register and read time for the meter shown on the customer dashboard, Meter Data page, or admin meter details |
+
+Each admin dashboard uses one browser request and one grouped API request per cycle. A selected meter uses up to three sequential incremental requests of 100 readings per cycle. The browser preserves `nextCursor` as returned and advances it after each applied page. Each nonempty batch emits an `mdms:readings` event on the page's main element for D4.3. Charts continue to use their page-load data. Map alert refreshes keep the existing marker geometry, camera, and open popup when possible. The map's manual refresh remains available for coordinate and inventory updates.
+
+The indicator shows the last successful cycle in India time. Empty reading responses count as successful. Failures leave existing data visible and show **Reconnecting**. If a later backlog request fails, the next cycle continues from the last applied page. Expired or denied access pauses polling and offers a reload through the existing sign-in flow. Background requests do not extend the inactivity timer.
+
+For browser verification, use an approved isolated API and database with the four Phase 3 migrations already applied. Keep automatic evaluation disabled.
+
+1. Open each dashboard. Check for one refresh request after 10 seconds and check that the last-synced time advances. Resolve and acknowledge disposable alerts in another tab. Verify that the new counts reach the cards, the open map popup, and the unmapped list without moving the camera.
+2. Open a meter details page and ingest test readings through D1. Verify that the register and read time change, the cursor retains microseconds, and the chart keeps its loaded data. Try a meter owned by another account and confirm access is denied.
+3. Throttle the network, go offline, switch tabs, and leave the page with a request pending. Check for overlap prevention, preserved values on failure, cancellation, and recovery on return. Sign out in another tab and confirm polling pauses.
+
+Run the MVC JavaScript fixtures with `node --test web-csharp/scripts/dashboard-map.test.mjs web-csharp/scripts/dashboard-polling.test.mjs`.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

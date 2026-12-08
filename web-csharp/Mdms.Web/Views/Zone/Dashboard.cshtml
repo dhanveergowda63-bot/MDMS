@@ -12,6 +12,8 @@
         <a class="btn" href="/zone/reports">@Icons.Svg("file", 16) Generate report</a>
     </div>
 </div>
+<partial name="_DashboardSync" model='new DashboardSyncViewModel(Url.Action("Zone", "DashboardRefresh")!,
+    "zone", Model.ConsumptionError is null ? DateTimeOffset.UtcNow : null)' />
 <partial name="_StatCards" model="Model.Cards" />
 <partial name="_MeterMap" model='((decimal?)Model.Zone?.Latitude, (decimal?)Model.Zone?.Longitude, Model.MeterMap, Model.MeterMapError)' />
 

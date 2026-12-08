@@ -10,6 +10,7 @@ public sealed class DashboardsApiClient(HttpClient http, ILogger<DashboardsApiCl
     public Task<IReadOnlyList<ZoneMeterAlertDto>> ZoneMeterAlertsAsync(int zoneId, CancellationToken ct) =>
         GetAsync<IReadOnlyList<ZoneMeterAlertDto>>($"api/v1/dashboards/zone/{zoneId}/meter-alerts", null, ct);
 
-    public Task<EnterpriseDashboardDto> EnterpriseAsync(CancellationToken ct) =>
-        GetAsync<EnterpriseDashboardDto>("api/v1/dashboards/enterprise", null, ct);
+    public Task<EnterpriseDashboardDto> EnterpriseAsync(CancellationToken ct, bool includeConsumption = true) =>
+        GetAsync<EnterpriseDashboardDto>("api/v1/dashboards/enterprise",
+            includeConsumption ? null : new QueryParams().Add("includeConsumption", false), ct);
 }
