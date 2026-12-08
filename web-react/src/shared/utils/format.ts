@@ -22,7 +22,18 @@ const shortDateFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: TIME_ZONE,
 });
 
+// Billing months are calendar dates ("2026-11-01"), not instants, so they are read as UTC.
+const monthFormat = new Intl.DateTimeFormat("en-IN", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 const EMPTY = "—";
+
+// "2026-11-01" -> "November 2026"
+export const formatMonth = (isoDate: string): string =>
+  monthFormat.format(new Date(`${isoDate.slice(0, 10)}T00:00:00Z`));
 
 export const formatDate = (iso: string | null | undefined): string =>
   iso ? dateFormat.format(new Date(iso)) : EMPTY;

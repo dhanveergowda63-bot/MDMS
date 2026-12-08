@@ -151,6 +151,10 @@ const router = createBrowserRouter([
             ),
           },
           {
+            path: "billing",
+            ...page(() => import("../features/enterprise/pages/BillingPage")),
+          },
+          {
             path: "alerts",
             ...page(() => import("../features/enterprise/pages/AlertsPage")),
           },
