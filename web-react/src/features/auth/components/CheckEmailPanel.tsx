@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { requestPasswordReset } from "../services/passwordResetService";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./auth.css";
 
 // Seconds the user must wait before sending the link again.
@@ -17,6 +18,7 @@ export default function CheckEmailPanel({ email }: CheckEmailPanelProps) {
   // Starts locked, because a link was sent a moment ago.
   const [wait, setWait] = useState(RESEND_WAIT_SECONDS);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   // Counts down one second at a time while the button is locked.
   useEffect(() => {
@@ -43,11 +45,10 @@ export default function CheckEmailPanel({ email }: CheckEmailPanelProps) {
   return (
     <div>
       <p className="auth-message">
-        If an account exists for <strong>{email}</strong>, we've sent a link
-        to reset its password.
+        {t("If an account exists for {email}, we've sent a link to reset its password.", { email })}
       </p>
       <p className="auth-note">
-        The link is valid for 30 minutes and works once.
+        {t("The link is valid for 30 minutes and works once.")}
       </p>
 
       <button
@@ -57,25 +58,25 @@ export default function CheckEmailPanel({ email }: CheckEmailPanelProps) {
         disabled={sending || wait > 0}
       >
         {sending
-          ? "Sending…"
+          ? t("Sending…")
           : wait > 0
-            ? `Resend email in ${wait}s`
-            : "Resend email"}
+            ? t("Resend email in {seconds}s", { seconds: wait })
+            : t("Resend email")}
       </button>
       {resent && (
         <p className="auth-info" role="status">
-          We've sent the link again.
+          {t("We've sent the link again.")}
         </p>
       )}
       {failed && (
         <p className="auth-error" role="alert">
-          We couldn't resend the link. Please try again.
+          {t("We couldn't resend the link. Please try again.")}
         </p>
       )}
 
       <div className="auth-center">
         <Link to="/login" className="auth-link">
-          Back to Login
+          {t("Back to Login")}
         </Link>
       </div>
 
@@ -85,7 +86,7 @@ export default function CheckEmailPanel({ email }: CheckEmailPanelProps) {
         className="auth-btn auth-btn--secondary"
         onClick={() => navigate("/reset-password/demo-token")}
       >
-        Demo: open reset link
+        {t("Demo: open reset link")}
       </button>
     </div>
   );

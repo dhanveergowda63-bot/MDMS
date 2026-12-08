@@ -1,6 +1,7 @@
 import type { TimeRange } from "../../../shared/components/charts/TimeRangeToggle";
 import type { Meter, User } from "../../../shared/types/models";
-import { formatDate, formatShortDate } from "../../../shared/utils/format";
+import { formatDate, formatMonth, formatShortDate } from "../../../shared/utils/format";
+import { translate as t } from "../../../shared/i18n/i18n";
 import type { Bill } from "../types/endUser";
 import { addDays, monthStart, today, weekOfMonth } from "../utils/dates";
 import { getLastPaidBill, getRecentBills, getUnpaidBills } from "./billService";
@@ -82,7 +83,7 @@ export async function getConsumptionSeries(
     case "day": {
       const hours = await getHourlyReadings(meterId, endDate, signal);
       return {
-        description: `Hourly usage on ${formatDate(endDate)}`,
+        description: t("Hourly usage on {date}", { date: formatDate(endDate) }),
         points: hours.map((h) => ({ label: h.hour, kwh: h.consumptionKwh })),
       };
     }
@@ -90,19 +91,22 @@ export async function getConsumptionSeries(
       const startDate = addDays(endDate, -6);
       const days = await getDailyReadings(meterId, startDate, endDate, signal);
       return {
-        description: `Daily usage, ${formatShortDate(startDate)} to ${formatShortDate(endDate)}`,
+        description: t("Daily usage, {from} to {to}", { from: formatShortDate(startDate), to: formatShortDate(endDate) }),
         points: days.map((d) => ({ label: formatShortDate(d.date), kwh: d.consumptionKwh })),
       };
     }
     case "month": {
       const days = await getDailyReadings(meterId, monthStart(endDate), endDate, signal);
       const weeks = Array.from({ length: weekOfMonth(endDate) }, (_, i) => ({
-        label: `Week ${i + 1}`,
+        label: t("Week {n}", { n: i + 1 }),
         kwh: 0,
       }));
       for (const d of days) weeks[weekOfMonth(d.date) - 1].kwh += d.consumptionKwh;
       return {
-        description: `Weekly usage, ${formatShortDate(monthStart(endDate))} to ${formatShortDate(endDate)}`,
+        description: t("Weekly usage, {from} to {to}", {
+          from: formatShortDate(monthStart(endDate)),
+          to: formatShortDate(endDate),
+        }),
         points: weeks,
       };
     }
@@ -110,7 +114,7 @@ export async function getConsumptionSeries(
       const bills = await getRecentBills(customerId, 12, signal);
       return {
         description: "Monthly usage from your last 12 bills",
-        points: bills.map((b) => ({ label: b.label, kwh: b.unitsKwh })),
+        points: bills.map((b) => ({ label: formatMonth(b.month), kwh: b.unitsKwh })),
       };
     }
   }

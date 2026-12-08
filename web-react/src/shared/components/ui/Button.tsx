@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import "./ui.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost" | "danger";
@@ -16,10 +17,11 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const { tn } = useTranslation();
   return (
     <button type={type} className={`btn btn--${variant} btn--${size} ${className}`} {...rest}>
       {icon}
-      {children}
+      {tn(children)}
     </button>
   );
 }

@@ -1,5 +1,5 @@
 import { downloadTextFile, toCsv } from "../../../shared/utils/download";
-import { formatDateTime } from "../../../shared/utils/format";
+import { formatFileDateTime as formatDateTime } from "../../../shared/utils/format";
 import type { UserRole } from "../../../shared/types/models";
 import type { AuditLog } from "../services/auditLogManagementService";
 import { roleLabels } from "./userLabels";

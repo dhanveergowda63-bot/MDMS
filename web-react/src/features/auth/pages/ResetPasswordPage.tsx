@@ -7,11 +7,13 @@ import ResetLinkMessage from "../components/ResetLinkMessage";
 import ResetPasswordForm from "../components/ResetPasswordForm";
 import { checkResetToken } from "../services/passwordResetService";
 import type { ResetLinkProblem } from "../types/auth";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 export default function ResetPasswordPage() {
   // The token is the last part of the link: /reset-password/<token>
   const { token = "" } = useParams();
   const [done, setDone] = useState(false);
+  const { t } = useTranslation();
   // Set if the link stops working while the form is open.
   const [problem, setProblem] = useState<ResetLinkProblem | null>(null);
 
@@ -26,11 +28,10 @@ export default function ResetPasswordPage() {
     return (
       <AuthLayout title="Password updated">
         <p className="auth-message">
-          Your password has been changed. You can now log in with your new
-          password.
+          {t("Your password has been changed. You can now log in with your new password.")}
         </p>
         <Link to="/login" className="auth-btn auth-btn--link">
-          Go to Login
+          {t("Go to Login")}
         </Link>
       </AuthLayout>
     );
@@ -48,12 +49,11 @@ export default function ResetPasswordPage() {
     return (
       <AuthLayout title="Reset password">
         <p className="auth-error" role="alert">
-          We couldn't check this link right now. Please refresh the page to try
-          again.
+          {t("We couldn't check this link right now. Please refresh the page to try again.")}
         </p>
         <div className="auth-center">
           <Link to="/login" className="auth-link">
-            Back to Login
+            {t("Back to Login")}
           </Link>
         </div>
       </AuthLayout>

@@ -1,4 +1,5 @@
 import "./data.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
 
@@ -25,6 +26,7 @@ interface StatusBadgeProps {
 }
 
 export default function StatusBadge({ status, tone }: StatusBadgeProps) {
+  const { t } = useTranslation();
   const resolved = tone ?? toneByStatus[status] ?? "neutral";
-  return <span className={`badge badge--${resolved}`}>{status}</span>;
+  return <span className={`badge badge--${resolved}`}>{t(status)}</span>;
 }

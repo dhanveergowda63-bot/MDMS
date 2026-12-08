@@ -21,6 +21,7 @@ import type { Zone } from "../../../shared/types/models";
 import { deleteZone, getZoneImpact, getZones, setZoneStatus } from "../services/zoneService";
 import { useZoneRevision } from "../services/zoneRefresh";
 import ZoneFormModal from "../components/ZoneFormModal";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const columns: Column<Zone>[] = [
   { key: "id", header: "Zone ID", sortable: true },
@@ -48,6 +49,7 @@ const statusOptions = [
 export default function ZoneManagementPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "name", direction: "asc" },
     filters: { status: "" },
@@ -88,7 +90,7 @@ export default function ZoneManagementPage() {
     try {
       await setZoneStatus([toggling.id], status);
       showToast(
-        `${toggling.name} is ${status === "Active" ? "active" : "deactivated"}.`,
+        t(status === "Active" ? "{name} is active." : "{name} is deactivated.", { name: toggling.name }),
         "success",
       );
       setToggling(null);
@@ -105,7 +107,7 @@ export default function ZoneManagementPage() {
     try {
       await deleteZone(deleting.id);
       if (zones.data?.data.length === 1 && table.page > 1) table.setPage(table.page - 1);
-      showToast(`Zone ${deleting.name} deleted.`, "success");
+      showToast(t("Zone {name} deleted.", { name: deleting.name }), "success");
       setDeleting(null);
     } catch (error) {
       showToast(errorMessage(error), "error");
@@ -116,11 +118,14 @@ export default function ZoneManagementPage() {
 
   const impactText = () => {
     if (!toggling) return "";
-    if (!deactivating) return `${toggling.name} will be marked active.`;
-    if (impact.loading || !impact.data)
-      return `${toggling.name} will be marked deactivated.`;
+    const name = toggling.name;
+    if (!deactivating) return t("{name} will be marked active.", { name });
+    if (impact.loading || !impact.data) return t("{name} will be marked deactivated.", { name });
     const { activeMeters, activeCustomers } = impact.data;
-    return `${toggling.name} will be marked deactivated. It has ${activeMeters} active meter(s) and ${activeCustomers} active customer(s); they keep their own status.`;
+    return t(
+      "{name} will be marked deactivated. It has {meters} active meter(s) and {customers} active customer(s); they keep their own status.",
+      { name, meters: activeMeters, customers: activeCustomers },
+    );
   };
 
   const openAdd = () => {
@@ -226,8 +231,14 @@ export default function ZoneManagementPage() {
         message={
           deleting
             ? deleting.totalMeters > 0 || deleting.totalUsers > 0
-              ? `${deleting.name} still has ${deleting.totalMeters} meter(s) and ${deleting.totalUsers} customer(s). Only an empty zone can be deleted.`
-              : `${deleting.name}, its settings and its zone admin account will be deleted. This cannot be undone.`
+              ? t("{name} still has {meters} meter(s) and {customers} customer(s). Only an empty zone can be deleted.", {
+                  name: deleting.name,
+                  meters: deleting.totalMeters,
+                  customers: deleting.totalUsers,
+                })
+              : t("{name}, its settings and its zone admin account will be deleted. This cannot be undone.", {
+                  name: deleting.name,
+                })
             : ""
         }
         confirmLabel="Delete"

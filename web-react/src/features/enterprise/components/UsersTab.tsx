@@ -14,6 +14,7 @@ import UserDetailsModal from "./UserDetailsModal";
 import CustomerFormModal from "../../zone/components/CustomerFormModal";
 import StatusChangeDialog from "../../zone/components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../../zone/components/StatusChangeDialog";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const statusOptions = [
   { value: "Active", label: "Active" },
@@ -27,6 +28,7 @@ interface UsersTabProps {
 }
 
 export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
+  const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "name", direction: "asc" },
     filters: { status: "" as UserStatus | "", zoneId: "" },
@@ -39,7 +41,7 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
   const [version, setVersion] = useState(0);
 
   const zoneName = (zoneId: string | null) =>
-    zoneId ? (zones.find((z) => z.id === zoneId)?.name ?? zoneId) : "All zones";
+    zoneId ? (zones.find((z) => z.id === zoneId)?.name ?? zoneId) : t("All zones");
 
   const params = {
     roles,
@@ -56,7 +58,7 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
     { key: "id", header: "ID", sortable: true, render: (u) => <strong>{u.id}</strong> },
     { key: "name", header: "Name", sortable: true },
     { key: "email", header: "Email", sortable: true },
-    { key: "role", header: "Role", sortable: true, render: (u) => roleLabels[u.role] },
+    { key: "role", header: "Role", sortable: true, render: (u) => t(roleLabels[u.role]) },
     { key: "zoneId", header: "Zone", sortable: true, render: (u) => zoneName(u.zoneId) },
     { key: "status", header: "Status", sortable: true, render: (u) => <StatusBadge status={u.status} /> },
   ];
@@ -111,13 +113,13 @@ export default function UsersTab({ roles, zones, caption }: UsersTabProps) {
             {checked.size > 0 && (
               <>
                 <Button onClick={() => setStatusTarget({ kind: "user", ids: [...checked], activate: true })}>
-                  Activate {checked.size}
+                  {t("Activate {count}", { count: checked.size })}
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => setStatusTarget({ kind: "user", ids: [...checked], activate: false })}
                 >
-                  Deactivate {checked.size}
+                  {t("Deactivate {count}", { count: checked.size })}
                 </Button>
               </>
             )}

@@ -10,6 +10,8 @@ import { errorMessage, formatDateTime } from "../../../shared/utils/format";
 import type { Alert, AlertSeverity, AlertStatus } from "../../../shared/types/models";
 import { useCurrentZone } from "../hooks/useCurrentZone";
 import { getZoneAlerts } from "../services/alertService";
+import { translate } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const severityOptions = [
   { value: "Critical", label: "Critical" },
@@ -24,7 +26,7 @@ const statusOptions = [
 
 const columns: Column<Alert>[] = [
   { key: "id", header: "Alert ID", sortable: true, render: (a) => <strong>{a.id}</strong> },
-  { key: "type", header: "Type", sortable: true },
+  { key: "type", header: "Type", sortable: true, render: (a) => translate(a.type) },
   {
     key: "meterId",
     header: "Meter",
@@ -43,6 +45,7 @@ const columns: Column<Alert>[] = [
 export default function Alerts() {
   const navigate = useNavigate();
   const { zoneId, zoneName } = useCurrentZone();
+  const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "createdAt", direction: "desc" },
     filters: { severity: "" as AlertSeverity | "", status: "" as AlertStatus | "" },
@@ -64,7 +67,7 @@ export default function Alerts() {
 
   return (
     <div className="page">
-      <PageHeader title="Alerts" subtitle={`Alerts raised by meters in zone ${zoneName}`} />
+      <PageHeader title="Alerts" subtitle={t("Alerts raised by meters in zone {zone}", { zone: zoneName })} />
       <DataTable
         columns={columns}
         rows={alerts.data?.data ?? []}

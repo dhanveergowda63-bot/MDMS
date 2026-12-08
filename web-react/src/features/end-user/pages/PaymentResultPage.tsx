@@ -13,11 +13,13 @@ import { errorMessage, formatAmount, formatDateTime } from "../../../shared/util
 import { getMyPayments } from "../services/paymentService";
 import "../components/endUser.css";
 import { downloadReceiptPdf } from "../utils/receiptPdf";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 export default function PaymentResultPage() {
   const { paymentId = "" } = useParams();
   const user = useCurrentUser();
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const payments = useApi((signal) => getMyPayments(signal), `myPayments:${paymentId}`);
   const [downloading, setDownloading] = useState(false);
 
@@ -32,7 +34,7 @@ export default function PaymentResultPage() {
           icon={<CircleAlert size={28} />}
           title="Payment not found"
           message={payments.error ? errorMessage(payments.error) : "This payment does not exist."}
-          action={<Link to="/user/bills" className="btn btn--md btn--secondary">Back to bills</Link>}
+          action={<Link to="/user/bills" className="btn btn--md btn--secondary">{t("Back to bills")}</Link>}
         />
       </div>
     );
@@ -53,7 +55,7 @@ export default function PaymentResultPage() {
 
   return (
     <div className="page">
-      <PageHeader title={ok ? "Payment successful" : "Payment failed"} subtitle={`Bill for ${payment.billLabel}`} />
+      <PageHeader title={ok ? "Payment successful" : "Payment failed"} subtitle={t("Bill for {month}", { month: payment.billLabel })} />
 
       <section className="card" role="status">
         {ok ? <CircleCheck size={40} aria-hidden="true" /> : <CircleX size={40} aria-hidden="true" />}
@@ -64,30 +66,30 @@ export default function PaymentResultPage() {
         {ok ? (
           <>
             <p>
-              Transaction ID <strong className="mono">{payment.transactionId}</strong>
+              {t("Transaction ID")} <strong className="mono">{payment.transactionId}</strong>
               <br />
-              {formatAmount(payment.amount)} · {payment.method} · {formatDateTime(payment.createdAt)}
+              {formatAmount(payment.amount)} · {t(payment.method)} · {formatDateTime(payment.createdAt)}
             </p>
             <div className="row">
               <Button icon={<Download size={16} />} onClick={handleReceipt} disabled={downloading}>
-                {downloading ? "Preparing…" : "Download receipt"}
+                {downloading ? t("Preparing…") : t("Download receipt")}
               </Button>
               <Link to="/user/bills" className="btn btn--md btn--primary">
-                Back to bills
+                {t("Back to bills")}
               </Link>
             </div>
           </>
         ) : (
           <>
             <p className="field__error" role="alert">
-              {payment.message ?? "The payment did not go through. No money was taken."}
+              {t(payment.message ?? "The payment did not go through. No money was taken.")}
             </p>
             <div className="row">
               <Link to={`/user/bills/${payment.billId}`} className="btn btn--md btn--ghost">
-                Back to bill
+                {t("Back to bill")}
               </Link>
               <Link to={`/user/bills/${payment.billId}/pay`} className="btn btn--md btn--primary">
-                Retry
+                {t("Retry")}
               </Link>
             </div>
           </>

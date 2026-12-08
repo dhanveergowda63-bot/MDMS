@@ -1,6 +1,7 @@
 import { getAll, getJson, getPage, sortFields, toSort } from "../../../services/api";
 import type { PagedResult } from "../../../services/api";
 import type { Paginated, SortState } from "../../../shared/types/api";
+import { formatMonth } from "../../../shared/utils/format";
 import type { Bill, BillDay, BillStatus } from "../types/endUser";
 
 export interface BillListQuery {
@@ -43,8 +44,7 @@ const BILL_SORTS = sortFields({
 });
 
 // "2026-11-01" -> "Nov 2026"
-export const monthLabel = (month: string) =>
-  new Date(`${month}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+export const monthLabel = formatMonth;
 
 const mapBill = (b: BillDto): Bill => ({
   id: String(b.id),

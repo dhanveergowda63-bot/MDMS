@@ -1,4 +1,5 @@
 import "./charts.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export type TimeRange = "day" | "week" | "month" | "year";
 
@@ -20,8 +21,9 @@ export default function TimeRangeToggle({
   onChange,
   options = ["day", "week", "month", "year"],
 }: TimeRangeToggleProps) {
+  const { t } = useTranslation();
   return (
-    <div className="range-toggle" role="group" aria-label="Time range">
+    <div className="range-toggle" role="group" aria-label={t("Time range")}>
       {options.map((range) => (
         <button
           key={range}
@@ -30,7 +32,7 @@ export default function TimeRangeToggle({
           aria-pressed={range === value}
           onClick={() => onChange(range)}
         >
-          {LABELS[range]}
+          {t(LABELS[range])}
         </button>
       ))}
     </div>

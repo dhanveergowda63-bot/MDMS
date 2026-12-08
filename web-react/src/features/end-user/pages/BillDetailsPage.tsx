@@ -16,8 +16,10 @@ import {
   formatCurrency,
   formatDate,
   formatKwh,
+  formatMonth,
   isNotFound,
 } from "../../../shared/utils/format";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { getBill, getBillDays } from "../services/billService";
 import { getCustomer } from "../services/meterService";
 import "../components/endUser.css";
@@ -28,7 +30,7 @@ const columns: Column<BillDay>[] = [
   { key: "date", header: "Date", render: (d) => formatDate(d.date) },
   { key: "readingKwh", header: "Meter reading", align: "right", render: (d) => formatKwh(d.readingKwh, 2) },
   { key: "consumptionKwh", header: "Consumption", align: "right", render: (d) => formatKwh(d.consumptionKwh, 2) },
-  { key: "cost", header: "Cost", align: "right", render: (d) => `₹${d.cost.toFixed(2)}` },
+  { key: "cost", header: "Cost", align: "right", render: (d) => formatAmount(d.cost) },
 ];
 
 export default function BillDetailsPage() {
@@ -47,6 +49,7 @@ export default function BillDetailsPage() {
   );
 
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [downloading, setDownloading] = useState(false);
 
   const handleDownload = async () => {
@@ -64,7 +67,7 @@ export default function BillDetailsPage() {
 
   const backLink = (
     <Link to="/user/bills" className="btn btn--md btn--ghost back-link no-print">
-      <ArrowLeft size={16} /> Back to bills
+      <ArrowLeft size={16} /> {t("Back to bills")}
     </Link>
   );
 
@@ -76,7 +79,9 @@ export default function BillDetailsPage() {
           tone="error"
           icon={<CircleAlert size={28} />}
           title={isNotFound(bill.error) ? "Bill not found" : "Could not load this bill"}
-          message={isNotFound(bill.error) ? `There is no bill with the id ${billId}.` : errorMessage(bill.error)}
+          message={
+            isNotFound(bill.error) ? t("There is no bill with the id {id}.", { id: billId }) : errorMessage(bill.error)
+          }
         />
       </div>
     );
@@ -85,14 +90,15 @@ export default function BillDetailsPage() {
   const b = bill.data;
   const loading = bill.loading;
   const unpaid = b && b.status !== "Paid";
+  const month = b ? formatMonth(b.month) : "";
 
   return (
     <div className="page">
       {backLink}
 
       <PageHeader
-        title={b ? `Bill for ${b.label}` : "Bill details"}
-        subtitle={b && `Bill ${b.id} · generated on ${formatDate(b.generatedOn)}`}
+        title={b ? t("Bill for {month}", { month }) : "Bill details"}
+        subtitle={b && t("Bill {id} · generated on {date}", { id: b.id, date: formatDate(b.generatedOn) })}
         actions={
           <>
             <Button
@@ -100,7 +106,7 @@ export default function BillDetailsPage() {
               onClick={handleDownload}
               disabled={loading || days.loading || !days.data || downloading}
             >
-              {downloading ? "Preparing…" : "Download PDF"}
+              {downloading ? t("Preparing…") : t("Download PDF")}
             </Button>
 
             <Button icon={<Printer size={16} />} onClick={() => window.print()} disabled={loading}>
@@ -108,7 +114,7 @@ export default function BillDetailsPage() {
             </Button>
             {unpaid && (
               <Link to={`/user/bills/${billId}/pay`} className="btn btn--md btn--primary">
-                <Wallet size={16} /> Pay {formatAmount(b?.amountDue)}
+                <Wallet size={16} /> {t("Pay {amount}", { amount: formatAmount(b?.amountDue) })}
               </Link>
             )}
           </>
@@ -116,20 +122,20 @@ export default function BillDetailsPage() {
       />
 
       <div className="grid grid--stats">
-        <StatCard label="Billing month" icon={<Receipt size={18} />} loading={loading} value={b?.label} />
+        <StatCard label="Billing month" icon={<Receipt size={18} />} loading={loading} value={month} />
         <StatCard
           label="Total amount"
           icon={<Wallet size={18} />}
           loading={loading}
           value={formatCurrency(b?.amount)}
-          hint={b && `${formatKwh(b.unitsKwh)} used`}
+          hint={b && t("{units} used", { units: formatKwh(b.unitsKwh) })}
         />
         <StatCard
           label="Due date"
           icon={<CalendarClock size={18} />}
           loading={loading}
           value={formatDate(b?.dueDate)}
-          hint={b?.paidOn && `Paid on ${formatDate(b.paidOn)}`}
+          hint={b?.paidOn && t("Paid on {date}", { date: formatDate(b.paidOn) })}
         />
         <StatCard
           label="Status"
@@ -184,7 +190,7 @@ export default function BillDetailsPage() {
       )}
 
       <DataTable
-        caption={b ? `Daily readings for ${b.label}` : "Daily readings"}
+        caption={b ? t("Daily readings for {month}", { month }) : "Daily readings"}
         columns={columns}
         rows={days.data ?? []}
         rowKey={(d) => d.id}

@@ -4,6 +4,7 @@ import type { Column, DataTableProps } from "../data/DataTable";
 import StatusBadge from "../data/StatusBadge";
 import type { Meter } from "../../types/models";
 import { formatDateTime, formatKwh } from "../../utils/format";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface MeterTableProps extends Omit<DataTableProps<Meter>, "columns" | "rowKey"> {
   // Enterprise shows the zone column; a zone admin sees one zone only.
@@ -14,6 +15,7 @@ interface MeterTableProps extends Omit<DataTableProps<Meter>, "columns" | "rowKe
 
 // One meter table for the zone and enterprise Meter Management pages.
 export default function MeterTable({ showZone = false, meterLink, ...tableProps }: MeterTableProps) {
+  const { t } = useTranslation();
   const columns: Column<Meter>[] = [
     {
       key: "id",
@@ -30,7 +32,7 @@ export default function MeterTable({ showZone = false, meterLink, ...tableProps 
     },
     { key: "ownerName", header: "Owner", sortable: true },
     ...(showZone ? [{ key: "zoneName", header: "Zone", sortable: true }] : []),
-    { key: "tariffCategory", header: "Tariff", sortable: true },
+    { key: "tariffCategory", header: "Tariff", sortable: true, render: (m) => t(m.tariffCategory) },
     {
       key: "status",
       header: "Status",
@@ -43,7 +45,7 @@ export default function MeterTable({ showZone = false, meterLink, ...tableProps 
       sortable: true,
       render: (m) =>
         m.lastReadingKwh === null ? (
-          <span className="muted">No readings</span>
+          <span className="muted">{t("No readings")}</span>
         ) : (
           <span className="mono">
             {formatKwh(m.lastReadingKwh)}

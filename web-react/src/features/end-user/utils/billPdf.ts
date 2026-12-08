@@ -1,10 +1,10 @@
 import type { User } from "../../../shared/types/models";
-import { formatDate } from "../../../shared/utils/format";
+import { formatFileDate as formatDate, formatFileMonth, formatPdfAmount } from "../../../shared/utils/format";
 import type { Bill, BillDay } from "../types/endUser";
 
 
-export const rupees = (value: number) =>
-  `Rs. ${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Kept for receiptPdf; the currency follows the Enterprise settings.
+export const rupees = formatPdfAmount;
 const kwh = (value: number) => `${value.toFixed(2)} kWh`;
 
 
@@ -23,7 +23,7 @@ export async function downloadBillPdf(bill: Bill, days: BillDay[], customer?: Us
   doc.setFontSize(18);
   doc.text("MDMS", left, 18);
   doc.setFontSize(12);
-  doc.text(`Electricity bill for ${bill.label}`, left, 26);
+  doc.text(`Electricity bill for ${formatFileMonth(bill.month)}`, left, 26);
 
   // Summary: two columns of label and value
   doc.setFont("helvetica", "normal");

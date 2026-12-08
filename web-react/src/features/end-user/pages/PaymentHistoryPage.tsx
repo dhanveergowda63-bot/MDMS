@@ -10,14 +10,16 @@ import PageHeader from "../../../shared/components/ui/PageHeader";
 import { useCurrentUser } from "../../../shared/auth/auth-context";
 import { useApi } from "../../../shared/hooks/useApi";
 import { errorMessage, formatAmount, formatDateTime } from "../../../shared/utils/format";
-import { getMyPayments } from "../services/paymentService";
+import { PAYMENT_METHODS, getMyPayments } from "../services/paymentService";
 import "../components/endUser.css";
 import type { Payment } from "../types/endUser";
 import { downloadReceiptPdf } from "../utils/receiptPdf";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 export default function PaymentHistoryPage() {
   const user = useCurrentUser();
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const payments = useApi((signal) => getMyPayments(signal), "myPayments");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -36,7 +38,11 @@ export default function PaymentHistoryPage() {
     { key: "createdAt", header: "Date", render: (p) => formatDateTime(p.createdAt) },
     { key: "billLabel", header: "Bill month" },
     { key: "amount", header: "Amount", align: "right", render: (p) => formatAmount(p.amount) },
-    { key: "method", header: "Method" },
+    {
+      key: "method",
+      header: "Method",
+      render: (p) => t(PAYMENT_METHODS.find((m) => m.value === p.method)?.label ?? p.method),
+    },
     { key: "status", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
     { key: "transactionId", header: "Transaction ID", render: (p) => <span className="mono">{p.transactionId ?? "—"}</span> },
     {
@@ -49,9 +55,9 @@ export default function PaymentHistoryPage() {
             icon={<Download size={14} />}
             onClick={() => handleReceipt(p)}
             disabled={downloadingId === p.id}
-            aria-label={`Download receipt for ${p.billLabel}`}
+            aria-label={t("Download receipt for {month}", { month: p.billLabel })}
           >
-            {downloadingId === p.id ? "Preparing…" : "Receipt"}
+            {downloadingId === p.id ? t("Preparing…") : t("Receipt")}
           </Button>
         ) : null,
     },
@@ -60,7 +66,7 @@ export default function PaymentHistoryPage() {
   return (
     <div className="page">
       <Link to="/user/bills" className="btn btn--md btn--ghost back-link">
-        <ArrowLeft size={16} /> Back to bills
+        <ArrowLeft size={16} /> {t("Back to bills")}
       </Link>
       <PageHeader title="Payment history" subtitle="Every payment attempt, newest first." />
       <DataTable

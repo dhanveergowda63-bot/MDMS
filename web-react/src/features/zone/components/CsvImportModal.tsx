@@ -16,6 +16,7 @@ import {
   checkMeterImport,
 } from "../utils/csvImport";
 import type { ImportKind, ImportRow, ParsedImport } from "../utils/csvImport";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./csvImport.css";
 
 interface CsvImportModalProps {
@@ -36,6 +37,8 @@ const LABEL: Record<ImportKind, string> = { meters: "meters", customers: "custom
 // Upload a CSV, preview every row with its errors, then import the valid rows after confirmation.
 export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImported }: CsvImportModalProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
+  const what = t(LABEL[kind]);
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState<ParsedImport<Record<string, string>> | null>(null);
   const [results, setResults] = useState<Results>({});
@@ -106,7 +109,9 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
     if (saved > 0) onImported();
     const failed = valid.length - saved;
     showToast(
-      failed === 0 ? `Imported ${saved} ${LABEL[kind]}.` : `Imported ${saved} ${LABEL[kind]}, ${failed} failed. See the table.`,
+      failed === 0
+        ? t("Imported {count} {what}.", { count: saved, what })
+        : t("Imported {count} {what}, {failed} failed. See the table.", { count: saved, what, failed }),
       failed === 0 ? "success" : "error",
     );
   };
@@ -118,18 +123,18 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
       return (
         <ul className="csv-import__errors">
           {row.errors.map((e) => (
-            <li key={e}>{e}</li>
+            <li key={e}>{t(e)}</li>
           ))}
         </ul>
       );
-    if (server === null) return <span className="csv-import__ok">Imported</span>;
+    if (server === null) return <span className="csv-import__ok">{t("Imported")}</span>;
     if (typeof server === "string")
       return (
         <ul className="csv-import__errors">
-          <li>{server}</li>
+          <li>{t(server)}</li>
         </ul>
       );
-    return <span className="csv-import__ok">Ready</span>;
+    return <span className="csv-import__ok">{t("Ready")}</span>;
   };
 
   return (
@@ -137,7 +142,7 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
       open
       size="lg"
       onClose={importing ? () => {} : onClose}
-      title={`Import ${LABEL[kind]} (CSV)`}
+      title={t("Import {what} (CSV)", { what })}
       footer={
         <>
           <Button onClick={onClose} disabled={importing}>
@@ -145,15 +150,19 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
           </Button>
           {!done && (
             <Button variant="primary" onClick={runImport} disabled={importing || valid.length === 0 || !!parsed?.fileErrors.length}>
-              {importing ? "Importing…" : `Import ${valid.length} ${LABEL[kind]}`}
+              {importing ? "Importing…" : t("Import {count} {what}", { count: valid.length, what })}
             </Button>
           )}
         </>
       }
     >
       <p className="csv-import__intro">
-        Add {LABEL[kind]} to zone {zoneName} from a CSV file. Columns: {columns.join(", ")}.
-        {kind === "customers" && " Each new customer gets an email with their login details."}
+        {t("Add {what} to zone {zone} from a CSV file. Columns: {columns}.", {
+          what,
+          zone: zoneName,
+          columns: columns.join(", "),
+        })}
+        {kind === "customers" && ` ${t("Each new customer gets an email with their login details.")}`}
       </p>
 
       <div className="csv-import__file">
@@ -167,11 +176,12 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
       {parsed && (
         <>
           {parsed.fileErrors.length > 0 ? (
-            <div className="csv-import__file-errors">{parsed.fileErrors.join(" ")}</div>
+            <div className="csv-import__file-errors">{parsed.fileErrors.map((e) => t(e)).join(" ")}</div>
           ) : (
             <p className="csv-import__summary">
-              {fileName}: {parsed.rows.length} rows, <strong>{valid.length} ready</strong>
-              {invalid > 0 && `, ${invalid} with errors (they are skipped)`}.
+              {fileName}: {t("{count} rows", { count: parsed.rows.length })},{" "}
+              <strong>{t("{count} ready", { count: valid.length })}</strong>
+              {invalid > 0 && `, ${t("{count} with errors (they are skipped)", { count: invalid })}`}.
             </p>
           )}
 
@@ -180,11 +190,11 @@ export default function CsvImportModal({ kind, zoneId, zoneName, onClose, onImpo
               <table>
                 <thead>
                   <tr>
-                    <th>Line</th>
+                    <th>{t("Line")}</th>
                     {columns.map((c) => (
                       <th key={c}>{c}</th>
                     ))}
-                    <th>Status</th>
+                    <th>{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>

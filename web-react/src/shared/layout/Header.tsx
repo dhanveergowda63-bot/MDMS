@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "../theme/theme-context";
@@ -7,14 +6,8 @@ import { alertsPath, menuConfig, roleLabels } from "./menuConfig";
 import type { AppRole } from "./menuConfig";
 import ProfileMenu from "./ProfileMenu";
 import NotificationBell from "./NotificationBell";
-
-
-
-const languages = [
-  { value: "en", label: "EN" },
-  { value: "hi", label: "हिन्दी" },
-  { value: "kn", label: "ಕನ್ನಡ" },
-];
+import { LANGUAGES, isLanguage } from "../i18n/i18n";
+import { useTranslation } from "../i18n/useTranslation";
 
 interface HeaderProps {
   role: AppRole;
@@ -24,9 +17,9 @@ interface HeaderProps {
 export default function Header({ role, onMenuClick }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const account = useCurrentUser();
-  // Screen only: translations come in a later phase.
-  const [language, setLanguage] = useState("en");
-  const nextTheme = theme === "dark" ? "light" : "dark";
+  // The chosen language is kept in localStorage and applies to every page (shared/i18n).
+  const { t, language, setLanguage } = useTranslation();
+  const themeLabel = theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme");
 
   return (
     <header className="app-header">
@@ -34,13 +27,13 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
         type="button"
         className="icon-btn"
         onClick={onMenuClick}
-        aria-label="Toggle navigation"
+        aria-label={t("Toggle navigation")}
       >
         <Menu size={20} />
       </button>
       <div className="app-header__identity">
         <Link to={menuConfig[role][0].to} className="app-header__brand">MDMS</Link>
-        <span className="app-header__role">{roleLabels[role]}</span>
+        <span className="app-header__role">{t(roleLabels[role])}</span>
       </div>
 
       <div className="app-header__right">
@@ -49,29 +42,29 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
           type="button"
           className="icon-btn"
           onClick={toggleTheme}
-          aria-label={`Switch to ${nextTheme} theme`}
-          title={`Switch to ${nextTheme} theme`}
+          aria-label={themeLabel}
+          title={themeLabel}
         >
           {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
         </button>
         <label className="sr-only" htmlFor="language-select">
-          Language
+          {t("Language")}
         </label>
         <select
           id="language-select"
           className="app-header__language"
           value={language}
-          onChange={(e) => setLanguage(e.target.value)}
+          onChange={(e) => isLanguage(e.target.value) && setLanguage(e.target.value)}
         >
-          {languages.map((l) => (
-            <option key={l.value} value={l.value}>
+          {LANGUAGES.map((l) => (
+            <option key={l.value} value={l.value} lang={l.value}>
               {l.label}
             </option>
           ))}
         </select>
         <ProfileMenu
           account={account}
-          roleLabel={roleLabels[role]}
+          roleLabel={t(roleLabels[role])}
         />
       </div>
     </header>

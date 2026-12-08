@@ -8,7 +8,9 @@ import PageHeader from "../../../shared/components/ui/PageHeader";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useTableState } from "../../../shared/hooks/useTableState";
 import { useCurrentUser } from "../../../shared/auth/auth-context";
-import { errorMessage, formatCurrency, formatDate, formatKwh } from "../../../shared/utils/format";
+import { errorMessage, formatCurrency, formatDate, formatKwh, formatMonth } from "../../../shared/utils/format";
+import { translate as t } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { getBills } from "../services/billService";
 import type { Bill, BillStatus } from "../types/endUser";
 
@@ -20,7 +22,7 @@ const statusOptions = [
 
 // The column `key` is also the field the server sorts by.
 const columns: Column<Bill>[] = [
-  { key: "month", header: "Month", sortable: true, render: (b) => <strong>{b.label}</strong> },
+  { key: "month", header: "Month", sortable: true, render: (b) => <strong>{formatMonth(b.month)}</strong> },
   { key: "unitsKwh", header: "Units", sortable: true, align: "right", render: (b) => formatKwh(b.unitsKwh) },
   { key: "amount", header: "Amount", sortable: true, align: "right", render: (b) => formatCurrency(b.amount) },
   { key: "dueDate", header: "Due date", sortable: true, render: (b) => formatDate(b.dueDate) },
@@ -32,12 +34,12 @@ const columns: Column<Bill>[] = [
     // Both open Bill details, where "Pay now" lives
     render: (b) => (
       <div className="row">
-        <Link to={`/user/bills/${b.id}/pay`} className="btn btn--sm btn--secondary">
-          View
+        <Link to={`/user/bills/${b.id}`} className="btn btn--sm btn--secondary">
+          {t("View")}
         </Link>
         {b.status !== "Paid" && (
           <Link to={`/user/bills/${b.id}/pay`} className="btn btn--sm btn--primary">
-            Pay
+            {t("Pay")}
           </Link>
         )}
       </div>
@@ -47,6 +49,7 @@ const columns: Column<Bill>[] = [
 
 export default function BillsPage() {
   const customerId = useCurrentUser().id; // the logged-in customer
+  useTranslation(); // re-render on a language change
   const table = useTableState({
     sort: { field: "month", direction: "desc" }, // latest first
     filters: { status: "" as BillStatus | "" },
@@ -71,7 +74,7 @@ export default function BillsPage() {
         subtitle="Your full billing history since you joined."
         actions={
           <Link to="/user/payments" className="btn btn--md btn--secondary">
-            <History size={16} /> Payment history
+            <History size={16} /> {t("Payment history")}
           </Link>
         }
       />
@@ -103,12 +106,14 @@ export default function BillsPage() {
         }}
         emptyTitle="No bills"
         emptyMessage={
-          table.filters.status ? `You have no ${table.filters.status.toLowerCase()} bills.` : "You have no bills yet."
+          table.filters.status
+            ? t("You have no {status} bills.", { status: t(table.filters.status).toLowerCase() })
+            : "You have no bills yet."
         }
       />
 
       <p className="row muted">
-        <Info size={16} aria-hidden="true" /> All bills are generated on the 1st of every month.
+        <Info size={16} aria-hidden="true" /> {t("All bills are generated on the 1st of every month.")}
       </p>
     </div>
   );

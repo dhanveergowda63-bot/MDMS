@@ -20,6 +20,8 @@ import MeterFormModal from "../../zone/components/MeterFormModal";
 import StatusChangeDialog from "../../zone/components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../../zone/components/StatusChangeDialog";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 const CHART_DAYS = 30;
 
 const statusOptions = [
@@ -30,6 +32,7 @@ const statusOptions = [
 
 export default function MeterManagementPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "id", direction: "asc" },
     filters: { status: "" as MeterStatus | "", zoneId: "" },
@@ -71,7 +74,7 @@ export default function MeterManagementPage() {
 
       <ChartCard
         title="Consumption by zone"
-        subtitle={`Total kWh, last ${CHART_DAYS} days`}
+        subtitle={t("Total kWh, last {days} days", { days: CHART_DAYS })}
         height="clamp(220px, 30dvh, 280px)"
         loading={consumption.loading}
         error={consumption.error ? errorMessage(consumption.error) : undefined}
@@ -119,13 +122,13 @@ export default function MeterManagementPage() {
             {selected.size > 0 && (
               <>
                 <Button onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: true })}>
-                  Activate {selected.size}
+                  {t("Activate {count}", { count: selected.size })}
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: false })}
                 >
-                  Deactivate {selected.size}
+                  {t("Deactivate {count}", { count: selected.size })}
                 </Button>
               </>
             )}
