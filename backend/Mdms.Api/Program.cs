@@ -38,9 +38,13 @@ builder.Services.AddScoped<AlertQueries>();
 builder.Services.AddOptions<HighConsumptionOptions>()
     .BindConfiguration(HighConsumptionOptions.SectionName)
     .ValidateDataAnnotations()
+    .Validate(settings => settings.LowConsumptionBoundaryGapSeconds <= settings.LowConsumptionMaxGapSeconds,
+        "Set the low-consumption boundary gap at or below the maximum gap.")
     .ValidateOnStart();
 builder.Services.AddSingleton<HighConsumptionWorkQueue>();
+builder.Services.AddScoped<AutomaticAlertWriter>();
 builder.Services.AddScoped<HighConsumptionEvaluator>();
+builder.Services.AddScoped<ScheduledAlertEvaluator>();
 builder.Services.AddHostedService<HighConsumptionWorker>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();

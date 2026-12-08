@@ -22,6 +22,8 @@ internal sealed class MeterConfiguration : IEntityTypeConfiguration<Meter>
 
         b.ToTable(t =>
         {
+            // The trigger owns activated_at. Scheduled alerts read it after checking the migration.
+            t.HasTrigger("trg_meters_record_activation");
             t.HasCheckConstraint("ck_meters_status", Sql.In("status", MeterStatus.All));
             t.HasCheckConstraint("ck_meters_tariff", Sql.In("tariff_category", TariffCategory.All));
             t.HasCheckConstraint("ck_meters_latitude", "latitude BETWEEN -90 AND 90");

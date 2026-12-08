@@ -387,6 +387,8 @@ namespace Mdms.Data.Migrations
 
                     b.ToTable("meters", null, t =>
                         {
+                            t.HasTrigger("trg_meters_record_activation");
+
                             t.HasCheckConstraint("ck_meters_coordinates", "(latitude IS NULL) = (longitude IS NULL)");
 
                             t.HasCheckConstraint("ck_meters_latitude", "latitude BETWEEN -90 AND 90");

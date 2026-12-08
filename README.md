@@ -340,10 +340,44 @@ The worker waits for migration `20261207141112_AddAutomaticAlertPersistence` to 
 
 ---
 
+## Scheduled low-consumption and inactivity alerts
+
+The existing alert worker runs one bounded page of active meters per interval. It uses a single UTC clock value per sweep and fresh database scopes for each rule batch. Pages advance by meter ID and return to the start after the last page. Failed evaluations can retry on a later pass. Low consumption revisits the latest completed IST days that have passed the grace period, using `AlertEvaluation__RecoveryLookbackDays` for the number of days. Outages or slow sweeps can leave missed days outside that window. Inactivity checks the current episode each time the scan reaches the meter.
+
+### Low consumption
+
+An active meter qualifies for an `Info`, `Open` alert when its stored `ConsumptionKwh` sum is strictly below its zone's low-consumption threshold. The sum uses the half-open interval from IST midnight to the next IST midnight, converted to UTC. The current day and a day in the completion grace period are ineligible. A meter with a known activation after the start of the day is also ineligible.
+
+The proposed coverage policy requires at least two readings inside the day, a predecessor before the start, and a successor at or after the end that is already available at evaluation time. Each interval spanning midnight must fit the boundary tolerance. Each adjacent interval inside the day must fit the maximum gap. Missing days, standalone baselines, legacy once-daily readings, and gaps that exceed these limits are skipped. The successor provides coverage evidence. Its energy contribution belongs to the following day under the existing reading timestamp convention.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `AlertEvaluation__LowConsumptionGraceMinutes` | `10` | Wait following IST midnight, range 0–1,440 minutes |
+| `AlertEvaluation__LowConsumptionBoundaryGapSeconds` | `60` | Maximum interval spanning either midnight, range 1–3,600 seconds |
+| `AlertEvaluation__LowConsumptionMaxGapSeconds` | `120` | Maximum adjacent in-day interval, range 1–21,600 seconds |
+
+The boundary limit must be at or below the in-day limit. Review these defaults with the team before enabling the rule in a shared environment. The limits describe acceptable evidence for the daily total, since the system has no configured reporting cadence per meter.
+
+### Inactivity and activation tracking
+
+An active meter qualifies for a `Warning`, `Open` alert when the elapsed time reaches its zone's inactivity threshold in hours. The reference is the later of the latest persisted reading and activation, or whichever is available. A new active meter receives the full threshold from activation. Legacy active meters with neither a reading nor recorded activation are skipped until a reliable monitoring reference exists.
+
+Migration `20261207144839_AddMeterActivationTracking` adds nullable `meters.activated_at` and a PostgreSQL trigger. The trigger records the UTC instant of an active insert or a transition from a different status to Active. It covers manual creation, CSV import, activation, and reactivation. Repeating Active on an already active meter leaves the timestamp intact. The migration leaves all existing timestamps null. Meter CRUD continues to work while the migration is pending because only the schema-gated scheduled evaluator reads the new column.
+
+Low-consumption occurrence keys identify a meter and its IST day. Inactivity keys identify a meter and its latest reading ID or activation instant, depending on the reference used. A new reading or activation can establish a different episode. The shared writer locks qualifying meters, uses the D2.2 partial unique index, and commits each alert with its occurrence audit row. Keep those rows for replay protection after resolution and restart. Alert recovery does not alter existing alert statuses. Committed alert IDs are available for future notification delivery.
+
+### Verify scheduled rules in isolation
+
+Keep `AlertEvaluation__Enabled=false` by default. High consumption requires D2.2, and the two scheduled rules require both D2.2 and activation tracking. Use an approved isolated database where both migrations have already been applied. Only Alex applies shared migrations. Confirm the target database before enabling the worker in that environment.
+
+Use approved test fixtures with the actual zone thresholds. For low consumption, cover both IST midnights at the configured cadence and compare a completed zero-use day, a day equal to threshold, and a day with a midnight gap. For inactivity, compare an active meter just below its configured threshold with one exactly at it, a reactivated meter with older readings, and a never-read legacy meter without activation. Inspect alerts using the authorized GET API. Use isolated PostgreSQL fixtures to verify trigger behavior, concurrent uniqueness, resolved-occurrence replay, and a later episode. Live database verification for these cases is pending.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 automation is in progress.** The simulator can submit readings and high daily consumption evaluation is available behind its configuration switch. Other alert rules, notification delivery, live polling and billing calculation are later tasks.
+- **Phase 3 automation is in progress.** The simulator can submit readings, and high consumption, low consumption and inactivity evaluation are available behind the configuration switch. Abnormal reading classification, notification delivery, live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.

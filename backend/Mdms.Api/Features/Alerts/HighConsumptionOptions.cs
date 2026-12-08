@@ -15,6 +15,15 @@ public sealed class HighConsumptionOptions
 
     [Range(1, 500)]
     public int BatchSize { get; init; } = 100;
+
+    [Range(0, 1440)]
+    public int LowConsumptionGraceMinutes { get; init; } = 10;
+
+    [Range(1, 3600)]
+    public int LowConsumptionBoundaryGapSeconds { get; init; } = 60;
+
+    [Range(1, 21600)]
+    public int LowConsumptionMaxGapSeconds { get; init; } = 120;
 }
 
 internal readonly record struct MeterAlertDay(int MeterId, DateOnly IstDate)

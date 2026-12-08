@@ -12,9 +12,14 @@ internal sealed class HighConsumptionWorker(
     ILogger<HighConsumptionWorker> logger) : BackgroundService
 {
     private const string RequiredMigration = "20261207141112_AddAutomaticAlertPersistence";
+    private const string ActivationMigration = "20261207144839_AddMeterActivationTracking";
+    private bool scheduledSchemaReady;
     private int recoveryCursor;
+    private int scheduledCursor;
     private DateTimeOffset nextFailureLogAt;
     private DateTimeOffset nextSettingsLogAt;
+    private DateTimeOffset nextScheduledSettingsLogAt;
+    private DateTimeOffset nextLegacyLogAt;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,7 +32,7 @@ internal sealed class HighConsumptionWorker(
             while (!await IsSchemaReadyAsync(stoppingToken))
                 await Task.Delay(interval, clock, stoppingToken);
 
-            await RecoverAsync(settings, stoppingToken);
+            await SweepAsync(settings, stoppingToken);
             using var timer = new PeriodicTimer(interval, clock);
             var nextSweep = timer.WaitForNextTickAsync(stoppingToken).AsTask();
             var nextBatch = work.WaitAsync(stoppingToken).AsTask();
@@ -43,7 +48,8 @@ internal sealed class HighConsumptionWorker(
                 if (nextSweep.IsCompleted)
                 {
                     if (!await nextSweep) return;
-                    await RecoverAsync(settings, stoppingToken);
+                    if (!scheduledSchemaReady) await IsSchemaReadyAsync(stoppingToken);
+                    await SweepAsync(settings, stoppingToken);
                     nextSweep = timer.WaitForNextTickAsync(stoppingToken).AsTask();
                 }
             }
@@ -61,7 +67,13 @@ internal sealed class HighConsumptionWorker(
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
             var migrations = await db.Database.GetAppliedMigrationsAsync(ct);
-            if (migrations.Contains(RequiredMigration, StringComparer.Ordinal)) return true;
+            if (migrations.Contains(RequiredMigration, StringComparer.Ordinal))
+            {
+                scheduledSchemaReady = migrations.Contains(ActivationMigration, StringComparer.Ordinal);
+                if (!scheduledSchemaReady && ShouldLogFailure())
+                    logger.LogWarning("Low-consumption and inactivity evaluation are waiting for migration {Migration}.", ActivationMigration);
+                return true;
+            }
 
             if (ShouldLogFailure())
                 logger.LogWarning("High-consumption evaluation is waiting for migration {Migration}.", RequiredMigration);
@@ -73,7 +85,14 @@ internal sealed class HighConsumptionWorker(
         return false;
     }
 
-    private async Task RecoverAsync(HighConsumptionOptions settings, CancellationToken ct)
+    private async Task SweepAsync(HighConsumptionOptions settings, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        await RecoverAsync(settings, now, ct);
+        if (scheduledSchemaReady) await RunScheduledPageAsync(settings, now, ct);
+    }
+
+    private async Task RecoverAsync(HighConsumptionOptions settings, DateTimeOffset now, CancellationToken ct)
     {
         long dropped = work.TakeDroppedCount();
         if (dropped > 0)
@@ -81,7 +100,7 @@ internal sealed class HighConsumptionWorker(
 
         try
         {
-            var today = MeterAlertDay.DateInIst(clock.GetUtcNow());
+            var today = MeterAlertDay.DateInIst(now);
             int firstDay = Math.Max(0, today.DayNumber - settings.RecoveryLookbackDays + 1);
             var dates = Enumerable.Range(firstDay, today.DayNumber - firstDay + 1)
                 .Select(DateOnly.FromDayNumber).ToArray();
@@ -100,6 +119,64 @@ internal sealed class HighConsumptionWorker(
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             if (ShouldLogFailure()) logger.LogError(error, "High-consumption recovery page failed.");
+        }
+    }
+
+    private async Task RunScheduledPageAsync(HighConsumptionOptions settings, DateTimeOffset now, CancellationToken ct)
+    {
+        try
+        {
+            var days = ScheduledAlertEvaluator.CompletedDays(now, settings);
+            int limit = Math.Max(1, settings.BatchSize / Math.Max(1, days.Length));
+            int[] meterIds;
+            await using (var scope = scopes.CreateAsyncScope())
+            {
+                var evaluator = scope.ServiceProvider.GetRequiredService<ScheduledAlertEvaluator>();
+                meterIds = await evaluator.FindActiveMetersAsync(scheduledCursor, limit, ct);
+            }
+            scheduledCursor = meterIds.Length == limit ? meterIds[^1] : 0;
+            if (meterIds.Length == 0) return;
+
+            await EvaluateScheduledAsync("Inactivity", (evaluator, token) => evaluator.EvaluateInactiveAsync(meterIds, now, token), ct);
+            foreach (var batch in meterIds.SelectMany(id => days.Select(day => new MeterAlertDay(id, day))).Chunk(settings.BatchSize))
+            {
+                await EvaluateScheduledAsync("Low consumption", (evaluator, token) => evaluator.EvaluateLowAsync(batch, now, token), ct);
+            }
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            if (ShouldLogFailure()) logger.LogError(error, "Scheduled alert recovery page failed.");
+        }
+    }
+
+    private async Task EvaluateScheduledAsync(string rule, Func<ScheduledAlertEvaluator, CancellationToken, Task<EvaluationResult>> evaluate,
+        CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var evaluator = scope.ServiceProvider.GetRequiredService<ScheduledAlertEvaluator>();
+            var result = await evaluate(evaluator, ct);
+            var now = clock.GetUtcNow();
+            if (result.InvalidSettingMeterCount > 0 && now >= nextScheduledSettingsLogAt)
+            {
+                nextScheduledSettingsLogAt = now.AddMinutes(1);
+                logger.LogWarning("{Rule}: skipped {Count} meters with missing or invalid zone thresholds.",
+                    rule, result.InvalidSettingMeterCount);
+            }
+            if (result.MissingMonitoringStartCount > 0 && now >= nextLegacyLogAt)
+            {
+                nextLegacyLogAt = now.AddMinutes(1);
+                logger.LogWarning("Skipped inactivity evaluation for {Count} legacy meters without a reading or activation timestamp.",
+                    result.MissingMonitoringStartCount);
+            }
+            // D2.6 can use these committed alert IDs.
+            if (result.AlertIds.Count > 0)
+                logger.LogInformation("{Rule}: created {Count} alerts.", rule, result.AlertIds.Count);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            if (ShouldLogFailure()) logger.LogError(error, "{Rule} evaluation failed.", rule);
         }
     }
 
