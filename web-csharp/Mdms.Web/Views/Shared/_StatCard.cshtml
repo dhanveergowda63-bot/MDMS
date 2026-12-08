@@ -2,7 +2,16 @@
 <section class="stat-card stat-card--@Model.Tone">
     <p class="stat-card__label">@Model.Label</p>
     <span class="stat-card__icon" aria-hidden="true">@Icons.Svg(Model.Icon)</span>
-    <p class="stat-card__value">@Model.Value</p>
+    <p class="stat-card__value">
+        @if (Model.Link is { } link)
+        {
+            <a class="link" href="@link" aria-label="@Model.Label: @Model.Value. View alerts">@Model.Value</a>
+        }
+        else
+        {
+            @Model.Value
+        }
+    </p>
     @if (!string.IsNullOrEmpty(Model.Hint))
     {
         <p class="stat-card__hint">@Model.Hint</p>

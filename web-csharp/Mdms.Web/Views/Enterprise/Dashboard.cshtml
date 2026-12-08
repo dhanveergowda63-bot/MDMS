@@ -12,8 +12,8 @@
 
     <section class="card">
         <div class="card__head">
-            <h2 class="card__title">Recent critical alerts</h2>
-            <a class="link" href="/enterprise/alerts?severity=Critical">View all</a>
+            <h2 class="card__title">Recent unresolved critical alerts</h2>
+            <a class="link" href="@AlertLinks.EnterpriseCritical()">View all</a>
         </div>
         @if (Model.RecentCriticalError is { } alertError)
         {
@@ -45,7 +45,7 @@
     </div>
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th scope="col">Zone</th><th scope="col">Admin</th><th scope="col" class="num">Meters</th><th scope="col" class="num">Users</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Zone</th><th scope="col">Admin</th><th scope="col" class="num">Meters</th><th scope="col" class="num">Users</th><th scope="col" class="num">Unresolved critical alerts</th><th scope="col">Status</th></tr></thead>
             <tbody>
                 @foreach (var z in Model.Zones)
                 {
@@ -54,6 +54,17 @@
                         <td>@(z.AdminName ?? Format.Empty)</td>
                         <td class="num">@z.TotalMeters</td>
                         <td class="num">@z.TotalUsers</td>
+                        <td class="num">
+                            @if (Model.UnresolvedCriticalByZone?.TryGetValue(z.Id, out int count) == true)
+                            {
+                                <a class="link" href="@AlertLinks.EnterpriseCritical(z.Id)"
+                                   aria-label="View @count unresolved critical alerts for @z.Name">@Format.Number(count)</a>
+                            }
+                            else
+                            {
+                                <span class="muted">Unavailable</span>
+                            }
+                        </td>
                         <td><partial name="_StatusBadge" model="z.Status" /></td>
                     </tr>
                 }

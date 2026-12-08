@@ -485,6 +485,24 @@ The API and MVC changes are additive. React continues to use its existing pages.
 
 ---
 
+## Dashboard and map alert counts (D3.4)
+
+An unresolved critical alert is **Critical** and **Open** or **Acknowledged**. Acknowledgement keeps the count the same. Resolution removes the alert from the count. Dashboards read the persisted status on load or browser refresh. The existing map refresh buttons reload the map snapshot.
+
+On `/enterprise/dashboard`, the total and per-zone counts link to Enterprise Alerts with Critical severity and Unresolved status selected. The existing zone map shows each mapped zone's count and the same filtered link. Only active zones with valid coordinates appear on the map. All zones appear in the dashboard table, including those with zero alerts.
+
+On `/zone/dashboard`, the total counts alerts and the affected-meter figure counts distinct meters. The existing meter map shows Open and Acknowledged counts in the popup. Each meter's alert link filters by its exact ID. The unmapped-meter list shows the same alert counts and links for meters without valid installation coordinates.
+
+For manual verification, use an approved isolated API and database with the four Phase 3 migrations listed under D3.3 already installed. Keep automatic evaluation disabled.
+
+1. Use zones with and without alerts. Give one meter multiple Critical alerts in the two unresolved statuses, plus some Resolved, Warning, and Info alerts. Include a meter without coordinates and one with zero unresolved critical alerts.
+2. As Enterprise Admin and as Zone Admin, compare the cards, table or unmapped list, and map popups with the filtered alert pages. Check that the Zone Admin sees only their assigned zone and that consumption and meter details still load.
+3. Acknowledge and then resolve a disposable Critical alert through the alert page. Refresh each dashboard or map after each action and check that the count drops only after resolution. The affected-meter count drops when that meter's last unresolved critical alert is resolved.
+
+Run the MVC map popup fixtures with `node --test web-csharp/scripts/dashboard-map.test.mjs` from the repository root. Shared PostgreSQL verification depends on the team migration rollout.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

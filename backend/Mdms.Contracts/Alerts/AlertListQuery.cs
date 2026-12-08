@@ -6,6 +6,8 @@ namespace Mdms.Contracts.Alerts;
 public sealed class AlertListQuery : PageQuery
 {
     public int? ZoneId{get;set;}
+    [Range(1, int.MaxValue)]
+    public int? MeterId { get; set; }
     [AllowedValues(null, "Critical", "Warning", "Info")]
     public string? Severity {get;set;}
     public bool? Unresolved {get;set;}

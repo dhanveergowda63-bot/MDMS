@@ -12,3 +12,15 @@ public sealed record AlertActionViewModel(AlertDto Alert, bool Resolving, string
 {
     public string ActionLabel => Resolving ? "Resolve" : "Acknowledge";
 }
+
+public static class AlertLinks
+{
+    public const string Unresolved = "Unresolved";
+    private const string CriticalFilters = "?severity=Critical&status=" + Unresolved;
+
+    public static string EnterpriseCritical(int? zoneId = null) =>
+        "/enterprise/alerts" + CriticalFilters + (zoneId is { } id ? $"&zoneId={id}" : "");
+
+    public static string ZoneCritical(int? meterId = null) =>
+        "/zone/alerts" + CriticalFilters + (meterId is { } id ? $"&meterId={id}" : "");
+}

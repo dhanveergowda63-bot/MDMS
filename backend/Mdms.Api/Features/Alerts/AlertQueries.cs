@@ -39,10 +39,17 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         return alerts;
     }
 
-    public IQueryable<AlertDto> Project()
+    internal IQueryable<Alert> Unresolved() =>
+        InScope().Where(a => a.Status == AlertStatus.Open || a.Status == AlertStatus.Acknowledged);
+
+    internal IQueryable<Alert> UnresolvedCritical() => Unresolved().Where(a => a.Severity == AlertSeverity.Critical);
+
+    public IQueryable<AlertDto> Project() => Project(InScope());
+
+    internal IQueryable<AlertDto> Project(IQueryable<Alert> source)
     {
         bool isAdministrator = user.IsInRole(Roles.Enterprise) || user.IsInRole(Roles.ZoneAdmin);
-        return InScope().Select(a => new AlertDto
+        return source.Select(a => new AlertDto
         {
             Id = a.AlertId,
             MeterId = a.MeterId,
@@ -63,7 +70,7 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
 
     public async Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct)
     {
-        var query = Project();
+        var query = Project(q.Unresolved == true ? Unresolved() : InScope());
 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
@@ -74,9 +81,9 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         {
             query = query.Where(a => a.ZoneId == q.ZoneId);
         }
-        if(q.Unresolved == true)
+        if (q.MeterId is { } meterId)
         {
-            query = query.Where(a => a.Status != AlertStatus.Resolved);
+            query = query.Where(a => a.MeterId == meterId);
         }
         if(q.Severity is not null)
         {

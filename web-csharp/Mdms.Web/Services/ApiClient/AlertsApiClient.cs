@@ -9,7 +9,7 @@ public sealed class AlertsApiClient(HttpClient http, ILogger<AlertsApiClient> lo
     public Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct = default) =>
         GetAsync<PagedResult<AlertDto>>("api/v1/alerts", new QueryParams()
             .Add("page", q.Page).Add("pageSize", q.PageSize)
-            .Add("zoneId", q.ZoneId).Add("severity", q.Severity).Add("status", q.Status).Add("type", q.Type)
+            .Add("zoneId", q.ZoneId).Add("meterId", q.MeterId).Add("severity", q.Severity).Add("status", q.Status).Add("type", q.Type)
             .Add("unresolved", q.Unresolved).Add("search", q.Search).Add("sort", q.Sort), ct);
 
     public Task<AlertDto> GetAsync(int id, CancellationToken ct = default) =>
@@ -30,9 +30,4 @@ public sealed class AlertsApiClient(HttpClient http, ILogger<AlertsApiClient> lo
             Severity = "Critical", Unresolved = true, Page = page, PageSize = 100
         }, ct), ct);
 
-    public Task<IReadOnlyList<AlertDto>> UnresolvedForZoneAsync(int zoneId, CancellationToken ct) =>
-        ReadAllAsync(page => ListAsync(new AlertListQuery
-        {
-            ZoneId = zoneId, Unresolved = true, Sort = "id", Page = page, PageSize = 100
-        }, ct), ct);
 }

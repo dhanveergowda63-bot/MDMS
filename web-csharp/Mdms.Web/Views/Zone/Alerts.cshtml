@@ -12,6 +12,11 @@
         <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.AlertStatus.AsEnumerable(), Model.Status)' />
         <partial name="_Select" model='("type", "Alert type", "All types", FilterOptions.AlertType.AsEnumerable(), Model.Type)' />
         <input type="hidden" name="sort" value="@Model.Sort" />
+        @if (Model.MeterId is { } meterId)
+        {
+            <input type="hidden" name="meterId" value="@meterId" />
+            <span class="muted">Meter #@meterId</span>
+        }
         <a class="btn filters__actions" href="@Url.Content("~/zone/alerts")">Reset filters</a>
     </form>
 

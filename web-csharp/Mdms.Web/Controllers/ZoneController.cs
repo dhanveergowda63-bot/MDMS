@@ -46,9 +46,11 @@ public sealed class ZoneController(
         int zone = MyZone;
         var zoneTask = ApiSnapshot.ReadAsync(() => zones.GetAsync(zone, ct));
         var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.ZoneAsync(zone, ct));
-        await Task.WhenAll(zoneTask, summaryTask);
+        var meterTask = ApiSnapshot.ReadAsync(() => meters.AllAsync(zone, null, null, null, null, "id", ct));
+        await Task.WhenAll(zoneTask, summaryTask, meterTask);
         var (summary, summaryError) = await summaryTask;
         var (zoneDetails, _) = await zoneTask;
+        var (mapMeters, mapError) = await meterTask;
         var usage = summary?.ChangePercent;
         var comparison = summary?.ThisMonthAvgKwhPerMeter is { } current && summary.BaselineAvgKwhPerMeter is { } baseline
             ? $"{Format.Number(current)} kWh per meter/day this month vs {Format.Number(baseline)} before" : null;
@@ -59,6 +61,9 @@ public sealed class ZoneController(
             new("Average usage", usage is null ? Format.Empty : $"{Format.Number(usage)}%", comparison, usage > 10 ? "warning" : "energy", "chart"),
             new("Pending alerts", summary is null ? Format.Empty : Format.Number(summary.PendingAlerts),
                 "Open or acknowledged", summary?.PendingAlerts > 0 ? "warning" : "neutral", "bell"),
+            new("Unresolved critical alerts", Format.Number(summary?.CriticalAlerts),
+                summary?.MetersWithCriticalAlerts is { } affected ? $"{Format.Number(affected)} affected meters" : summaryError,
+                summary?.CriticalAlerts > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.ZoneCritical() },
         };
         bool month = range == ConsumptionPeriod.Month;
         var history = summary?.History.OrderBy(d => d.Date).ToList() ?? [];
@@ -73,7 +78,8 @@ public sealed class ZoneController(
         }
         var chart = new TrendChartViewModel("Zone consumption", month ? "Total kWh per week, this month" : "Total kWh per day, last 7 days",
             month ? "bar" : "line", points.Select(p => p.Label).ToList(), [new ChartSeries("Consumption", points.Select(p => p.Value).ToList())]);
-        return View(new ZoneDashboardViewModel(zoneDetails, summary?.ZoneName, cards, chart, month, summaryError));
+        var map = mapMeters is null ? null : MeterMapViewModel.Create(zone, mapMeters, summary?.MeterAlerts);
+        return View(new ZoneDashboardViewModel(zoneDetails, summary?.ZoneName, cards, chart, month, summaryError, map, mapError));
     }
 
     [HttpGet("dashboard/map-meters")]
@@ -82,7 +88,7 @@ public sealed class ZoneController(
     {
         int zone = MyZone;
         var meterTask = ApiSnapshot.ReadAsync(() => meters.AllAsync(zone, null, null, null, null, "id", ct));
-        var alertTask = ApiSnapshot.ReadAsync(() => alerts.UnresolvedForZoneAsync(zone, ct));
+        var alertTask = ApiSnapshot.ReadAsync(() => dashboards.ZoneMeterAlertsAsync(zone, ct));
         await Task.WhenAll(meterTask, alertTask);
         var (rows, error) = await meterTask;
         return rows is null ? Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable)
@@ -276,7 +282,7 @@ public sealed class ZoneController(
 
     [HttpGet("alerts")]
     public async Task<IActionResult> Alerts(int page = 1, string? search = null, string? severity = null,
-        string? status = null, string? sort = null, string? type = null, CancellationToken ct = default)
+        string? status = null, string? sort = null, string? type = null, int? meterId = null, CancellationToken ct = default)
     {
         severity = UrlState.Allowed(severity, FilterOptions.Values(FilterOptions.Severity));
         status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AlertStatus));
@@ -286,9 +292,12 @@ public sealed class ZoneController(
         page = Math.Clamp(page, 1, 10_000);
 
         var zoneTask = zones.GetAsync(MyZone, ct);
+        bool unresolved = status == AlertLinks.Unresolved;
+        int? scopedMeter = meterId is > 0 ? meterId : null;
         var listTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
-            ZoneId = MyZone, Severity = severity, Status = status, Type = type, Search = search, Sort = sort,
+            ZoneId = MyZone, MeterId = scopedMeter, Severity = severity, Status = unresolved ? null : status,
+            Unresolved = unresolved ? true : null, Type = type, Search = search, Sort = sort,
             Page = page, PageSize = PageSize,
         }, ct));
         await Task.WhenAll(zoneTask, listTask);
@@ -299,7 +308,7 @@ public sealed class ZoneController(
             if (page > lastPage) return LocalRedirect(UrlState.With(Request, ("page", lastPage.ToString())));
         }
         return View(new ZoneAlertsViewModel(zoneTask.Result.Name, list ?? new([], page, PageSize, 0),
-            search, severity, status, sort, type, error is not null));
+            search, severity, status, sort, type, error is not null, scopedMeter));
     }
 
     [HttpGet("settings")]

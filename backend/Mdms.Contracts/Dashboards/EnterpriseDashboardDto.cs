@@ -10,6 +10,9 @@ public sealed record EnterpriseDashboardDto
     // Critical alerts that are Open or Acknowledged.
     public int CriticalAlerts { get; init; }
 
+    // Every zone is listed, including zones with zero unresolved critical alerts.
+    public IReadOnlyDictionary<int, int>? UnresolvedCriticalByZone { get; init; }
+
     // Average kWh per day of each zone over the last 30 days with data. Every zone is listed.
     public IReadOnlyList<ZoneAverageDto> AverageDailyByZone { get; init; } = [];
 

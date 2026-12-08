@@ -123,10 +123,10 @@ async function getJson(url) {
     return response.json();
 }
 
-function detailLink(zone, label) {
+function mapLink(url, label) {
     const link = document.createElement("a");
     link.className = "link";
-    link.href = zone.detailsUrl;
+    link.href = url;
     link.textContent = label;
     return link;
 }
@@ -138,7 +138,11 @@ function line(parent, text) {
     return item;
 }
 
-function popupContent(zone) {
+function criticalAlertsLabel(count) {
+    return "Unresolved critical alerts: " + (count == null ? "Unavailable" : numbers.format(count));
+}
+
+export function zonePopup(zone) {
     const content = document.createElement("div");
     content.className = "mdms-map__info";
     const name = document.createElement("strong");
@@ -148,9 +152,10 @@ function popupContent(zone) {
     line(content, `Customers: ${numbers.format(zone.totalCustomers)}`);
     line(content, `Meters: ${numbers.format(zone.totalMeters)}`);
     const energy = line(content, "Monthly consumption: Loading…");
-    const alerts = line(content, "Open critical alerts: Loading…");
-    content.append(detailLink(zone, "View zone details"));
-    return { content, energy, alerts };
+    line(content, criticalAlertsLabel(zone.unresolvedCriticalAlerts));
+    content.append(mapLink(zone.criticalAlertsUrl, "View unresolved critical alerts"),
+        mapLink(zone.detailsUrl, "View zone details"));
+    return { content, energy };
 }
 
 function enterDashboardMap(root) {
@@ -186,7 +191,7 @@ function enterDashboardMap(root) {
         }
         closePopup();
         const { zone, button } = rendered.get(id);
-        const { content, energy, alerts } = popupContent(zone);
+        const { content, energy } = zonePopup(zone);
         const panel = new engine.lib.Popup({ offset: 22, closeOnClick: false, focusAfterOpen: false });
         selectedId = id;
         button.setAttribute("aria-expanded", "true");
@@ -215,8 +220,6 @@ function enterDashboardMap(root) {
             const value = !result || result.consumptionError ? "Unavailable"
                 : kwh == null ? "No readings yet" : numbers.format(kwh) + " kWh";
             energy.textContent = `${label} consumption: ${value}`;
-            const count = result?.openCriticalAlerts;
-            alerts.textContent = "Open critical alerts: " + (count == null ? "Unavailable" : numbers.format(count));
         });
     }
 
@@ -252,8 +255,12 @@ function enterDashboardMap(root) {
                 rendered.set(id, entry);
             }
             entry.zone = zone;
-            entry.button.title = name;
-            entry.button.setAttribute("aria-label", name);
+            const count = zone.unresolvedCriticalAlerts;
+            const label = count > 0 ? `${name} · ${numbers.format(count)} unresolved critical alerts` : name;
+            if (count > 0) entry.button.dataset.criticalCount = numbers.format(count);
+            else delete entry.button.dataset.criticalCount;
+            entry.button.title = label;
+            entry.button.setAttribute("aria-label", label);
             entry.marker.setLngLat(lngLat(zone.point));
         }
         if (previous !== undefined && ids.has(previous)) select(previous, false);
@@ -269,7 +276,7 @@ function enterDashboardMap(root) {
         directory.hidden = !hasZones;
         list.replaceChildren(...nextZones.map((zone) => {
             const item = document.createElement("li");
-            item.append(detailLink(zone, zone.point.name));
+            item.append(mapLink(zone.detailsUrl, zone.point.name));
             return item;
         }));
         if (hasZones && !engine && !starting) {
@@ -370,7 +377,7 @@ export function enterLocationPicker(root) {
     return dispose;
 }
 
-function meterPopup(meter) {
+export function meterPopup(meter) {
     const content = document.createElement("div");
     content.className = "mdms-map__info";
     const title = document.createElement("strong");
@@ -412,8 +419,16 @@ function meterPopup(meter) {
         line(content, alert.message);
         line(content, [alert.severity, alert.status, alert.createdAt].join(" · ")).className = "muted";
     }
-    content.append(detailLink(meter, "View meter details"));
+    content.append(mapLink(meter.criticalAlertsUrl, "View unresolved critical alerts"),
+        mapLink(meter.detailsUrl, "View meter details"));
     return content;
+}
+
+export function unmappedMeterItem(meter) {
+    const item = document.createElement("li");
+    item.append(mapLink(meter.detailsUrl, meter.meterNumber), document.createTextNode(" · " + meter.owner + " · "),
+        mapLink(meter.criticalAlertsUrl, criticalAlertsLabel(meter.unresolvedCriticalAlerts)));
+    return item;
 }
 
 function enterMeterMap(root) {
@@ -478,11 +493,11 @@ function enterMeterMap(root) {
         });
     }
 
-    async function refresh() {
+    async function refresh(snapshot) {
         refreshButton.disabled = true;
         message(loading, positions === undefined ? "Loading meter locations…" : "Refreshing meter locations…");
         try {
-            const data = await getJson(root.dataset.refreshUrl);
+            const data = snapshot ?? await getJson(root.dataset.refreshUrl);
             markers = data.markers.filter(validPoint);
             const total = markers.length + data.unmapped.length;
             find("[data-meter-total]").textContent = numbers.format(total);
@@ -495,11 +510,7 @@ function enterMeterMap(root) {
             find("[data-meter-alert-error]").hidden = data.alertsAvailable;
             directory.hidden = data.unmapped.length === 0;
             directory.querySelector("summary").textContent = numbers.format(data.unmapped.length) + (data.unmapped.length === 1 ? " meter without a location" : " meters without a location");
-            directory.querySelector("ul").replaceChildren(...data.unmapped.map((meter) => {
-                const item = document.createElement("li");
-                item.append(detailLink(meter, meter.meterNumber), document.createTextNode(" · " + meter.owner));
-                return item;
-            }));
+            directory.querySelector("ul").replaceChildren(...data.unmapped.map(unmappedMeterItem));
             if (!engine) {
                 find("[data-map-canvas]").hidden = false;
                 engine = await createMap(root, fallback);
@@ -518,10 +529,12 @@ function enterMeterMap(root) {
         }
     }
 
-    refreshButton.addEventListener("click", refresh);
+    refreshButton.addEventListener("click", () => refresh());
     fitButton.addEventListener("click", () => fitPoints(engine.map, visible(), 14, fallback));
     filter.addEventListener("change", render);
-    refresh();
+    const snapshot = JSON.parse(find("[data-meter-snapshot]").textContent);
+    if (snapshot) refresh(snapshot);
+    else refreshButton.disabled = false;
 }
 
 document.querySelectorAll("[data-zone-map]").forEach(enterDashboardMap);

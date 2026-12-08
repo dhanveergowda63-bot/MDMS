@@ -13,7 +13,7 @@
     </div>
 </div>
 <partial name="_StatCards" model="Model.Cards" />
-<partial name="_MeterMap" model='((decimal?)Model.Zone?.Latitude, (decimal?)Model.Zone?.Longitude)' />
+<partial name="_MeterMap" model='((decimal?)Model.Zone?.Latitude, (decimal?)Model.Zone?.Longitude, Model.MeterMap, Model.MeterMapError)' />
 
 <section class="card chart-card" id="consumption">
     <div class="chart-card__head chart-card__head--split">

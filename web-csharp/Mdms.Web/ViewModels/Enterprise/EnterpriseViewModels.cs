@@ -15,7 +15,8 @@ public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<AlertDto> RecentCritical,
     IReadOnlyList<ZoneDto> Zones,
     ZoneMapViewModel ZoneMap,
-    string? RecentCriticalError);
+    string? RecentCriticalError,
+    IReadOnlyDictionary<int, int>? UnresolvedCriticalByZone);
 
 public sealed record ZonesViewModel(PagedResult<ZoneDto> Zones, string? Search, string? Status, string? Sort);
 

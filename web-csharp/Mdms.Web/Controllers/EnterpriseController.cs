@@ -60,21 +60,25 @@ public sealed class EnterpriseController(
                 zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
             new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active", "neutral", "gauge"),
             new("Total customers", CountLabel(customerCount, customerError), customerError ?? "Across all zones", "neutral", "users"),
-            new("Critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
-                criticalCount > 0 ? "danger" : "neutral", "alert"),
+            new("Unresolved critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
+                criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical() },
         };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
             summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
+        var criticalByZone = summary?.UnresolvedCriticalByZone;
         return View(new EnterpriseDashboardViewModel(cards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
-            ZoneMapViewModel.FromZones(allZones, zoneError), summaryError));
+            ZoneMapViewModel.FromZones(allZones, criticalByZone, zoneError), summaryError, criticalByZone));
     }
 
     [HttpGet("dashboard/map-zones")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> MapZones(CancellationToken ct)
     {
-        var (rows, error) = await ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
-        return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? []).Markers)
+        var zoneTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
+        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
+        await Task.WhenAll(zoneTask, summaryTask);
+        var (rows, error) = await zoneTask;
+        return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? [], (await summaryTask).Data?.UnresolvedCriticalByZone).Markers)
             : Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
@@ -83,15 +87,8 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> MapStatistics(int zoneId, CancellationToken ct)
     {
         if (zoneId < 1) return BadRequest();
-        var consumptionTask = ApiSnapshot.ReadAsync(() => MapConsumptionAsync(zoneId, ct));
-        var alertsTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
-        {
-            ZoneId = zoneId, Severity = "Critical", Status = "Open", PageSize = 1
-        }, ct));
-        await Task.WhenAll(consumptionTask, alertsTask);
-        var (consumption, consumptionError) = consumptionTask.Result;
-        var (openAlerts, alertsError) = alertsTask.Result;
-        return Json(new ZoneMapStatisticsViewModel(consumption, consumptionError, openAlerts?.TotalCount, alertsError));
+        var (consumption, consumptionError) = await ApiSnapshot.ReadAsync(() => MapConsumptionAsync(zoneId, ct));
+        return Json(new ZoneMapStatisticsViewModel(consumption, consumptionError));
     }
 
     private async Task<ZoneMapConsumptionViewModel> MapConsumptionAsync(int zoneId, CancellationToken ct)
@@ -262,9 +259,11 @@ public sealed class EnterpriseController(
         page = Math.Clamp(page, 1, 10_000);
 
         var zonesTask = ZoneOptionsAsync(ct);
+        bool unresolved = status == AlertLinks.Unresolved;
         var listTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
-            ZoneId = zoneId, Severity = severity, Status = status, Type = type, Search = search, Sort = sort,
+            ZoneId = zoneId, Severity = severity, Status = unresolved ? null : status, Unresolved = unresolved ? true : null,
+            Type = type, Search = search, Sort = sort,
             Page = page, PageSize = PageSize,
         }, ct));
         await Task.WhenAll(zonesTask, listTask);

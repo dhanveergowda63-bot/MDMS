@@ -1,7 +1,10 @@
 namespace Mdms.Web.ViewModels.Shared;
 
 /// <summary>One summary card (label, big value, optional hint).</summary>
-public sealed record StatCardViewModel(string Label, string Value, string? Hint = null, string Tone = "neutral", string Icon = "zap");
+public sealed record StatCardViewModel(string Label, string Value, string? Hint = null, string Tone = "neutral", string Icon = "zap")
+{
+    public string? Link { get; init; }
+}
 
 /// <summary>Page numbers under a table. The API did the paging; this only draws the links.</summary>
 public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)
