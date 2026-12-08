@@ -1,3 +1,4 @@
+using System.Globalization;
 using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Common;
@@ -30,7 +31,8 @@ public sealed class EnterpriseController(
     SettingsApiClient settings,
     TimeProvider clock,
     DashboardsApiClient dashboards,
-    ConsumptionCharts consumption) : Controller
+    ConsumptionCharts consumption,
+    BillsApiClient bills) : Controller
 {
     private const int PageSize = 10;
     // Exports page through the API 100 rows at a time; these keep one download reasonable.
@@ -304,6 +306,81 @@ public sealed class EnterpriseController(
         return File(PdfReports.AuditLog(rows, total, filters.From, filters.To, string.Join(" · ", parts), now),
             "application/pdf", PdfReports.FileName("audit-logs", now));
     }
+
+    [HttpGet("billing")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Billing(string? month, CancellationToken ct)
+    {
+        var months = FinishedMonths(12);
+        string selected = months.Any(m => m.Value == month) ? month! : months[0].Value;
+        string label = months.First(m => m.Value == selected).Label;
+        var (year, number) = ParseMonth(selected);
+
+        var (s, error) = await ApiSnapshot.ReadAsync(() => bills.SummaryAsync(year, number, ct));
+        var cards = new List<StatCardViewModel>
+        {
+            new($"Bills for {label}", s is null ? Format.Empty : Format.Number(s.Bills),
+                error ?? (s!.Bills == 0 ? "Not generated yet" : $"{s.Pending} pending · {s.Overdue} overdue · {s.Paid} paid"),
+                "primary", "receipt"),
+            new("Billed", Format.Money(s?.Billed), "Bill amounts plus late fees", "neutral", "receipt"),
+            new("Collected", Format.Money(s?.Collected), "Paid bills", "success", "check"),
+            new("Outstanding", Format.Money(s?.Outstanding), "Pending and overdue bills",
+                s is { Overdue: > 0 } ? "danger" : s is { Outstanding: > 0 } ? "warning" : "neutral", "clock"),
+        };
+        return View(new EnterpriseBillingViewModel(selected, label, months, cards, error));
+    }
+
+    [HttpPost("billing/generate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateBills(string month, CancellationToken ct)
+    {
+        var months = FinishedMonths(12);
+        if (months.FirstOrDefault(m => m.Value == month) is not { } chosen)
+        {
+            return Toast("Choose a finished month to bill.", "error", null);
+        }
+        var (year, number) = ParseMonth(chosen.Value);
+        try
+        {
+            var r = await bills.GenerateAsync(year, number, ct);
+            return Toast($"{chosen.Label}: {r.Created} bills created, {r.Skipped} already billed.", "success", chosen.Value);
+        }
+        catch (ApiException ex) when (ex is ApiValidationException or ApiConflictException)
+        {
+            string message = ex is ApiValidationException v ? string.Join(" ", v.Errors.Values.SelectMany(e => e)) : ex.Message;
+            return Toast(message, "error", chosen.Value);
+        }
+    }
+
+    [HttpPost("billing/process-due")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProcessDueBills(string? month, CancellationToken ct)
+    {
+        var r = await bills.ProcessDueAsync(ct);
+        return Toast($"{r.Overdue} bills marked overdue, {r.Reminded} due-date reminders sent.", "success", month);
+    }
+
+    // Post/redirect/get back to the billing page of that month, with the result as a toast.
+    private RedirectToActionResult Toast(string message, string tone, string? month)
+    {
+        TempData["Toast"] = message;
+        TempData["ToastTone"] = tone;
+        return RedirectToAction(nameof(Billing), new { month });
+    }
+
+    // The last `count` finished months in India time, newest first: ("2026-11", "November 2026").
+    private List<SelectOption> FinishedMonths(int count)
+    {
+        var today = DateOnly.FromDateTime(Format.ToIndia(clock.GetUtcNow()).DateTime);
+        var first = new DateOnly(today.Year, today.Month, 1);
+        return Enumerable.Range(1, count)
+            .Select(i => first.AddMonths(-i))
+            .Select(m => new SelectOption(m.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.ToString("MMMM yyyy", CultureInfo.InvariantCulture)))
+            .ToList();
+    }
+
+    private static (int Year, int Month) ParseMonth(string value) =>
+        (int.Parse(value[..4], CultureInfo.InvariantCulture), int.Parse(value[5..], CultureInfo.InvariantCulture));
 
     [HttpGet("settings")]
     public async Task<IActionResult> Settings(CancellationToken ct)

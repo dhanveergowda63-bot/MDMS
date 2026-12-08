@@ -23,6 +23,8 @@ public static class Icons
         ["logout"] = "<path d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/><path d='M16 17l5-5-5-5M21 12H9'/>",
         ["printer"] = "<path d='M6 9V2h12v7'/><rect x='6' y='14' width='12' height='8'/><path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/>",
         ["alert"] = "<circle cx='12' cy='12' r='10'/><path d='M12 8v4M12 16h.01'/>",
+        ["check"] = "<circle cx='12' cy='12' r='10'/><path d='m9 12 2 2 4-4'/>",
+        ["clock"] = "<circle cx='12' cy='12' r='10'/><path d='M12 6v6l4 2'/>",
         ["zap"] = "<path d='M13 2L3 14h9l-1 8 10-12h-9z'/>",
         ["arrow-left"] = "<path d='M19 12H5M12 19l-7-7 7-7'/>",
         ["shield"] = "<path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/>",

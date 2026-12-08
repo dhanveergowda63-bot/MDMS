@@ -47,6 +47,11 @@ public sealed record EnterpriseAlertsViewModel(
     PagedResult<AlertDto> Alerts, IReadOnlyList<SelectOption> Zones,
     string? Search, int? ZoneId, string? Severity, string? Status, string? Sort);
 
+/// <summary>One billing month: "2026-11", its label, the month options and the summary cards.</summary>
+public sealed record EnterpriseBillingViewModel(
+    string Month, string MonthLabel, IReadOnlyList<SelectOption> Months,
+    IReadOnlyList<StatCardViewModel> Cards, string? Error);
+
 public sealed record AuditLogsViewModel(
     PagedResult<AuditLogDto> Logs, AuditLogListQuery Filters);
 

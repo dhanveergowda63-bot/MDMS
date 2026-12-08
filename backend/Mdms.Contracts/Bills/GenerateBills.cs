@@ -15,3 +15,9 @@ public sealed class GenerateBillsResult
     public int Created {get;init;}
     public int Skipped {get;init;}
 }
+
+public sealed class ProcessDueBillsResult
+{
+    public int Overdue { get; init; }
+    public int Reminded { get; init; }
+}
