@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { CircleAlert, CreditCard, Receipt, TrendingUp, Wrench } from "lucide-react";
 import { formatDateTime } from "../../../shared/utils/format";
 import type { NotificationType, UserNotification } from "../types/endUser";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { translateServerText } from "../../../shared/i18n/serverText";
 import "./endUser.css";
 
 // Icon and colour per notification type (colours are theme variables).
@@ -25,6 +27,7 @@ interface NotificationItemProps {
 export default function NotificationItem({ notification: n, onMarkRead, busy }: NotificationItemProps) {
   // Types that are not in the list above get a neutral look instead of crashing.
   const look = looks[n.type] ?? { icon: <CircleAlert size={18} />, tone: "neutral" };
+  const { t } = useTranslation();
   return (
     <li className={`notification ${n.read ? "" : "notification--unread"}`}>
       <span className={`notification__icon notification__icon--${look.tone}`} aria-hidden="true">
@@ -32,12 +35,12 @@ export default function NotificationItem({ notification: n, onMarkRead, busy }: 
       </span>
       <div className="notification__body">
         <p className="notification__title">
-          {n.title}
-          {!n.read && <span className="sr-only"> (unread)</span>}
+          {translateServerText(n.title)}
+          {!n.read && <span className="sr-only"> ({t("unread")})</span>}
         </p>
-        <p className="notification__message">{n.message}</p>
+        <p className="notification__message">{translateServerText(n.message)}</p>
         <p className="notification__meta">
-          {n.type} · {formatDateTime(n.createdAt)}
+          {t(n.type)} · {formatDateTime(n.createdAt)}
         </p>
       </div>
       {!n.read && (
@@ -49,7 +52,7 @@ export default function NotificationItem({ notification: n, onMarkRead, busy }: 
               onClick={() => onMarkRead(n.id)}
               disabled={busy}
             >
-              Mark as read
+              {t("Mark as read")}
             </button>
           )}
           <span className="notification__dot" aria-hidden="true" />

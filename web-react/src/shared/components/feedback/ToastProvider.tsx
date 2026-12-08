@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { ToastContext } from "./toast-context";
 import type { ToastTone } from "./toast-context";
 import "./feedback.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface ToastItem {
   id: number;
@@ -22,6 +23,7 @@ const icons = {
 export default function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
+  const { t: translate } = useTranslation();
 
   const dismiss = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));
@@ -46,8 +48,8 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map((t) => (
             <div key={t.id} className={`toast toast--${t.tone}`} role="status">
               {icons[t.tone]}
-              <span className="toast__message">{t.message}</span>
-              <button type="button" className="icon-btn" onClick={() => dismiss(t.id)} aria-label="Dismiss">
+              <span className="toast__message">{translate(t.message)}</span>
+              <button type="button" className="icon-btn" onClick={() => dismiss(t.id)} aria-label={translate("Dismiss")}>
                 <X size={16} />
               </button>
             </div>

@@ -1,6 +1,7 @@
 import { istDate } from "../../../services/api";
 import type { FormErrors } from "../../../shared/hooks/useForm";
 import { parseCoordinate } from "../../../shared/maps/geography";
+import { translate } from "../../../shared/i18n/i18n";
 import type { CustomerFormValues, MeterFormValues, SettingsFormValues } from "../types/zone";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -15,8 +16,9 @@ export const normalizeCustomerPhone = (value: string) => value.trim().replace(/\
 
 function coordinateError(value: string, label: string, limit: number): string | undefined {
   const n = parseCoordinate(value);
-  if (!Number.isFinite(n)) return `${label} must be a number.`;
-  if (Math.abs(n) > limit) return `${label} must be between -${limit} and ${limit}.`;
+  if (!Number.isFinite(n)) return translate("{label} must be a number.", { label: translate(label) });
+  if (Math.abs(n) > limit)
+    return translate("{label} must be between -{limit} and {limit}.", { label: translate(label), limit });
   return undefined;
 }
 
@@ -90,9 +92,9 @@ export interface DateRangeErrors {
 export function validateDateRange(from: string, to: string, min: string, max: string): DateRangeErrors {
   const errors: DateRangeErrors = {};
   if (!from) errors.from = "Choose a start date.";
-  else if (from < min || from > max) errors.from = `Data is available from ${min} to ${max}.`;
+  else if (from < min || from > max) errors.from = translate("Data is available from {min} to {max}.", { min, max });
   if (!to) errors.to = "Choose an end date.";
-  else if (to < min || to > max) errors.to = `Data is available from ${min} to ${max}.`;
+  else if (to < min || to > max) errors.to = translate("Data is available from {min} to {max}.", { min, max });
   if (!errors.from && !errors.to && from > to) errors.to = "End date must be on or after the start date.";
   return errors;
 }

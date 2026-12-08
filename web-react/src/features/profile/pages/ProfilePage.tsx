@@ -15,6 +15,7 @@ import ProfileForm from "../components/ProfileForm";
 import SecurityForm from "../components/SecurityForm";
 import { getNotificationPrefs, getProfile } from "../services/profileService";
 import type { ProfileTab } from "../types/profile";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "../components/profile.css";
 
 const tabs: { id: ProfileTab; label: string }[] = [
@@ -28,6 +29,7 @@ const isTab = (value: string | null): value is ProfileTab => tabs.some((t) => t.
 export default function ProfilePage() {
   const { role } = useLayoutContext();
   const account = useCurrentUser();
+  const { t } = useTranslation();
 
   // The open tab lives in the address (/profile?tab=notifications), so links can open a tab.
   const [params, setParams] = useSearchParams();
@@ -70,7 +72,7 @@ export default function ProfilePage() {
     <div className="page">
       <PageHeader
         title="Profile & settings"
-        subtitle={`${account.name} · ${roleLabels[role]}${data.data ? ` · ${data.data.user.id}` : ""}`}
+        subtitle={`${account.name} · ${t(roleLabels[role])}${data.data ? ` · ${data.data.user.id}` : ""}`}
       />
       <section className="card">
         <Tabs<ProfileTab>

@@ -22,6 +22,7 @@ import { addDays, summarise, toDailyPoints, weeklyBreakdown } from "../utils/con
 import type { DailyValue, WeekRow } from "../utils/consumption";
 import { downloadReportCsv, downloadReportPdf } from "../utils/reportExport";
 import { validateDateRange } from "../utils/validation";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const DEFAULT_DAYS = 30;
 const HISTORY_DAYS = 90; // readings kept in db.json
@@ -61,6 +62,7 @@ interface ReportViewProps {
 
 function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   // Meter details links here with ?meterId=... to preselect the meter
   const [meterId, setMeterId] = useState(searchParams.get("meterId") ?? "");
@@ -84,7 +86,9 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
   const summary = summarise(days);
   const weeks = weeklyBreakdown(days);
   const meterOptions = (meters.data ?? []).map((m) => ({ value: m.id, label: `${m.id} · ${m.ownerName}` }));
+  // English for the exported files (their text is English), translated on screen.
   const scopeLabel = meterId ? `meter ${meterId}` : "all meters";
+  const scopeText = meterId ? t("meter {id}", { id: meterId }) : t("all meters");
   const loading = series.loading && !series.data;
 
   // Which file is being made right now, so its button can say "Preparing…".
@@ -104,7 +108,15 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
     try {
       if (format === "csv") downloadReportCsv(report);
       else await downloadReportPdf(report);
-      showToast(`Report for ${zoneName}, ${scopeLabel}, ${formatDate(from)} – ${formatDate(to)} downloaded.`, "success");
+      showToast(
+        t("Report for {zone}, {scope}, {from} – {to} downloaded.", {
+          zone: zoneName,
+          scope: scopeText,
+          from: formatDate(from),
+          to: formatDate(to),
+        }),
+        "success",
+      );
     } catch {
       showToast("Could not create the report. Please try again.", "error");
     } finally {
@@ -119,7 +131,7 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
     <div className="page">
       <PageHeader
         title="Reports & analytics"
-        subtitle={`Energy usage in zone ${zoneName}`}
+        subtitle={t("Energy usage in zone {zone}", { zone: zoneName })}
         actions={
           <>
             <Button icon={<FileSpreadsheet size={16} />} onClick={() => generate("csv")} disabled={exportDisabled}>
@@ -132,7 +144,7 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
         }
       />
 
-      <section className="card filters-bar no-print" aria-label="Report filters">
+      <section className="card filters-bar no-print" aria-label={t("Report filters")}>
         <Input
           label="From"
           type="date"
@@ -161,7 +173,7 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
       </section>
 
       <div className="grid grid--stats">
-        <StatCard label="Total consumption" loading={loading} value={rangeValid ? formatKwh(summary.total, 0) : "—"} hint={`${days.length} days, ${scopeLabel}`} />
+        <StatCard label="Total consumption" loading={loading} value={rangeValid ? formatKwh(summary.total, 0) : "—"} hint={t("{days} days, {scope}", { days: days.length, scope: scopeText })} />
         <StatCard label="Average per day" loading={loading} value={rangeValid ? formatKwh(summary.averagePerDay) : "—"} />
         <StatCard
           label="Peak day"
@@ -181,7 +193,7 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
 
       <ChartCard
         title="Energy usage trend"
-        subtitle={`Daily kWh, ${scopeLabel}`}
+        subtitle={t("Daily kWh, {scope}", { scope: scopeText })}
         loading={loading}
         error={series.error ? errorMessage(series.error) : undefined}
         empty={days.length === 0}
@@ -193,7 +205,7 @@ function ReportView({ zoneId, zoneName, latestDate }: ReportViewProps) {
 
       <section className="page">
         <h2 className="card__title" style={{ margin: 0 }}>
-          Weekly summary
+          {t("Weekly summary")}
         </h2>
         <DataTable
           columns={weekColumns}

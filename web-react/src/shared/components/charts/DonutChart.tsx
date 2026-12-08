@@ -8,6 +8,7 @@ import {
 } from "recharts";
 import { tooltipProps } from "./chartTheme";
 import { formatNumber } from "../../utils/format";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export interface DonutSlice {
   name: string;
@@ -29,12 +30,14 @@ export default function DonutChart({
   centerLabel,
   unit = "",
 }: DonutChartProps) {
+  const { t } = useTranslation();
+  const slices = data.map((slice) => ({ ...slice, name: t(slice.name) }));
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
-            data={data}
+            data={slices}
             dataKey="value"
             nameKey="name"
             innerRadius="58%"
@@ -42,14 +45,14 @@ export default function DonutChart({
             paddingAngle={data.length > 1 ? 2 : 0}
             stroke="none"
           >
-            {data.map((slice) => (
+            {slices.map((slice) => (
               <Cell key={slice.name} fill={slice.color} />
             ))}
           </Pie>
           <Tooltip
             {...tooltipProps}
             formatter={(value, name) => [
-              `${formatNumber(Number(value), 0)} ${unit}`.trim(),
+              `${formatNumber(Number(value), 0)} ${unit && t(unit)}`.trim(),
               name,
             ]}
           />
@@ -72,7 +75,7 @@ export default function DonutChart({
           </div>
           {centerLabel && (
             <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-              {centerLabel}
+              {t(centerLabel)}
             </div>
           )}
         </div>

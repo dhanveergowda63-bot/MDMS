@@ -4,6 +4,7 @@ import { useToast } from "../../../shared/components/feedback/toast-context";
 import { errorMessage } from "../../../shared/utils/format";
 import { setCustomerStatus } from "../services/customerService";
 import { setMeterStatus } from "../services/meterService";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 export interface StatusChangeTarget {
   kind: "meter" | "customer" | "user"; // "user": customers and zone admins (enterprise)
@@ -23,11 +24,16 @@ interface StatusChangeDialogProps {
 export default function StatusChangeDialog({ target, onClose, onDone }: StatusChangeDialogProps) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
+  const { t } = useTranslation();
   if (!target) return null;
 
   const verb = target.activate ? "Activate" : "Deactivate";
   const single = target.ids.length === 1;
-  const noun = single ? target.kind : `${target.ids.length} ${target.kind}s`;
+  // Whole phrases are the translation keys, e.g. "Deactivate meter", "Activate {count} customers".
+  const title = single
+    ? t(`${verb} ${target.kind}`)
+    : t(`${verb} {count} ${target.kind}s`, { count: target.ids.length });
+  const plural = t(`{count} ${target.kind}s`, { count: target.ids.length });
   const consequence =
     target.kind === "meter"
       ? target.activate
@@ -45,7 +51,7 @@ export default function StatusChangeDialog({ target, onClose, onDone }: StatusCh
       const status = target.activate ? "Active" : "Deactivated";
       const updated =
         target.kind === "meter" ? await setMeterStatus(target.ids, status) : await setCustomerStatus(target.ids, status);
-      showToast(`${verb}d ${updated} ${target.kind}${updated === 1 ? "" : "s"}.`, "success");
+      showToast(t(`${verb}d {count} ${target.kind}(s).`, { count: updated }), "success");
       onDone?.();
       onClose();
     } catch (error) {
@@ -58,16 +64,16 @@ export default function StatusChangeDialog({ target, onClose, onDone }: StatusCh
   return (
     <ConfirmDialog
       open
-      title={`${verb} ${noun}`}
+      title={title}
       message={
         single ? (
           <>
-            {verb} {target.kind} <strong>{target.ids[0]}</strong>
-            {target.name ? ` (${target.name})` : ""}? {consequence}
+            {title} <strong>{target.ids[0]}</strong>
+            {target.name ? ` (${target.name})` : ""}? {t(consequence)}
           </>
         ) : (
           <>
-            {verb} <strong>{noun}</strong>: {target.ids.join(", ")}? {consequence}
+            {t(verb)} <strong>{plural}</strong>: {target.ids.join(", ")}? {t(consequence)}
           </>
         )
       }

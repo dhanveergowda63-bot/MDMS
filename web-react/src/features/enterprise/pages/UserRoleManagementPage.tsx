@@ -11,6 +11,8 @@ import { getZoneOptions } from "../services/meterManagementService";
 import { getUserSplit } from "../services/userManagementService";
 import UsersTab from "../components/UsersTab";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 type TabId = "admins" | "consumers";
 
 const YEARS = [2026, 2025, 2024, 2023, 2022];
@@ -24,6 +26,7 @@ const tabRoles: Record<TabId, UserRole[]> = {
 export default function UserRoleManagementPage() {
   const [tab, setTab] = useState<TabId>("admins");
   const [year, setYear] = useState(String(YEARS[0]));
+  const { t } = useTranslation();
 
   const zones = useApi(getZoneOptions, "ent-zone-options");
   const split = useApi(
@@ -42,7 +45,7 @@ export default function UserRoleManagementPage() {
 
       <ChartCard
         title="Active and deactivated users"
-        subtitle={`Users who joined up to the end of ${year}`}
+        subtitle={t("Users who joined up to the end of {year}", { year })}
         loading={split.loading}
         error={split.error ? errorMessage(split.error) : undefined}
         empty={total === 0}

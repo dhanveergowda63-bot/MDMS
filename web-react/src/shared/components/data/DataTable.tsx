@@ -6,6 +6,7 @@ import RowActionsMenu from "./RowActionsMenu";
 import EmptyState from "../feedback/EmptyState";
 import Skeleton from "../feedback/Skeleton";
 import "./data.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export interface Column<T> {
   key: string; // field name; also used as the sort field
@@ -79,6 +80,7 @@ export default function DataTable<T>({
   selection,
   caption,
 }: DataTableProps<T>) {
+  const { t, tn } = useTranslation();
   const colCount = columns.length + (selection ? 1 : 0) + (rowActions?.length ? 1 : 0);
   const pageKeys = rows.filter((r) => selection?.canSelect?.(r) ?? true).map(rowKey);
   const allSelected = !!selection && pageKeys.length > 0 && pageKeys.every((k) => selection.selected.has(k));
@@ -110,7 +112,7 @@ export default function DataTable<T>({
     body = (
       <tr>
         <td colSpan={colCount}>
-          <EmptyState tone="error" icon={<CircleAlert size={28} />} title="Could not load data" message={error} />
+          <EmptyState tone="error" icon={<CircleAlert size={28} />} title={t("Could not load data")} message={tn(error)} />
         </td>
       </tr>
     );
@@ -128,7 +130,7 @@ export default function DataTable<T>({
     body = (
       <tr>
         <td colSpan={colCount}>
-          <EmptyState title={emptyTitle} message={emptyMessage} />
+          <EmptyState title={t(emptyTitle)} message={emptyMessage && t(emptyMessage)} />
         </td>
       </tr>
     );
@@ -146,7 +148,7 @@ export default function DataTable<T>({
                   type="checkbox"
                   checked={selected}
                   onChange={() => toggleRow(key)}
-                  aria-label={`Select ${key}`}
+                  aria-label={t("Select {key}", { key })}
                 />
               )}
             </td>
@@ -173,17 +175,17 @@ export default function DataTable<T>({
           {search && (
             <label className="data-table__search">
               <Search size={16} aria-hidden="true" />
-              <span className="sr-only">Search</span>
+              <span className="sr-only">{t("Search")}</span>
               <input
                 type="search"
                 value={search.value}
-                placeholder={search.placeholder ?? "Search…"}
+                placeholder={t(search.placeholder ?? "Search…")}
                 onChange={(e) => search.onChange(e.target.value)}
               />
             </label>
           )}
           {selection && selection.selected.size > 0 && (
-            <span className="data-table__selected">{selection.selected.size} selected</span>
+            <span className="data-table__selected">{t("{count} selected", { count: selection.selected.size })}</span>
           )}
           {toolbar && <div className="data-table__filters">{toolbar}</div>}
         </div>
@@ -192,12 +194,12 @@ export default function DataTable<T>({
       <div
         className={`data-table__scroll ${loading && !showSkeleton ? "is-loading" : ""}`}
         role="region"
-        aria-label={caption ?? "Data table"}
+        aria-label={t(caption ?? "Data table")}
         aria-busy={loading}
         tabIndex={0}
       >
         <table>
-          {caption && <caption className="sr-only">{caption}</caption>}
+          {caption && <caption className="sr-only">{t(caption)}</caption>}
           <thead>
             <tr>
               {selection && (
@@ -206,7 +208,7 @@ export default function DataTable<T>({
                     type="checkbox"
                     checked={allSelected}
                     onChange={toggleAll}
-                    aria-label="Select all rows on this page"
+                    aria-label={t("Select all rows on this page")}
                     disabled={rows.length === 0}
                   />
                 </th>
@@ -218,7 +220,7 @@ export default function DataTable<T>({
                   <th key={col.key} aria-sort={ariaSort} className={col.align ? `align-${col.align}` : undefined}>
                     {col.sortable && onSortChange ? (
                       <button type="button" className="data-table__sort" onClick={() => onHeaderClick(col)}>
-                        {col.header}
+                        {t(col.header)}
                         {active ? (
                           sort.direction === "asc" ? (
                             <ArrowUp size={14} />
@@ -230,14 +232,14 @@ export default function DataTable<T>({
                         )}
                       </button>
                     ) : (
-                      col.header
+                      t(col.header)
                     )}
                   </th>
                 );
               })}
               {rowActions?.length ? (
                 <th className="data-table__actions">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("Actions")}</span>
                 </th>
               ) : null}
             </tr>

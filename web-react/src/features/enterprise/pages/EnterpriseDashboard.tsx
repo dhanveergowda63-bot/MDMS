@@ -18,11 +18,14 @@ import ZoneMap from "../components/ZoneMap";
 import { getDashboardConsumption, getDashboardZones, getOpenCriticalCounts } from "../services/zoneMapService";
 import { refreshZones, useZoneRevision } from "../services/zoneRefresh";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 const CHART_DAYS = 30;
 const RECENT_ALERTS = 5;
 
 export default function EnterpriseDashboard() {
   const revision = useZoneRevision();
+  const { t } = useTranslation();
   const zones = useApi(async (signal) => ({ revision, zones: await getDashboardZones(signal) }), `zones:${revision}`);
   const metres = useApi(countAllMeters, `meters:${revision}`);
   const critical = useApi(countCriticalAlerts, `critical:${revision}`);
@@ -74,7 +77,7 @@ export default function EnterpriseDashboard() {
       <div className="grid grid--2">
         <ChartCard
           title="Average consumption per zone"
-          subtitle={`kWh per day, last ${CHART_DAYS} days${failedConsumption && chart.length ? " · Some zones unavailable" : ""}`}
+          subtitle={`${t("kWh per day, last {days} days", { days: CHART_DAYS })}${failedConsumption && chart.length ? ` · ${t("Some zones unavailable")}` : ""}`}
           loading={zones.loading || consumption.loading}
           error={chartError ? errorMessage(chartError) : failedConsumption && !chart.length ? "Consumption is unavailable." : undefined}
           empty={chart.length === 0}
@@ -88,7 +91,7 @@ export default function EnterpriseDashboard() {
         </ChartCard>
 
         <section className="card">
-          <h2 className="card__title">Recent critical alerts</h2>
+          <h2 className="card__title">{t("Recent critical alerts")}</h2>
           {recent.loading ? (
             <Skeleton height={200} radius={8} />
           ) : recent.error ? (
@@ -102,7 +105,7 @@ export default function EnterpriseDashboard() {
                   <li key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
                     <div className="row">
                       <StatusBadge status={a.severity} />
-                      <strong>{a.type}</strong>
+                      <strong>{t(a.type)}</strong>
                     </div>
                     <div className="muted">
                       {a.meterId} · {a.zoneName} · {formatDateTime(a.createdAt)}
@@ -112,7 +115,7 @@ export default function EnterpriseDashboard() {
               </ul>
               <p style={{ marginTop: 12 }}>
                 <Link to="/enterprise/alerts" className="link">
-                  View all alerts
+                  {t("View all alerts")}
                 </Link>
               </p>
             </>

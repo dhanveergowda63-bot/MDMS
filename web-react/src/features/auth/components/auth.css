@@ -21,6 +21,17 @@
 .auth-pane__toolbar {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
+}
+.auth-language {
+  height: var(--icon-button-size);
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
 }
 .auth-theme {
   border: 1px solid var(--border-strong);

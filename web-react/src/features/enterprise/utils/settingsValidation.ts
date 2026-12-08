@@ -1,4 +1,5 @@
 import type { FormErrors } from "../../../shared/hooks/useForm";
+import { translate } from "../../../shared/i18n/i18n";
 
 // Numbers are kept as text while the person types, and checked on submit.
 export interface SettingsFormValues {
@@ -21,10 +22,11 @@ const wholeNumber = (
   max: number,
 ): string | undefined => {
   const text = value.trim();
-  if (!text) return `${label} is required.`;
-  if (!/^\d+$/.test(text)) return `${label} must be a whole number.`;
+  const name = translate(label);
+  if (!text) return translate("{label} is required.", { label: name });
+  if (!/^\d+$/.test(text)) return translate("{label} must be a whole number.", { label: name });
   const n = Number(text);
-  if (n < min || n > max) return `${label} must be between ${min} and ${max}.`;
+  if (n < min || n > max) return translate("{label} must be between {min} and {max}.", { label: name, min, max });
   return undefined;
 };
 

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import AuthLayout from "./AuthLayout";
 import type { ResetLinkProblem } from "../types/auth";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./auth.css";
 
 const TITLES: Record<ResetLinkProblem, string> = {
@@ -22,15 +23,16 @@ interface ResetLinkMessageProps {
 }
 
 export default function ResetLinkMessage({ problem }: ResetLinkMessageProps) {
+  const { t } = useTranslation();
   return (
     <AuthLayout title={TITLES[problem]}>
-      <p className="auth-message">{MESSAGES[problem]}</p>
+      <p className="auth-message">{t(MESSAGES[problem])}</p>
       <Link to="/forgot-password" className="auth-btn auth-btn--link">
-        Request a new link
+        {t("Request a new link")}
       </Link>
       <div className="auth-center">
         <Link to="/login" className="auth-link">
-          Back to Login
+          {t("Back to Login")}
         </Link>
       </div>
     </AuthLayout>

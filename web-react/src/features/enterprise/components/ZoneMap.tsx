@@ -14,6 +14,7 @@ import { errorMessage } from "../../../shared/utils/format";
 import { getZoneMarkers } from "../services/zoneMapService";
 import type { DashboardConsumption, ZoneMarker } from "../services/zoneMapService";
 import ZoneMapPopup from "./ZoneMapPopup";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const ZONE_ZOOM = 10;
 
@@ -38,6 +39,7 @@ function fitZones(map: MapRef, zones: ZoneMarker[]) {
 
 export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props) {
   const [map, setMap] = useState<MapRef | null>(null);
+  const { t } = useTranslation();
   const fitted = useRef<{ map: MapRef; positions: string } | null>(null);
   const hoverTimeout = useRef<number | undefined>(undefined);
   const [selection, select] = useState<{ id: string; pinned: boolean } | null>(null);
@@ -74,18 +76,18 @@ export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props
   return (
     <section className="card">
       <div className="mdms-map__heading">
-        <h2 className="card__title">Zones on the map</h2>
+        <h2 className="card__title">{t("Zones on the map")}</h2>
         <div className="row">
           <Button size="sm" onClick={onRefresh} disabled={zones.loading}>{zones.loading ? "Refreshing…" : "Refresh zones"}</Button>
           <Button size="sm" onClick={() => map && fitZones(map, markers)} disabled={!markers.length || !map}>Fit to zones</Button>
         </div>
       </div>
-      {Boolean(zones.error) && <p className="mdms-map__message" role="alert">Could not load zones. {errorMessage(zones.error)}</p>}
+      {Boolean(zones.error) && <p className="mdms-map__message" role="alert">{t("Could not load zones.")} {t(errorMessage(zones.error))}</p>}
       {zones.loading && !zones.data && <Skeleton height={380} radius={8} />}
       {(!zones.loading || zones.data) && (
         <MapSurface
           ref={setMap}
-          label="Enterprise zone map"
+          label={t("Enterprise zone map")}
           initialViewState={DEFAULT_MAP_VIEW}
           onClick={closePopup}
         >
@@ -138,12 +140,17 @@ export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props
       )}
       {missingCoordinates > 0 && (
         <p className="mdms-map__message muted" role="status">
-          {missingCoordinates} {missingCoordinates === 1 ? "active zone has" : "active zones have"} missing or invalid coordinates.
+          {t(
+            missingCoordinates === 1
+              ? "{count} active zone has missing or invalid coordinates."
+              : "{count} active zones have missing or invalid coordinates.",
+            { count: missingCoordinates },
+          )}
         </p>
       )}
       {markers.length > 0 && (
         <details className="mdms-map__directory">
-          <summary>Zone links</summary>
+          <summary>{t("Zone links")}</summary>
           <ul>
             {markers.map((zone) => <li key={zone.id}><Link className="link" to={`/enterprise/zones/${zone.id}`}>{zone.name}</Link></li>)}
           </ul>

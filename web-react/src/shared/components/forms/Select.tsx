@@ -1,6 +1,7 @@
 import { forwardRef, useId } from "react";
 import type { SelectHTMLAttributes } from "react";
 import "./forms.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export interface SelectOption {
   value: string;
@@ -20,10 +21,11 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, options, error, placeholder, compact, id, className = "", ...rest }, ref) => {
     const autoId = useId();
     const selectId = id ?? autoId;
+    const { t } = useTranslation();
     return (
       <div className={`field ${compact ? "field--compact" : ""}`}>
         <label htmlFor={selectId} className={compact ? "sr-only" : "field__label"}>
-          {label}
+          {t(label)}
         </label>
         <select
           ref={ref}
@@ -33,16 +35,16 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           aria-describedby={error ? `${selectId}-error` : undefined}
           {...rest}
         >
-          {placeholder !== undefined && <option value="">{placeholder}</option>}
+          {placeholder !== undefined && <option value="">{t(placeholder)}</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
         </select>
         {error && (
           <p id={`${selectId}-error`} className="field__error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
       </div>

@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { axisProps, chartColors, tooltipProps } from "./chartTheme";
 import { formatNumber } from "../../utils/format";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export interface ChartSeries<T> {
   key: keyof T & string;
@@ -37,6 +38,7 @@ export default function ConsumptionChart<T>({
   type = "line",
   unit = "kWh",
 }: ConsumptionChartProps<T>) {
+  const { t } = useTranslation();
   // Plain strings: Recharts would otherwise infer a generic row type from the
   // key and reject it. The keys are already checked as keyof T in the props.
   const xDataKey: string = xKey;
@@ -54,7 +56,7 @@ export default function ConsumptionChart<T>({
       />
       <Tooltip
         {...tooltipProps}
-        formatter={(value, name) => [`${formatNumber(Number(value), 1)} ${unit}`, name]}
+        formatter={(value, name) => [`${formatNumber(Number(value), 1)} ${t(unit)}`, name]}
       />
       {series.length > 1 && (
         <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="muted">{label}</span>} />
@@ -64,7 +66,7 @@ export default function ConsumptionChart<T>({
 
   return (
     <div className="consumption-chart">
-      <span className="consumption-chart__unit">{unit}</span>
+      <span className="consumption-chart__unit">{t(unit)}</span>
       <ResponsiveContainer width="100%" height="100%">
         {type === "bar" ? (
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -73,7 +75,7 @@ export default function ConsumptionChart<T>({
               <Bar
                 key={s.key}
                 dataKey={seriesKey(s)}
-                name={s.name}
+                name={t(s.name)}
                 fill={color(i)}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={48}
@@ -88,7 +90,7 @@ export default function ConsumptionChart<T>({
                 key={s.key}
                 type="monotone"
                 dataKey={seriesKey(s)}
-                name={s.name}
+                name={t(s.name)}
                 stroke={color(i)}
                 strokeWidth={2}
                 strokeDasharray={i % 2 > 0 ? "5 4" : undefined}

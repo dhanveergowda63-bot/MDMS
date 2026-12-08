@@ -7,6 +7,7 @@ import { useApi } from "../../../shared/hooks/useApi";
 import type { User } from "../../../shared/types/models";
 import { errorMessage, formatDate } from "../../../shared/utils/format";
 import { getMetersByOwner } from "../services/meterService";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 type Tab = "details" | "meters";
 
@@ -18,6 +19,7 @@ interface CustomerDetailsModalProps {
 // The person and the meters they own. Meter actions live on Meter Management.
 export default function CustomerDetailsModal({ customer, onClose }: CustomerDetailsModalProps) {
   const [tab, setTab] = useState<Tab>("details");
+  const { t } = useTranslation();
   const meters = useApi((s) => getMetersByOwner(customer.id, s), `owner-meters:${customer.id}`);
   const meterCount = meters.data?.length ?? customer.meterCount ?? 0;
 
@@ -29,35 +31,35 @@ export default function CustomerDetailsModal({ customer, onClose }: CustomerDeta
         onChange={setTab}
         tabs={[
           { id: "details", label: "Details" },
-          { id: "meters", label: `Meters (${meterCount})` },
+          { id: "meters", label: t("Meters ({count})", { count: meterCount }) },
         ]}
       />
       {tab === "details" ? (
         <dl className="detail-grid">
           <div>
-            <dt>Customer ID</dt>
+            <dt>{t("Customer ID")}</dt>
             <dd>{customer.id}</dd>
           </div>
           <div>
-            <dt>Status</dt>
+            <dt>{t("Status")}</dt>
             <dd>
               <StatusBadge status={customer.status} />
             </dd>
           </div>
           <div>
-            <dt>Email</dt>
+            <dt>{t("Email")}</dt>
             <dd>{customer.email}</dd>
           </div>
           <div>
-            <dt>Phone</dt>
+            <dt>{t("Phone")}</dt>
             <dd>{customer.phone}</dd>
           </div>
           <div>
-            <dt>Customer since</dt>
+            <dt>{t("Customer since")}</dt>
             <dd>{formatDate(customer.joinedOn)}</dd>
           </div>
           <div>
-            <dt>Meters owned</dt>
+            <dt>{t("Meters owned")}</dt>
             <dd>{meterCount}</dd>
           </div>
         </dl>

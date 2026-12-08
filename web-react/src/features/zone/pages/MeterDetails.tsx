@@ -18,6 +18,7 @@ import { errorMessage, formatDate, formatDateTime, formatKwh, isNotFound } from 
 import { useZoneId } from "../hooks/useCurrentZone";
 import { getLatestMeterReadings, getMeter, getMeterReadingsPage } from "../services/meterService";
 import { toDailyPoints } from "../utils/consumption";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const READINGS_PAGE_SIZE = 10;
 
@@ -34,43 +35,44 @@ const readingColumns: Column<MeterReading>[] = [
 ];
 
 function MeterInfo({ meter }: { meter: Meter }) {
+  const { t } = useTranslation();
   return (
     <section className="card">
-      <h2 className="card__title">Meter information</h2>
+      <h2 className="card__title">{t("Meter information")}</h2>
       <dl className="detail-grid">
         <div>
-          <dt>Meter ID</dt>
+          <dt>{t("Meter ID")}</dt>
           <dd>{meter.id}</dd>
         </div>
         <div>
-          <dt>Owner</dt>
+          <dt>{t("Owner")}</dt>
           <dd>
             {meter.ownerName} <span className="muted">({meter.ownerId})</span>
           </dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt>{t("Status")}</dt>
           <dd>
             <StatusBadge status={meter.status} />
           </dd>
         </div>
         <div>
-          <dt>Tariff category</dt>
-          <dd>{meter.tariffCategory}</dd>
+          <dt>{t("Tariff category")}</dt>
+          <dd>{t(meter.tariffCategory)}</dd>
         </div>
         <div>
-          <dt>Installed on</dt>
+          <dt>{t("Installed on")}</dt>
           <dd>{formatDate(meter.installedDate)}</dd>
         </div>
         <div>
-          <dt>Last reading</dt>
+          <dt>{t("Last reading")}</dt>
           <dd className="mono">
             {formatKwh(meter.lastReadingKwh, 2)}
             {meter.lastReadingAt && <div className="muted">{formatDateTime(meter.lastReadingAt)}</div>}
           </dd>
         </div>
         <div style={{ gridColumn: "1 / -1" }}>
-          <dt>Address</dt>
+          <dt>{t("Address")}</dt>
           <dd>{meter.address}</dd>
         </div>
       </dl>
@@ -83,6 +85,7 @@ function MeterUsage({ meter }: { meter: Meter }) {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortState>({ field: "date", direction: "desc" });
   const days = range === "week" ? 7 : 30;
+  const { t } = useTranslation();
 
   const usage = useApi((s) => getLatestMeterReadings(meter.id, days, s), `usage:${meter.id}:${days}`);
   const readings = useApi(
@@ -96,7 +99,7 @@ function MeterUsage({ meter }: { meter: Meter }) {
     <>
       <ChartCard
         title="Usage"
-        subtitle={`Daily consumption, last ${days} days`}
+        subtitle={t("Daily consumption, last {days} days", { days })}
         range={range}
         ranges={["week", "month"]}
         onRangeChange={setRange}
@@ -110,7 +113,7 @@ function MeterUsage({ meter }: { meter: Meter }) {
 
       <section className="page">
         <h2 className="card__title" style={{ margin: 0 }}>
-          Recent readings
+          {t("Recent readings")}
         </h2>
         <DataTable
           columns={readingColumns}
@@ -141,6 +144,7 @@ export default function MeterDetails() {
   const { meterId = "" } = useParams();
   const zoneId = useZoneId();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const meter = useApi((s) => getMeter(meterId, s), `meter:${meterId}`);
 
   const back = (
@@ -156,7 +160,7 @@ export default function MeterDetails() {
   if (isNotFound(meter.error) || notInZone || !meter.data) {
     return (
       <div className="page">
-        <PageHeader title={`Meter ${meterId}`} actions={back} />
+        <PageHeader title={t("Meter {id}", { id: meterId })} actions={back} />
         <div className="card">
           <EmptyState
             tone={meter.error && !isNotFound(meter.error) ? "error" : "default"}
@@ -167,7 +171,8 @@ export default function MeterDetails() {
                 errorMessage(meter.error)
               ) : (
                 <>
-                  There is no meter <strong>{meterId}</strong> in this zone. <Link to="/zone/meters" className="link">Back to meter list</Link>
+                  {t("There is no meter {id} in this zone.", { id: meterId })}{" "}
+                  <Link to="/zone/meters" className="link">{t("Back to meter list")}</Link>
                 </>
               )
             }
@@ -183,7 +188,7 @@ export default function MeterDetails() {
       <PageHeader
         title={
           <span className="row">
-            Meter {m.id} <StatusBadge status={m.status} />
+            {t("Meter {id}", { id: m.id })} <StatusBadge status={m.status} />
           </span>
         }
         subtitle={`${m.ownerName} · ${m.zoneName}`}

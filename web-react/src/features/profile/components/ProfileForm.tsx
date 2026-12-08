@@ -9,11 +9,13 @@ import { useAuth } from "../../../shared/auth/auth-context";
 import { errorMessage } from "../../../shared/utils/format";
 import { updateProfile } from "../services/profileService";
 import { validateProfile } from "../utils/validation";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 // Profile tab: name and phone are saved with PUT /me; the email is the login and stays read-only.
 export default function ProfileForm({ initial, onSaved }: { initial: ProfileFormValues; onSaved: () => void }) {
   const { showToast } = useToast();
   const { updateUser } = useAuth();
+  const { t } = useTranslation();
   const [saved, setSaved] = useState(initial);
   const [saving, setSaving] = useState(false);
   const { values, errors, setField, handleSubmit, reset } = useForm(saved, validateProfile);
@@ -51,7 +53,7 @@ export default function ProfileForm({ initial, onSaved }: { initial: ProfileForm
           autoComplete="email"
           value={values.email}
           readOnly
-          title="The email is your login and cannot be changed here."
+          title={t("The email is your login and cannot be changed here.")}
         />
         <Input
           label="Phone"

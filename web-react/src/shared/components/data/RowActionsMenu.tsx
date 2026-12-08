@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { EllipsisVertical } from "lucide-react";
 import type { RowAction } from "./DataTable";
 import "./data.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 const MENU_WIDTH = 180;
 
@@ -19,6 +20,7 @@ export default function RowActionsMenu<T>({ row, actions }: RowActionsMenuProps<
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = position !== null;
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +69,7 @@ export default function RowActionsMenu<T>({ row, actions }: RowActionsMenuProps<
         ref={buttonRef}
         type="button"
         className="icon-btn"
-        aria-label="Row actions"
+        aria-label={t("Row actions")}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
@@ -91,7 +93,7 @@ export default function RowActionsMenu<T>({ row, actions }: RowActionsMenuProps<
                     action.onClick(row);
                   }}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               );
             })}

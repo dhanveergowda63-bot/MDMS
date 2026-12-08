@@ -5,6 +5,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import Button from "../components/ui/Button";
 import { useTheme } from "../theme/theme-context";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { useTranslation } from "../i18n/useTranslation";
 import "./maps.css";
 
 const customStyle = import.meta.env.VITE_MAP_STYLE_URL?.trim();
@@ -12,6 +13,7 @@ const customStyle = import.meta.env.VITE_MAP_STYLE_URL?.trim();
 type Props = ComponentProps<typeof Map> & { label: string; picker?: boolean };
 
 export default function MapSurface({ label, picker, children, ...props }: Props) {
+  const { t } = useTranslation();
   const { theme } = useTheme();
   const mapStyle = customStyle || `https://tiles.openfreemap.org/styles/${theme === "dark" ? "dark" : "liberty"}`;
   const [attempt, setAttempt] = useState(0);
@@ -37,7 +39,7 @@ export default function MapSurface({ label, picker, children, ...props }: Props)
 
   return (
     <>
-      <div className={`mdms-map${picker ? " mdms-map--picker" : ""}`} role="region" aria-label={label}>
+      <div className={`mdms-map${picker ? " mdms-map--picker" : ""}`} role="region" aria-label={label && t(label)}>
         <Map
           key={attempt}
           {...props}
@@ -66,11 +68,11 @@ export default function MapSurface({ label, picker, children, ...props }: Props)
       </div>
       {message && (
         <div className="mdms-map__feedback">
-          <span role="status">{message}</span>
+          <span role="status">{t(message)}</span>
           <Button size="sm" onClick={retry}>Retry basemap</Button>
         </div>
       )}
-      {!ready && !message && <p className="mdms-map__message muted" role="status">Loading basemap…</p>}
+      {!ready && !message && <p className="mdms-map__message muted" role="status">{t("Loading basemap…")}</p>}
     </>
   );
 }

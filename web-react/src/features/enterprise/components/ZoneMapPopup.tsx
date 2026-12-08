@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "../../../shared/components/data/StatusBadge";
 import type { ApiResult } from "../../../shared/hooks/useApi";
-import { formatKwh, formatNumber } from "../../../shared/utils/format";
+import { formatKwh, formatMonth, formatNumber } from "../../../shared/utils/format";
 import type { DashboardConsumption, ZoneMarker } from "../services/zoneMapService";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
-const reportMonth = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
 interface Props {
   zone: ZoneMarker;
@@ -21,8 +21,9 @@ function consumptionValue(zone: ZoneMarker, consumption: Props["consumption"]) {
 }
 
 export default function ZoneMapPopup({ zone, consumption, alerts }: Props) {
+  const { t } = useTranslation();
   const month = consumption.loading || consumption.error ? undefined : consumption.data?.month;
-  const period = month ? reportMonth.format(new Date(`${month}-01T00:00:00Z`)) : undefined;
+  const period = month ? formatMonth(month) : undefined;
   const critical = alerts.loading ? "Loading…" : alerts.error || !alerts.data
     ? "Unavailable" : formatNumber(alerts.data.get(zone.id) ?? 0, 0);
 
@@ -34,12 +35,12 @@ export default function ZoneMapPopup({ zone, consumption, alerts }: Props) {
         <StatusBadge status={zone.status} />
       </div>
       <dl className="mdms-map__metrics">
-        <dt>Customers</dt><dd>{formatNumber(zone.totalUsers, 0)}</dd>
-        <dt>Meters</dt><dd>{formatNumber(zone.totalMeters, 0)}</dd>
-        <dt>Consumption{period && <small>{period}</small>}</dt><dd>{consumptionValue(zone, consumption)}</dd>
-        <dt>Open critical alerts</dt><dd>{critical}</dd>
+        <dt>{t("Customers")}</dt><dd>{formatNumber(zone.totalUsers, 0)}</dd>
+        <dt>{t("Meters")}</dt><dd>{formatNumber(zone.totalMeters, 0)}</dd>
+        <dt>{t("Consumption")}{period && <small>{period}</small>}</dt><dd>{t(consumptionValue(zone, consumption))}</dd>
+        <dt>{t("Open critical alerts")}</dt><dd>{t(critical)}</dd>
       </dl>
-      <Link className="link" to={`/enterprise/zones/${zone.id}`}>View zone details</Link>
+      <Link className="link" to={`/enterprise/zones/${zone.id}`}>{t("View zone details")}</Link>
     </div>
   );
 }

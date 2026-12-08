@@ -18,6 +18,8 @@ import { getLatestZoneConsumption } from "../services/zoneService";
 import { monthByWeek, toDailyPoints } from "../utils/consumption";
 import type { ZoneDailyConsumption } from "../types/zone";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 const HISTORY_DAYS = 90;
 
 // This month's average daily kWh per meter compared with the days before it.
@@ -39,6 +41,7 @@ export default function ZoneDashboard() {
   const [mapVersion, setMapVersion] = useState(0);
   const { zoneId, zoneName, zone } = useCurrentZone(mapVersion);
   const [range, setRange] = useState<TimeRange>("week");
+  const { t } = useTranslation();
 
   const activeMeters = useApi((s) => countZoneMeters(zoneId, "Active", s), `active-meters:${zoneId}:${mapVersion}`);
   const pendingAlerts = useApi((s) => countPendingAlerts(zoneId, s), `pending-alerts:${zoneId}:${mapVersion}`);
@@ -53,7 +56,7 @@ export default function ZoneDashboard() {
     <div className="page">
       <PageHeader
         title="Zone dashboard"
-        subtitle={`Zone: ${zoneName}`}
+        subtitle={t("Zone: {zone}", { zone: zoneName })}
         actions={
           <>
             <Button variant="primary" icon={<Plus size={16} />} onClick={() => navigate("/zone/meters?add=1")}>
@@ -73,7 +76,7 @@ export default function ZoneDashboard() {
           tone="success"
           loading={activeMeters.loading}
           value={activeMeters.error ? "—" : formatNumber(activeMeters.data ?? 0, 0)}
-          hint={zone ? `of ${zone.totalMeters} meters in the zone` : undefined}
+          hint={zone ? t("of {count} meters in the zone", { count: zone.totalMeters }) : undefined}
           link={{ to: "/zone/meters", label: "Meters" }}
         />
         <StatCard
@@ -84,7 +87,10 @@ export default function ZoneDashboard() {
           value={usage ? formatPercent(usage.changePercent) : "—"}
           hint={
             usage
-              ? `${formatNumber(usage.thisMonth)} kWh per meter/day this month vs ${formatNumber(usage.baseline)} before`
+              ? t("{now} kWh per meter/day this month vs {before} before", {
+                  now: formatNumber(usage.thisMonth),
+                  before: formatNumber(usage.baseline),
+                })
               : undefined
           }
           link={{ to: "/zone/reports", label: "Reports" }}
