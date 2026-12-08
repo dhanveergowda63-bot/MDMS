@@ -6,7 +6,7 @@
         <div class="pager__links">
             @if (Model.Page > 1)
             {
-                <a class="pager__link" href="@UrlState.With(Context.Request, ("page", (Model.Page - 1).ToString()))">‹ Previous</a>
+                <a class="pager__link" href="@UrlState.With(Context.Request, (Model.PageKey, (Model.Page - 1).ToString()))">‹ Previous</a>
             }
             else
             {
@@ -15,7 +15,7 @@
             <span class="pager__current">Page @Model.Page of @Model.TotalPages</span>
             @if (Model.Page < Model.TotalPages)
             {
-                <a class="pager__link" href="@UrlState.With(Context.Request, ("page", (Model.Page + 1).ToString()))">Next ›</a>
+                <a class="pager__link" href="@UrlState.With(Context.Request, (Model.PageKey, (Model.Page + 1).ToString()))">Next ›</a>
             }
             else
             {

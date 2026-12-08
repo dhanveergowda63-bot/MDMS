@@ -47,6 +47,6 @@
     }
     else
     {
-        <partial name="_AlertTable" model='(Model.Alerts, false, (string?)null)' />
+        <partial name="_AlertTable" model="new AlertTableViewModel(Model.Alerts, false)" />
     }
 </section>

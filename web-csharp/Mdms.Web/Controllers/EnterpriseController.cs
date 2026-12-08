@@ -252,21 +252,30 @@ public sealed class EnterpriseController(
 
     [HttpGet("alerts")]
     public async Task<IActionResult> Alerts(int page = 1, string? search = null, int? zoneId = null, string? severity = null,
-        string? status = null, string? sort = null, CancellationToken ct = default)
+        string? status = null, string? sort = null, string? type = null, CancellationToken ct = default)
     {
         severity = UrlState.Allowed(severity, FilterOptions.Values(FilterOptions.Severity));
         status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AlertStatus));
+        type = UrlState.Allowed(type, FilterOptions.Values(FilterOptions.AlertType));
         sort = UrlState.Allowed(sort, "createdAt", "-createdAt") ?? "-createdAt";
         search = Trim(search);
+        page = Math.Clamp(page, 1, 10_000);
 
         var zonesTask = ZoneOptionsAsync(ct);
-        var listTask = alerts.ListAsync(new AlertListQuery
+        var listTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
-            ZoneId = zoneId, Severity = severity, Status = status, Search = search, Sort = sort,
-            Page = Math.Max(1, page), PageSize = PageSize,
-        }, ct);
+            ZoneId = zoneId, Severity = severity, Status = status, Type = type, Search = search, Sort = sort,
+            Page = page, PageSize = PageSize,
+        }, ct));
         await Task.WhenAll(zonesTask, listTask);
-        return View(new EnterpriseAlertsViewModel(listTask.Result, zonesTask.Result, search, zoneId, severity, status, sort));
+        var (list, error) = listTask.Result;
+        if (list is not null)
+        {
+            int lastPage = new PagerViewModel(page, PageSize, list.TotalCount).TotalPages;
+            if (page > lastPage) return LocalRedirect(UrlState.With(Request, ("page", lastPage.ToString())));
+        }
+        return View(new EnterpriseAlertsViewModel(list ?? new([], page, PageSize, 0),
+            zonesTask.Result, search, zoneId, severity, status, sort, type, error is not null));
     }
 
     [HttpGet("audit-logs")]

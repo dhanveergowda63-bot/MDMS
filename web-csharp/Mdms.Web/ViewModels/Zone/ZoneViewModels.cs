@@ -49,7 +49,8 @@ public sealed record ZoneConsumptionReportViewModel(
 }
 
 public sealed record ZoneAlertsViewModel(
-    string ZoneName, PagedResult<AlertDto> Alerts, string? Search, string? Severity, string? Status, string? Sort);
+    string ZoneName, PagedResult<AlertDto> Alerts, string? Search, string? Severity, string? Status, string? Sort,
+    string? Type, bool AlertsUnavailable);
 
 /// <summary>The Settings form. Rules match the React app's zone settings validation.</summary>
 public sealed class ZoneSettingsForm : IValidatableObject

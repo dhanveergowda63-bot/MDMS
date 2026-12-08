@@ -276,21 +276,30 @@ public sealed class ZoneController(
 
     [HttpGet("alerts")]
     public async Task<IActionResult> Alerts(int page = 1, string? search = null, string? severity = null,
-        string? status = null, string? sort = null, CancellationToken ct = default)
+        string? status = null, string? sort = null, string? type = null, CancellationToken ct = default)
     {
         severity = UrlState.Allowed(severity, FilterOptions.Values(FilterOptions.Severity));
         status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AlertStatus));
+        type = UrlState.Allowed(type, FilterOptions.Values(FilterOptions.AlertType));
         sort = UrlState.Allowed(sort, "createdAt", "-createdAt") ?? "-createdAt";
         search = Trim(search);
+        page = Math.Clamp(page, 1, 10_000);
 
         var zoneTask = zones.GetAsync(MyZone, ct);
-        var listTask = alerts.ListAsync(new AlertListQuery
+        var listTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
-            ZoneId = MyZone, Severity = severity, Status = status, Search = search, Sort = sort,
-            Page = Math.Max(1, page), PageSize = PageSize,
-        }, ct);
+            ZoneId = MyZone, Severity = severity, Status = status, Type = type, Search = search, Sort = sort,
+            Page = page, PageSize = PageSize,
+        }, ct));
         await Task.WhenAll(zoneTask, listTask);
-        return View(new ZoneAlertsViewModel(zoneTask.Result.Name, listTask.Result, search, severity, status, sort));
+        var (list, error) = listTask.Result;
+        if (list is not null)
+        {
+            int lastPage = new PagerViewModel(page, PageSize, list.TotalCount).TotalPages;
+            if (page > lastPage) return LocalRedirect(UrlState.With(Request, ("page", lastPage.ToString())));
+        }
+        return View(new ZoneAlertsViewModel(zoneTask.Result.Name, list ?? new([], page, PageSize, 0),
+            search, severity, status, sort, type, error is not null));
     }
 
     [HttpGet("settings")]

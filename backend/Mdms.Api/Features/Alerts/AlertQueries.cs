@@ -39,8 +39,10 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         return alerts;
     }
 
-    public IQueryable<AlertDto> Project() =>
-        InScope().Select(a => new AlertDto
+    public IQueryable<AlertDto> Project()
+    {
+        bool isAdministrator = user.IsInRole(Roles.Enterprise) || user.IsInRole(Roles.ZoneAdmin);
+        return InScope().Select(a => new AlertDto
         {
             Id = a.AlertId,
             MeterId = a.MeterId,
@@ -51,9 +53,14 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             Message = a.Message,
             CreatedAt = a.CreatedAt,
             ResolvedAt = a.ResolvedAt,
+            StatusChangedBy = isAdministrator ? a.StatusChangedBy : null,
+            StatusChangedAt = isAdministrator ? a.StatusChangedAt : null,
+            StatusChangeNote = isAdministrator ? a.StatusChangeNote : null,
             ZoneId = a.Meter.ZoneId,
             ZoneName = a.Meter.Zone.Name
         });
+    }
+
     public async Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct)
     {
         var query = Project();
@@ -78,6 +85,11 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         if(q.Status is not null)
         {
             query = query.Where(a => a.Status == q.Status);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Type))
+        {
+            string type = q.Type.Trim();
+            query = query.Where(a => a.Type == type);
         }
         
         int total = await query.CountAsync(ct);

@@ -1,0 +1,28 @@
+@model AlertActionViewModel
+@{
+    ViewData["Title"] = $"{Model.ActionLabel} alert";
+}
+<partial name="_PageHeader" model='(ViewData["Title"]!.ToString()!, $"Alert #{Model.Alert.Id}")' />
+
+<section class="card narrow">
+    <form data-management-form method="post" asp-antiforgery="true">
+        <p><strong>@Model.Alert.Type</strong> · <span class="mono">@Model.Alert.MeterNumber</span></p>
+        <p>
+            <partial name="_StatusBadge" model="Model.Alert.Severity" />
+            <partial name="_StatusBadge" model="Model.Alert.Status" />
+        </p>
+        <div asp-validation-summary="ModelOnly" class="form-error" role="alert"></div>
+        <label class="field">
+            <span class="field__label">@(Model.Resolving ? "Resolution note" : "Acknowledgement note (optional)")</span>
+            <textarea asp-for="Note" class="field__input" rows="4" required="@Model.Resolving"
+                      data-alert-note aria-describedby="alert-note-hint"></textarea>
+            <span id="alert-note-hint" class="muted">Up to 500 characters, excluding surrounding whitespace.</span>
+            <span asp-validation-for="Note" class="field__error"></span>
+        </label>
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <div class="row" data-management-footer>
+            <a class="btn" href="@Model.ReturnUrl">Cancel</a>
+            <button class="btn btn--primary" type="submit" data-busy-text="Updating…">@Model.ActionLabel alert</button>
+        </div>
+    </form>
+</section>

@@ -459,6 +459,32 @@ Use an approved isolated PostgreSQL database with the acknowledgement migrations
 
 ---
 
+## MVC alert management (D3.3)
+
+Enterprise Admins use `/enterprise/alerts`. Zone Admins use `/zone/alerts` for their assigned zone. Both lists filter on the API by status, severity, alert type, and meter or type search. Enterprise Admins can also filter by zone. Sorting, pagination, and the selected filters stay in the URL. Reset filters returns to the default list.
+
+Use **Acknowledge** on an Open alert or **Resolve** on an Open or Acknowledged alert. The confirmation form shows the alert type, severity and meter. Acknowledgement accepts an optional note of up to 500 characters after trimming. Resolution requires a note of 1–500 characters after trimming. MVC validates the form and antiforgery token before forwarding the request with the signed-in user's API token. It reloads the filtered list after the API confirms the change or reports a stale alert. If a change removes the last item on a page, the list returns to the last available page.
+
+The alert list shows the meter, message, status and severity. Administrators can expand **Status details** to see saved lifecycle information when present. Customers see the status of their own meter alerts at `/user/alerts`, alongside their existing notifications. The meter link opens the existing meter details or meter data page. Customers cannot submit lifecycle actions or see the staff-only note and administrator fields.
+
+For manual verification, point the MVC app's `ApiSettings__BaseUrl` at an API using an approved isolated PostgreSQL database with the Phase 3 migrations and their earlier prerequisites already installed. The Phase 3 migrations, in dependency order, are:
+
+1. `20261207141112_AddAutomaticAlertPersistence`
+2. `20261207144839_AddMeterActivationTracking`
+3. `20261208044804_MakeAlertOccurrencesDurable`
+4. `20261208044947_MoveMeterActivationToApplication`
+
+Start MVC with `dotnet run --project web-csharp/Mdms.Web/Mdms.Web.csproj` and open `http://localhost:5210/login`. Keep automatic evaluation disabled.
+
+1. Sign in as each administrator in turn. Open the role's alert list, combine status, severity and type filters, and page through results. For Enterprise, select a zone. Verify the meter link and Reset filters.
+2. Open an Open alert's **Acknowledge** dialog and confirm without a note. Check the new status and that Resolve remains available. Try Resolve with a blank note or one longer than 500 characters, then submit a valid note and expand Status details. Check that the filters remain selected and a resolved alert drops out of an Open or Acknowledged list.
+3. Open the same alert in two sessions and resolve it in one. Confirm the other session refreshes to the current state. With the browser network throttled, confirm repeated clicks during the update send one request.
+4. Sign in as a customer and verify that an alert's status is visible and its meter link opens the correct meter. Follow an existing alert notification link. Check that actions and staff notes are absent. Repeat at a narrow viewport and verify the table, filters and dialog are usable.
+
+The API and MVC changes are additive. React continues to use its existing pages. Verification against shared Prisma depends on Alex's migration rollout.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

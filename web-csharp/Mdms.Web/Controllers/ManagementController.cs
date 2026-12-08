@@ -355,6 +355,97 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
     private IActionResult AfterSave(string destination) =>
         Request.Headers["X-MDMS-Dialog"] == "1" ? Json(new { location = destination }) : Redirect(destination);
 
+    [HttpGet("/enterprise/alerts/{id:int:min(1)}/{transition:regex(^(acknowledge|resolve)$)}")]
+    [HttpGet("/zone/alerts/{id:int:min(1)}/{transition:regex(^(acknowledge|resolve)$)}")]
+    public async Task<IActionResult> ConfirmAlertAction(int id, string transition, string? returnUrl, CancellationToken ct)
+    {
+        if (!AllowedWorkspace) return Forbid();
+        var alert = await alerts.GetAsync(id, ct);
+        if (!CanManageZone(alert.ZoneId)) return NotFound();
+
+        string destination = AlertReturnUrl(returnUrl);
+        bool resolving = string.Equals(transition, "resolve", StringComparison.OrdinalIgnoreCase);
+        if (!CanChangeAlert(alert, resolving))
+            return AlertFeedback(destination, "The alert status has changed. Check the refreshed list.");
+
+        return View("AlertAction", new AlertActionViewModel(alert, resolving, destination));
+    }
+
+    [HttpPost("/enterprise/alerts/{id:int:min(1)}/{transition:regex(^(acknowledge|resolve)$)}")]
+    [HttpPost("/zone/alerts/{id:int:min(1)}/{transition:regex(^(acknowledge|resolve)$)}")]
+    public async Task<IActionResult> ChangeAlertStatus(int id, string transition, string? note, string? returnUrl, CancellationToken ct)
+    {
+        if (!AllowedWorkspace) return Forbid();
+        string destination = AlertReturnUrl(returnUrl);
+        bool resolving = string.Equals(transition, "resolve", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var alert = await alerts.GetAsync(id, ct);
+            if (!CanManageZone(alert.ZoneId)) return NotFound();
+            if (!CanChangeAlert(alert, resolving))
+                return AlertFeedback(destination, "The alert status has changed. Check the refreshed list.");
+
+            note = note?.Trim();
+            if (resolving && string.IsNullOrEmpty(note))
+                ModelState.AddModelError(nameof(AlertActionViewModel.Note), "Enter a resolution note.");
+            else if (note?.Length > 500)
+                ModelState.AddModelError(nameof(AlertActionViewModel.Note), "Enter a note of at most 500 characters.");
+
+            var form = new AlertActionViewModel(alert, resolving, destination, note);
+            if (!ModelState.IsValid) return View("AlertAction", form);
+
+            try
+            {
+                if (resolving)
+                    await alerts.ResolveAsync(id, new ResolveAlertRequest { Note = note }, ct);
+                else
+                    await alerts.AcknowledgeAsync(id, new AcknowledgeAlertRequest { Note = note }, ct);
+            }
+            catch (ApiValidationException error)
+            {
+                ModelState.AddApiErrors(error);
+                return View("AlertAction", form);
+            }
+
+            return AlertFeedback(destination, resolving ? "Alert resolved." : "Alert acknowledged.", success: true);
+        }
+        catch (ApiNotFoundException)
+        {
+            return AlertFeedback(destination, "This alert is no longer available.");
+        }
+        catch (ApiConflictException)
+        {
+            return AlertFeedback(destination, "The alert status has changed. Check the refreshed list.");
+        }
+        catch (ApiForbiddenException)
+        {
+            return AfterSave(Url.Content("~/access-denied"));
+        }
+        catch (ApiException error) when (CanShowWriteError(error))
+        {
+            return AlertFeedback(destination, "The alert update could not be confirmed. Check its current status before retrying.");
+        }
+    }
+
+    private static bool CanChangeAlert(AlertDto alert, bool resolving) =>
+        alert.Status == "Open" || (resolving && alert.Status == "Acknowledged");
+
+    private string AlertReturnUrl(string? returnUrl)
+    {
+        string list = Url.Content($"~/{Workspace}/alerts");
+        return returnUrl is not null && Url.IsLocalUrl(returnUrl)
+            && (returnUrl == list || returnUrl.StartsWith(list + "?", StringComparison.Ordinal))
+            ? returnUrl
+            : list;
+    }
+
+    private IActionResult AlertFeedback(string destination, string message, bool success = false)
+    {
+        TempData["Toast"] = message;
+        TempData["ToastTone"] = success ? "success" : "error";
+        return AfterSave(destination);
+    }
+
     private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromMinutes(330)).DateTime);
 
     private void ValidateMeter(MeterFormViewModel form, bool creating)

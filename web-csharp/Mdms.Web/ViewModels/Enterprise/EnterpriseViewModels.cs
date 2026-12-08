@@ -45,7 +45,7 @@ public sealed record EnterpriseReportsViewModel(
 
 public sealed record EnterpriseAlertsViewModel(
     PagedResult<AlertDto> Alerts, IReadOnlyList<SelectOption> Zones,
-    string? Search, int? ZoneId, string? Severity, string? Status, string? Sort);
+    string? Search, int? ZoneId, string? Severity, string? Status, string? Sort, string? Type, bool AlertsUnavailable);
 
 public sealed record AuditLogsViewModel(
     PagedResult<AuditLogDto> Logs, AuditLogListQuery Filters);

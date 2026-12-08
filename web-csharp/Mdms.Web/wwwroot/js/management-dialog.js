@@ -69,6 +69,7 @@ async function renderForm(html, revision) {
     form.addEventListener("submit", submit);
     setBusy(false);
     (form.querySelector(".input-validation-error:not(:disabled)") ??
+        form.querySelector("[data-alert-note]") ??
         form.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled)"))?.focus();
 
     const picker = form.querySelector("[data-location-picker]");
@@ -143,6 +144,27 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     openForm(link.href, link);
 });
+
+function validateAlertNote(note) {
+    const length = note.value.trim().length;
+    note.setCustomValidity(note.required && length === 0 ? "Enter a resolution note." :
+        length > 500 ? "Enter a note of at most 500 characters." : "");
+}
+
+document.addEventListener("input", (event) => {
+    if (event.target.matches("textarea[data-alert-note]")) validateAlertNote(event.target);
+});
+
+// Validate before either the modal save handler or the normal form submission runs.
+document.addEventListener("submit", (event) => {
+    const note = event.target.querySelector("textarea[data-alert-note]");
+    if (!note) return;
+    validateAlertNote(note);
+    if (!note.reportValidity()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+}, true);
 
 document.addEventListener("submit", (event) => {
     const form = event.target;

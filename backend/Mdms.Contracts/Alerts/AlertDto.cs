@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Mdms.Contracts.Alerts;
 
 public sealed record AlertDto
@@ -11,6 +13,12 @@ public sealed record AlertDto
     public string Message { get; init; } = string.Empty;
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? ResolvedAt { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StatusChangedBy { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? StatusChangedAt { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StatusChangeNote { get; init; }
 
     public int ZoneId {get;init;}
     public string ZoneName {get;init;} = string.Empty;

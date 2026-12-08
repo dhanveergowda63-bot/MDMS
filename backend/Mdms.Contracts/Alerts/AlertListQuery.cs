@@ -17,4 +17,6 @@ public sealed class AlertListQuery : PageQuery
     public string? Sort {get;set;}
     [AllowedValues(null, "Open", "Acknowledged", "Resolved")]
     public string? Status {get;set;}
+    [MaxLength(100)]
+    public string? Type { get; set; }
 }
