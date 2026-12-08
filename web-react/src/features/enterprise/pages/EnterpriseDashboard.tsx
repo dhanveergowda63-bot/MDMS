@@ -79,11 +79,11 @@ export default function EnterpriseDashboard() {
       </div>
       <div className="grid grid--stats">
         <StatCard
-          label={b ? `Billed for ${formatMonth(b.month)}` : "Billed"}
+          label={b ? t("Billed for {month}", { month: formatMonth(b.month) }) : "Billed"}
           icon={<Receipt size={18} />}
           loading={billing.loading}
           value={money(b?.billed)}
-          hint={billing.error ? errorMessage(billing.error) : b && (b.bills === 0 ? "Not generated yet" : `${formatNumber(b.bills, 0)} bills`)}
+          hint={billing.error ? errorMessage(billing.error) : b && (b.bills === 0 ? "Not generated yet" : t("{count} bills", { count: formatNumber(b.bills, 0) }))}
           link={{ to: "/enterprise/billing", label: "Billing" }}
         />
         <StatCard
@@ -92,7 +92,7 @@ export default function EnterpriseDashboard() {
           tone="success"
           loading={billing.loading}
           value={money(b?.collected)}
-          hint={b && `${formatNumber(b.paid, 0)} paid bills`}
+          hint={b && t("{count} paid bills", { count: formatNumber(b.paid, 0) })}
         />
         <StatCard
           label="Outstanding"
@@ -100,7 +100,7 @@ export default function EnterpriseDashboard() {
           tone={b && b.overdue > 0 ? "danger" : b && b.outstanding > 0 ? "warning" : undefined}
           loading={billing.loading}
           value={money(b?.outstanding)}
-          hint={b && `${formatNumber(b.pending, 0)} pending · ${formatNumber(b.overdue, 0)} overdue`}
+          hint={b && t("{pending} pending · {overdue} overdue", { pending: formatNumber(b.pending, 0), overdue: formatNumber(b.overdue, 0) })}
         />
       </div>
       <ZoneMap zones={zones} consumption={consumption} alerts={openCritical} onRefresh={refreshZones} />
