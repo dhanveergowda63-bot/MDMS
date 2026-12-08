@@ -17,6 +17,7 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ZoneSettings> ZoneSettings => Set<ZoneSettings>();
     public DbSet<EnterpriseSettings> EnterpriseSettings => Set<EnterpriseSettings>();
