@@ -13,7 +13,7 @@
 </div>
 <partial name="_DashboardSync" model='new DashboardSyncViewModel(
     Url.Action("LatestReadings", "DashboardRefresh", new { meterId = m.Id })!,
-    "meter", DateTimeOffset.UtcNow, m.Id, m.LastReadingAt)' />
+    "meter", DateTimeOffset.UtcNow, m.Id, Model.Usage.Baseline?.Cursor)' />
 
 <div class="grid grid--2">
     <section class="card">

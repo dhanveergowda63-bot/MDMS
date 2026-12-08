@@ -69,18 +69,7 @@ public sealed class ZoneController(
                 summary?.CriticalAlerts > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.ZoneCritical(), RefreshKey = "critical" },
         };
         bool month = range == ConsumptionPeriod.Month;
-        var history = summary?.History.OrderBy(d => d.Date).ToList() ?? [];
-        List<ChartPoint> points = [];
-        if (history.Count > 0)
-        {
-            var latest = history[^1].Date;
-            points = month
-                ? history.Where(d => d.Date.Year == latest.Year && d.Date.Month == latest.Month)
-                    .GroupBy(d => (d.Date.Day - 1) / 7 + 1).Select(g => new ChartPoint($"Week {g.Key}", g.Sum(d => d.TotalKwh))).ToList()
-                : history.TakeLast(7).Select(d => new ChartPoint(Format.Date(d.Date), d.TotalKwh)).ToList();
-        }
-        var chart = new TrendChartViewModel("Zone consumption", month ? "Total kWh per week, this month" : "Total kWh per day, last 7 days",
-            month ? "bar" : "line", points.Select(p => p.Label).ToList(), [new ChartSeries("Consumption", points.Select(p => p.Value).ToList())]);
+        var chart = ConsumptionCharts.ZoneDashboard(summary, month, summaryError);
         var map = mapMeters is null ? null : MeterMapViewModel.Create(zone, mapMeters, summary?.MeterAlerts);
         return View(new ZoneDashboardViewModel(zoneDetails, summary?.ZoneName, cards, chart, month, summaryError, map, mapError));
     }

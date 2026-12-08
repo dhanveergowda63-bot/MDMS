@@ -533,7 +533,7 @@ The initial request returns the newest bounded batch, in chronological order. It
 
 The cursor is scoped to one meter. It accepts an ISO 8601 timestamp with an explicit offset (`Z` or `±HH:MM`) and up to six fractional digits. The API normalizes it to UTC. Keep the returned cursor as a string so JavaScript date conversion does not discard the stored microseconds. Advance it only after processing the batch. An empty incremental response carries forward the same instant. A meter with no readings returns an empty initial batch and a null cursor. Invalid cursors and limits return `400`.
 
-The query reads at most `limit + 1` indexed rows from the existing unique `(meter_id, read_at)` index. D1 inserts in timestamp order for each meter. A backdated row inserted outside D1 can fall behind an existing cursor. `registerKwh` is cumulative and `consumptionKwh` is the persisted interval usage. The existing meter-hourly endpoint still emits one row per reading, so multiple rows can share the same IST hour. The MVC charts currently sum interval consumption into hour buckets. The endpoint's aggregation is tracked for D4.3.
+The query reads at most `limit + 1` indexed rows from the existing unique `(meter_id, read_at)` index. D1 inserts in timestamp order for each meter. A backdated row inserted outside D1 can fall behind an existing cursor. `registerKwh` is cumulative and `consumptionKwh` is the persisted interval usage. The existing meter-hourly endpoint emits one row per reading, so multiple rows can share the same IST hour. MVC sums interval consumption into hour buckets.
 
 Run the isolated HTTP and SQL-interception fixture with `dotnet run --file backend/scripts/latest-readings-smoke.cs`. It uses fixture data and does not connect to PostgreSQL. For live verification, use an approved isolated database with the existing migrations applied and automatic evaluation disabled. Request an initial batch for a disposable meter, then ingest several chronologically increasing readings through D1, including two within one second. Request with the previous cursor and a limit of 1. Follow each returned cursor through the backlog, repeat the final cursor for an empty response, and check access with the assigned Zone Admin, the owner, and an unrelated account.
 
@@ -549,7 +549,7 @@ MVC uses the server-rendered snapshot on page load. While the page is visible, t
 | `GET /zone/dashboard/refresh` | Meter totals, unresolved and critical counts, affected meters, average usage summary, and alert rollups for mapped and unmapped meters |
 | `GET /meters/{meterId}/readings/latest?limit=100&cursor=…` | Latest register and read time for the meter shown on the customer dashboard, Meter Data page, or admin meter details |
 
-Each admin dashboard uses one browser request and one grouped API request per cycle. A selected meter uses up to three sequential incremental requests of 100 readings per cycle. The browser preserves `nextCursor` as returned and advances it after each applied page. Each nonempty batch emits an `mdms:readings` event on the page's main element for D4.3. Charts continue to use their page-load data. Map alert refreshes keep the existing marker geometry, camera, and open popup when possible. The map's manual refresh remains available for coordinate and inventory updates.
+Each admin dashboard uses one browser request and one grouped API request per cycle. A selected meter uses up to three sequential incremental requests of 100 readings per cycle. The browser preserves `nextCursor` as returned and advances it after each applied page. Each nonempty batch emits an `mdms:readings` event on the page's main element. Map alert refreshes keep the existing marker geometry, camera, and open popup when possible. The map's manual refresh remains available for coordinate and inventory updates.
 
 The indicator shows the last successful cycle in India time. Empty reading responses count as successful. Failures leave existing data visible and show **Reconnecting**. If a later backlog request fails, the next cycle continues from the last applied page. Expired or denied access pauses polling and offers a reload through the existing sign-in flow. Background requests do not extend the inactivity timer.
 
@@ -560,6 +560,22 @@ For browser verification, use an approved isolated API and database with the fou
 3. Throttle the network, go offline, switch tabs, and leave the page with a request pending. Check for overlap prevention, preserved values on failure, cancellation, and recovery on return. Sign out in another tab and confirm polling pauses.
 
 Run the MVC JavaScript fixtures with `node --test web-csharp/scripts/dashboard-map.test.mjs web-csharp/scripts/dashboard-polling.test.mjs`.
+
+---
+
+## Live MVC consumption charts (D4.3)
+
+The Customer Meter Data and admin Meter Details charts use the existing incremental poll. The page captures the meter's latest timestamp first, queries its chart with an inclusive `through` cutoff, and starts polling strictly after that same instant. A reading accepted between those two requests arrives via polling. A meter with no readings starts before the stream so a backlog can be drained from its first page. The existing hourly and daily routes keep their response shapes.
+
+The chart adds persisted interval consumption in exact milli-kWh buckets. It keeps 24 IST hour slots for Day, seven IST dates for Week, calendar-month week slots for Month, and twelve calendar months for Year. The latest reading controls rollover when no date is pinned. To pin a historical reporting date, use `date=YYYY-MM-DD` with the meter chart's existing `range` parameter. A meter or range change loads a new snapshot. The previous page's polling request is cancelled.
+
+Readings are applied in timestamp order, with a microsecond high-water mark and at most 100 recent identities for deduplication. Cursor strings stay unchanged. The existing Chart.js instance is updated without animation, and the accessible data table follows the same values. Failed batches retain their previous chart and cursor, and an empty response leaves the chart in place while advancing the sync indicator.
+
+Enterprise refresh uses the grouped 30-day per-zone averages. Zone refresh uses the selected Week or Month view from the grouped zone history. Both use the existing single dashboard request. Meter polling keeps the three-page limit. The Customer Dashboard's monthly chart represents billed usage and stays on its page-load billing data. Live meter consumption is available on Meter Data.
+
+For verification, use an approved isolated API and PostgreSQL database with the Phase 3 migrations listed in D3.3 applied and automatic alert evaluation disabled. Confirm the database in the API startup log. Open Meter Data or Meter Details for a dedicated active meter with the Day tab selected. Run the simulator against that isolated API, for example `dotnet run --project tools/Mdms.Simulator -- --api-url http://localhost:5184 --meter-ids <test-meter-id> --interval-seconds 10 --cycles 3 --live`. Check that repeated readings in one hour increase the same bar. Try switching meters, pinning a historical date, and temporarily disconnecting the browser. Compare Enterprise and Zone chart values with their grouped dashboard responses.
+
+Run the chart and polling fixtures with `node --test web-csharp/scripts/live-charts.test.mjs web-csharp/scripts/dashboard-polling.test.mjs`.
 
 ---
 

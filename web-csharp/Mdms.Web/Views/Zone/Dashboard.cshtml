@@ -12,7 +12,8 @@
         <a class="btn" href="/zone/reports">@Icons.Svg("file", 16) Generate report</a>
     </div>
 </div>
-<partial name="_DashboardSync" model='new DashboardSyncViewModel(Url.Action("Zone", "DashboardRefresh")!,
+<partial name="_DashboardSync" model='new DashboardSyncViewModel(
+    Url.Action("Zone", "DashboardRefresh", new { range = Model.Monthly ? "month" : "week" })!,
     "zone", Model.ConsumptionError is null ? DateTimeOffset.UtcNow : null)' />
 <partial name="_StatCards" model="Model.Cards" />
 <partial name="_MeterMap" model='((decimal?)Model.Zone?.Latitude, (decimal?)Model.Zone?.Longitude, Model.MeterMap, Model.MeterMapError)' />
@@ -28,16 +29,5 @@
             <a class="segmented__item @(Model.Monthly ? "segmented__item--active" : "")" aria-current="@(Model.Monthly ? "page" : null)" href="?range=month#consumption">Month</a>
         </nav>
     </div>
-    @if (Model.ConsumptionError is { } error)
-    {
-        <p class="field__error" role="status">Consumption is unavailable. @error</p>
-    }
-    else if (Model.Consumption.Labels.Count == 0)
-    {
-        <partial name="_EmptyState" model='new EmptyStateViewModel("No readings yet", "Consumption appears when readings are available.", "chart")' />
-    }
-    else
-    {
-        <partial name="_ChartBody" model="Model.Consumption" />
-    }
+    <partial name="_ChartBody" model="Model.Consumption" />
 </section>

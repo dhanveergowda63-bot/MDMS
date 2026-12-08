@@ -117,8 +117,10 @@ public sealed class EndUserController(
     /// daily readings of one bill month (?bill=), taken from that month's bill rows.
     /// </summary>
     [HttpGet("meter-data")]
-    public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null, CancellationToken ct = default)
+    public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null,
+        CancellationToken ct = default, DateOnly? date = null)
     {
+        if (date is { Year: < 2 or > 9998 }) return BadRequest();
         int me = User.Id();
         var monthsTask = bills.ListAsync(new BillListQuery { CustomerId = me, Sort = "-month", PageSize = 12 }, ct);
         var metersTask = meters.ListAsync(new MeterListQuery { OwnerId = me, PageSize = 20 }, ct);
@@ -143,14 +145,7 @@ public sealed class EndUserController(
             catch (ApiNotFoundException) { /* Keep the default selection for inaccessible meters. */ }
         }
         chartMeter ??= myMeters.FirstOrDefault();
-        TimeChartViewModel? usage = null;
-        if (chartMeter is not null)
-        {
-            var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(chartMeter.LastReadingAt));
-            decimal[] values = await consumption.MeterAsync(chartMeter.Id, period, ct);
-            usage = new TimeChartViewModel("Consumption", $"Meter {chartMeter.MeterNumber}", period, "bar",
-                [new ChartSeries(chartMeter.MeterNumber, values)]);
-        }
+        var usage = chartMeter is null ? null : await consumption.MeterAsync(chartMeter, range, date, ct);
 
         int? selectedId = bill is int wanted && months.Any(m => m.Id == wanted) ? wanted : months.FirstOrDefault()?.Id;
         if (selectedId is null)

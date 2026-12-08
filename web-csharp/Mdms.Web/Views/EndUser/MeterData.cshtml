@@ -4,6 +4,7 @@
     var options = Model.Months.Select(m => new SelectOption(m.Id.ToString(), Format.Month(m.Month)));
     string? selected = Model.Selected?.Bill.Id.ToString();
     string? range = Context.Request.Query["range"];
+    string? date = Context.Request.Query["date"];
     var currentMeter = Model.Meters.FirstOrDefault(m => m.Id == Model.MeterId);
 }
 <partial name="_PageHeader" model='("Meter Data", "Your consumption by day, week, month or year, and the daily readings of each bill.")' />
@@ -14,7 +15,7 @@
         · <span data-latest-read-at>@Format.DateTime(currentMeter.LastReadingAt)</span></p>
     <partial name="_DashboardSync" model='new DashboardSyncViewModel(
         Url.Action("LatestReadings", "DashboardRefresh", new { meterId = currentMeter.Id })!,
-        "meter", DateTimeOffset.UtcNow, currentMeter.Id, currentMeter.LastReadingAt)' />
+        "meter", DateTimeOffset.UtcNow, currentMeter.Id, Model.Usage?.Baseline?.Cursor)' />
 }
 
 @if (Model.Meters.Count > 1)
@@ -31,6 +32,7 @@
                 </select>
             </label>
             @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
+            @if (!string.IsNullOrEmpty(date)) { <input type="hidden" name="date" value="@date" /> }
             @if (selected is not null) { <input type="hidden" name="bill" value="@selected" /> }
             <noscript><button type="submit" class="btn btn--secondary btn--sm">Show</button></noscript>
         </form>
@@ -62,6 +64,7 @@ else
         </label>
         @if (Model.MeterId is int meterId) { <input type="hidden" name="meter" value="@meterId" /> }
         @if (!string.IsNullOrEmpty(range)) { <input type="hidden" name="range" value="@range" /> }
+        @if (!string.IsNullOrEmpty(date)) { <input type="hidden" name="date" value="@date" /> }
         <noscript><button type="submit" class="btn btn--secondary btn--sm">Show</button></noscript>
     </form>
 </section>

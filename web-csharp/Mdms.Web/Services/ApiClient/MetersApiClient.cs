@@ -31,13 +31,17 @@ public sealed class MetersApiClient(HttpClient http, ILogger<MetersApiClient> lo
     public Task<UpdatedCount> SetStatusAsync(List<int> ids, string status, CancellationToken ct) =>
         PostAsync<UpdatedCount>("api/v1/meters/status", new ChangeMeterStatusRequest { MeterIds = ids, Status = status }, ct);
 
-    public Task<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>> ReadingsAsync(int id, DateOnly from, DateOnly to, CancellationToken ct) =>
+    public Task<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>> ReadingsAsync(int id, DateOnly from, DateOnly to,
+        CancellationToken ct, DateTimeOffset? through = null) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>>(
-            $"api/v1/meters/{id}/readings", new QueryParams().Add("from", from).Add("to", to), ct);
+            $"api/v1/meters/{id}/readings", new QueryParams().Add("from", from).Add("to", to)
+                .Add("through", through?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)), ct);
 
-    public Task<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>> HourlyAsync(int id, DateOnly date, CancellationToken ct) =>
+    public Task<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>> HourlyAsync(int id, DateOnly date,
+        CancellationToken ct, DateTimeOffset? through = null) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>>(
-            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date), ct);
+            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date)
+                .Add("through", through?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)), ct);
 
     public Task<JsonElement> LatestReadingsAsync(int id, LatestReadingsQuery query, CancellationToken ct)
     {

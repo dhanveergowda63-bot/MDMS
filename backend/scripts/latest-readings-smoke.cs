@@ -168,6 +168,18 @@ try
     Check(daily?.Single().ConsumptionKwh == 0.750m && hourly?.Length == 6 && hourly.All(r => r.Hour == 11),
         "The existing daily aggregation and per-reading hourly response remain compatible.");
 
+    // Simulate a chart query made after later readings have committed, using the page's earlier meter timestamp.
+    string cutoff = Cursor(ReadingFixture.Start.AddTicks(30));
+    using var chartDay = await Get("/api/v1/meters/126/readings/hourly?date=2026-12-08&through=" + cutoff, owner);
+    using var chartPeriod = await Get("/api/v1/meters/126/readings?from=2026-12-08&to=2026-12-08&through=" + cutoff, owner);
+    var snapshotHours = await chartDay.Content.ReadFromJsonAsync<HourlyReadingDto[]>();
+    var snapshotDays = await chartPeriod.Content.ReadFromJsonAsync<DailyReadingDto[]>();
+    var afterSnapshot = await Page(latest + "?cursor=" + cutoff, owner);
+    Check(snapshotHours?.Length == 3 && snapshotDays?.Single().ConsumptionKwh == 0.375m &&
+        afterSnapshot.Readings.Select(r => r.ReadingId).SequenceEqual(new long[] { 3_000_000_004, 3_000_000_005, 3_000_000_006 }),
+        "The inclusive aggregate cutoff and exclusive live cursor cover the same microsecond boundary without overlap.");
+    Console.WriteLine("PASS hourly and daily snapshot cutoff excludes later arrivals and hands them to the cursor");
+
     using var ingest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/readings/ingest")
     {
         Content = JsonContent.Create(new { readings = new[] { new { meterId = 0, readAt = ReadingFixture.Start, registerKwh = 1 } } }),
@@ -255,7 +267,9 @@ sealed class ReadingFixture : DbCommandInterceptor, IDbConnectionInterceptor
         else
         {
             AddReadingColumns(table);
-            foreach (var r in Readings) table.Rows.Add(r.ReadAt, r.RegisterKwh, r.ConsumptionKwh);
+            var through = (DateTimeOffset?)Parameter(command, @"\bm\.read_at\s*<=");
+            foreach (var r in Readings.Where(r => through is null || r.ReadAt <= through))
+                table.Rows.Add(r.ReadAt, r.RegisterKwh, r.ConsumptionKwh);
         }
         return InterceptionResult<DbDataReader>.SuppressWithResult(table.CreateDataReader());
     }

@@ -1,6 +1,7 @@
 using Mdms.Api.Features.Meters;
 using Mdms.Contracts.Readings;
 using Mdms.Data;
+using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Readings;
@@ -45,7 +46,7 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
 
     
     public async Task<IReadOnlyList<DailyReadingDto>?> GetDailyAsync(
-        int meterId, DateOnly from, DateOnly to, CancellationToken ct)
+        int meterId, DateOnly from, DateOnly to, CancellationToken ct, DateTimeOffset? through = null)
     {
         // 1. No such meter -> null -> 404 in the controller.
         if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
@@ -58,9 +59,7 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
         var end = IstMidnightUtc(to.AddDays(1));
 
         // 3. Load the rows of this period, oldest first.
-        var rows = await db.MeterReadings
-            .AsNoTracking()
-            .Where(r => r.MeterId == meterId && r.ReadAt >= start && r.ReadAt < end)
+        var rows = await ChartReadings(meterId, start, end, through)
             .OrderBy(r => r.ReadAt)
             .Select(r => new { r.ReadAt, r.RegisterKwh, r.ConsumptionKwh })
             .ToListAsync(ct);
@@ -77,7 +76,8 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
             .ToList();
     }
 
-    public async Task<IReadOnlyList<HourlyReadingDto>?> GetHourlyAsync(int meterId, DateOnly date, CancellationToken ct)
+    public async Task<IReadOnlyList<HourlyReadingDto>?> GetHourlyAsync(int meterId, DateOnly date, CancellationToken ct,
+        DateTimeOffset? through = null)
     {
         if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
         {
@@ -87,9 +87,7 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
         var start = IstMidnightUtc(date);
         var end = IstMidnightUtc(date.AddDays(1));
 
-        var rows = await db.MeterReadings
-            .AsNoTracking()
-            .Where(r => r.MeterId == meterId && r.ReadAt >= start && r.ReadAt < end)
+        var rows = await ChartReadings(meterId, start, end, through)
             .OrderBy(r => r.ReadAt)
             .Select(r => new { r.ReadAt, r.RegisterKwh, r.ConsumptionKwh })
             .ToListAsync(ct);
@@ -102,5 +100,17 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
                 ConsumptionKwh = g.ConsumptionKwh,  // the whole day's consumption
             })
             .ToList();
+    }
+
+    private IQueryable<MeterReading> ChartReadings(int meterId, DateTimeOffset start, DateTimeOffset end, DateTimeOffset? through)
+    {
+        var rows = db.MeterReadings.AsNoTracking()
+            .Where(r => r.MeterId == meterId && r.ReadAt >= start && r.ReadAt < end);
+        if (through is { } cutoff)
+        {
+            var utc = cutoff.ToUniversalTime();
+            rows = rows.Where(r => r.ReadAt <= utc);
+        }
+        return rows;
     }
 }

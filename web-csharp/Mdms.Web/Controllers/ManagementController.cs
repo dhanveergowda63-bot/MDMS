@@ -265,25 +265,24 @@ public sealed class ManagementController(ZonesApiClient zones, MetersApiClient m
 
     [HttpGet("/zone/meters/{id:int:min(1)}")]
     [HttpGet("/enterprise/meters/{id:int:min(1)}")]
-    public async Task<IActionResult> MeterDetails(int id, string? range, CancellationToken ct)
+    public async Task<IActionResult> MeterDetails(int id, string? range, CancellationToken ct, DateOnly? date = null)
     {
         if (!AllowedWorkspace) return Forbid();
+        if (date is { Year: < 2 or > 9998 }) return BadRequest();
         var meter = await meters.GetAsync(id, ct);
         if (!CanManageZone(meter.ZoneId)) return NotFound();
 
-        var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(meter.LastReadingAt));
         var owner = users.GetAsync(meter.OwnerId, ct);
         var related = meters.ListAsync(new MeterListQuery { ZoneId = meter.ZoneId, OwnerId = meter.OwnerId, PageSize = 20 }, ct);
         var meterAlerts = alerts.ListAsync(new AlertListQuery
         {
             ZoneId = meter.ZoneId, Search = meter.MeterNumber, Sort = "-createdAt", PageSize = 10
         }, ct);
-        var usage = consumption.MeterAsync(meter.Id, period, ct);
+        var usage = consumption.MeterAsync(meter, range, date, ct);
         await Task.WhenAll(owner, related, meterAlerts, usage);
         return View(new ManagedMeterViewModel(Workspace, meter, await owner, (await related).Items,
             (await meterAlerts).Items.Where(a => a.MeterId == id).ToList(),
-            new TimeChartViewModel("Consumption", $"Meter {meter.MeterNumber}", period, "bar",
-                [new ChartSeries(meter.MeterNumber, await usage)])));
+            await usage));
     }
 
     [HttpGet("/zone/meters/{id:int:min(1)}/edit")]

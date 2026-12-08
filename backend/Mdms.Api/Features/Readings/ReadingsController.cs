@@ -72,7 +72,7 @@ public sealed class ReadingsController(ReadingQueries queries) : ControllerBase
             return ValidationProblem();
         }
 
-        var readings = await queries.GetDailyAsync(meterId, query.From.Value, query.To.Value, ct);
+        var readings = await queries.GetDailyAsync(meterId, query.From.Value, query.To.Value, ct, query.Through);
         return readings is null ? NotFound() : Ok(readings);
 
     }
@@ -80,9 +80,10 @@ public sealed class ReadingsController(ReadingQueries queries) : ControllerBase
 
     [HttpGet("hourly")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<HourlyReadingDto>> GetHourly(int meterId, [FromQuery, BindRequired] DateOnly date, CancellationToken ct)
+    public async Task<ActionResult<HourlyReadingDto>> GetHourly(int meterId, [FromQuery, BindRequired] DateOnly date,
+        CancellationToken ct, [FromQuery] DateTimeOffset? through = null)
     {
-        var readings = await queries.GetHourlyAsync(meterId, date, ct);
+        var readings = await queries.GetHourlyAsync(meterId, date, ct, through);
         return readings is null ? NotFound() : Ok(readings);
     }
         

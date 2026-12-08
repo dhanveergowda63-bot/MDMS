@@ -1,4 +1,5 @@
 import { createReadingPoll, getRefreshJson, startPolling } from "./dashboard-polling.js";
+import { meterChartUpdates, updateLiveChart } from "./live-charts.js";
 
 const numbers = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
 const register = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
@@ -69,6 +70,7 @@ function recentAlerts(root, alerts) {
 }
 
 export function applyEnterprise(root, summary, requestedAt) {
+    updateLiveChart(root, "enterprise", summary.consumptionChart);
     setCard(root, "zones", summary.totalZones, summary.activeZones == null ? undefined : numbers.format(summary.activeZones) + " active");
     setCard(root, "meters", summary.totalMeters, summary.activeMeters == null ? undefined : numbers.format(summary.activeMeters) + " active");
     setCard(root, "critical", summary.criticalAlerts, summary.unresolvedAlerts == null ? "Open or acknowledged" :
@@ -93,6 +95,7 @@ export function applyEnterprise(root, summary, requestedAt) {
 }
 
 export function applyZone(root, summary, requestedAt) {
+    updateLiveChart(root, "zone", summary.consumptionChart);
     setCard(root, "active", summary.activeMeters, "of " + numbers.format(summary.totalMeters) + " meters in the zone");
     const current = summary.thisMonthAvgKwhPerMeter;
     const baseline = summary.baselineAvgKwhPerMeter;
@@ -122,11 +125,13 @@ export function applyZone(root, summary, requestedAt) {
     }
 }
 
-function applyReadings(root, page) {
+function applyReadings(root, page, updateChart) {
     const latest = page.readings.at(-1);
     if (!latest) return;
     const readingTime = formattedTime(latest.readAt);
     const value = register.format(latest.registerKwh) + " kWh";
+    // A rendering failure must reach createReadingPoll before it commits nextCursor.
+    updateChart(page);
     root.querySelectorAll(`[data-latest-register=""], [data-latest-register="${page.meterId}"]`)
         .forEach(node => text(node, value));
     root.querySelectorAll("[data-latest-read-at]").forEach(node => text(node, readingTime));
@@ -141,12 +146,13 @@ function initialize(indicator) {
     const timeNode = indicator.querySelector("[data-sync-time]");
     const reload = indicator.querySelector("[data-sync-reload]");
     const kind = indicator.dataset.refreshKind;
+    const updateChart = kind === "meter" ? meterChartUpdates(root, indicator.dataset.cursor) : null;
     const run = kind === "meter"
         ? createReadingPoll(Number(indicator.dataset.meterId), indicator.dataset.cursor, (cursor, signal) => {
             const next = new URL(url);
             if (cursor !== null) next.searchParams.set("cursor", cursor);
             return getRefreshJson(next, signal);
-        }, page => applyReadings(root, page))
+        }, page => applyReadings(root, page, updateChart))
         : async (signal, assertCurrent) => {
             const requestedAt = performance.now();
             const summary = await getRefreshJson(url, signal);

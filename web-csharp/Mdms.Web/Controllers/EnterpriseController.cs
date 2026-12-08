@@ -68,7 +68,10 @@ public sealed class EnterpriseController(
                 criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical(), RefreshKey = "critical" },
         };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
-            summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
+            summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError)
+        {
+            LiveKey = "enterprise"
+        };
         var criticalByZone = summary?.UnresolvedCriticalByZone;
         return View(new EnterpriseDashboardViewModel(cards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
             ZoneMapViewModel.FromZones(allZones, criticalByZone, zoneError), summaryError, criticalByZone));

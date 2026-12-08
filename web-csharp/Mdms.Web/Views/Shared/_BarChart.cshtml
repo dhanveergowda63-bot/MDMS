@@ -8,7 +8,16 @@
         <h2 class="card__title">@Model.Title</h2>
         <p class="muted">@Model.Subtitle</p>
     </div>
-    @if (Model.Error is { } error)
+    @if (Model.LiveKey is { } key)
+    {
+        var liveChart = new TrendChartViewModel(Model.Title, Model.Subtitle, "bar", Model.Points.Select(p => p.Label).ToList(),
+            [new ChartSeries(Model.Title, Model.Points.Select(p => p.Value).ToList())], Model.Unit)
+        {
+            Live = new(key, hasData, "No zone consumption to show yet.", Model.Error)
+        };
+        <partial name="_ChartBody" model="liveChart" />
+    }
+    else if (Model.Error is { } error)
     {
         <p class="field__error" role="status">@error</p>
     }

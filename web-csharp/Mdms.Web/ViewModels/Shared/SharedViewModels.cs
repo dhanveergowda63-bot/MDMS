@@ -22,10 +22,17 @@ public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)
 public sealed record ChartPoint(string Label, decimal Value);
 
 /// <summary>A bar chart of categories (meters per zone, alerts by severity …), drawn by Chart.js.</summary>
-public sealed record BarChartViewModel(string Title, string Subtitle, IReadOnlyList<ChartPoint> Points, string Unit = "kWh", string? Error = null);
+public sealed record BarChartViewModel(string Title, string Subtitle, IReadOnlyList<ChartPoint> Points, string Unit = "kWh", string? Error = null)
+{
+    public string? LiveKey { get; init; }
+}
 
 /// <summary>One line or set of bars in a chart.</summary>
 public sealed record ChartSeries(string Label, IReadOnlyList<decimal> Values);
+
+public sealed record MeterChartBaseline(DateTimeOffset Cursor, bool Pinned, bool HasReadings);
+
+public sealed record LiveChartViewModel(string Key, bool HasReadings, string EmptyMessage, string? Error = null);
 
 /// <summary>
 /// A consumption chart with the Day / Week / Month / Year switch, drawn by Chart.js.
@@ -39,9 +46,15 @@ public sealed record TimeChartViewModel(
     IReadOnlyList<ChartSeries> Series,
     string Unit = "kWh")
 {
+    public MeterChartBaseline? Baseline { get; init; }
     public IReadOnlyList<string> Labels => Period.Labels;
     public bool HasData => Series.Any(s => s.Values.Any(v => v != 0));
-    public TrendChartViewModel Body => new(Title, Period.Description, Type, Labels, Series, Unit);
+    public TrendChartViewModel Body => new(Title, Period.Description, Type, Labels, Series, Unit)
+    {
+        Live = Baseline is { } baseline
+            ? new("meter", baseline.HasReadings, "No readings in this period.")
+            : null,
+    };
 }
 
 /// <summary>
@@ -56,6 +69,7 @@ public sealed record TrendChartViewModel(
     IReadOnlyList<ChartSeries> Series,
     string Unit = "kWh")
 {
+    public LiveChartViewModel? Live { get; init; }
     public bool HasData => Series.Any(s => s.Values.Any(v => v != 0));
 }
 
