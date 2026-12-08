@@ -75,6 +75,11 @@ if(args.Contains("--seed"))
     await SeedDatabase.RunAsync(app);
     return;
 }
+if (args.Contains(GenerateBillsCli.Flag))
+{
+    Environment.ExitCode = await GenerateBillsCli.RunAsync(app, args);
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
