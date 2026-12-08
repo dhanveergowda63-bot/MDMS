@@ -18,6 +18,10 @@ interface BillDto {
   month: string; // first day of the month, "YYYY-MM-01"
   unitsKwh: number;
   amount: number;
+  energyCharge: number | null;
+  fixedCharge: number | null;
+  taxAmount: number | null;
+  lateFee: number;
   amountDue?: number;
   generatedOn: string;
   dueDate: string;
@@ -50,6 +54,10 @@ const mapBill = (b: BillDto): Bill => ({
   label: monthLabel(b.month),
   unitsKwh: b.unitsKwh,
   amount: b.amount,
+  energyCharge: b.energyCharge ?? null,
+  fixedCharge: b.fixedCharge ?? null,
+  taxAmount: b.taxAmount ?? null,
+  lateFee: b.lateFee ?? 0,
   amountDue: b.amountDue ?? b.amount,
   generatedOn: b.generatedOn,
   dueDate: b.dueDate,

@@ -11,6 +11,11 @@ export interface Bill {
   label: string; // "Oct 2026"
   unitsKwh: number;
   amount: number; // in Rs
+  // Tariff breakdown stored with the bill; null on a bill made before it.
+  energyCharge: number | null;
+  fixedCharge: number | null;
+  taxAmount: number | null;
+  lateFee: number;
   amountDue: number;
   generatedOn: string; // YYYY-MM-DD, always the 1st of the next month
   dueDate: string; // YYYY-MM-DD

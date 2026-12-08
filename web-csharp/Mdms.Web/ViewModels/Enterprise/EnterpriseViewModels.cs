@@ -11,6 +11,7 @@ namespace Mdms.Web.ViewModels.Enterprise;
 
 public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
+    IReadOnlyList<StatCardViewModel> BillingCards,
     BarChartViewModel ConsumptionByZone,
     IReadOnlyList<AlertDto> RecentCritical,
     IReadOnlyList<ZoneDto> Zones,

@@ -44,13 +44,21 @@ public static class PdfReports
         var header = new Header($"Electricity bill · {Format.Month(b.Month)}", $"{Format.Date(b.Month)} – {Format.Date(monthEnd)}",
             [("Customer", $"{b.CustomerName} (ID {b.CustomerId})"), ("Meter", meters), ("Bill", $"#{b.Id}")], now);
 
+        var amounts = new List<(string Label, string Value)>();
+        if (b.EnergyCharge is { } energy) amounts.Add(("Energy charge", Format.Money(energy, 2)));
+        if (b.FixedCharge is { } fixedCharge) amounts.Add(("Fixed charge", Format.Money(fixedCharge, 2)));
+        if (b.TaxAmount is { } tax) amounts.Add(("Tax", Format.Money(tax, 2)));
+        amounts.Add(("Bill amount", Format.Money(b.Amount, 2)));
+        if (b.LateFee > 0) amounts.Add(("Late fee", Format.Money(b.LateFee, 2)));
+        amounts.Add((b.Status == "Paid" ? "Total paid" : "Total to pay", Format.Money(b.AmountDue, 2)));
+
         return Render(header, portrait: true, col =>
         {
             KeyValues(col,
             [
                 ("Billing month", Format.Month(b.Month)),
                 ("Units used", Format.Kwh(b.UnitsKwh, 2)),
-                ("Total amount", Format.Money(b.Amount, 2)),
+                .. amounts,
                 ("Generated on", Format.Date(b.GeneratedOn)),
                 ("Due date", Format.Date(b.DueDate)),
                 ("Status", b.Status),

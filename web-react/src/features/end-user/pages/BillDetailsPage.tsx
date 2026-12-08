@@ -146,6 +146,49 @@ export default function BillDetailsPage() {
         />
       </div>
 
+      {b && (
+        <section className="card">
+          <h2 className="card__title">{t("Bill breakdown")}</h2>
+          <dl className="detail-grid">
+            {b.energyCharge !== null && (
+              <div>
+                <dt>{t("Energy charge ({units})", { units: formatKwh(b.unitsKwh, 2) })}</dt>
+                <dd>{formatAmount(b.energyCharge)}</dd>
+              </div>
+            )}
+            {b.fixedCharge !== null && (
+              <div>
+                <dt>{t("Fixed charge")}</dt>
+                <dd>{formatAmount(b.fixedCharge)}</dd>
+              </div>
+            )}
+            {b.taxAmount !== null && (
+              <div>
+                <dt>{t("Tax")}</dt>
+                <dd>{formatAmount(b.taxAmount)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{t("Bill amount")}</dt>
+              <dd>{formatAmount(b.amount)}</dd>
+            </div>
+            {b.lateFee > 0 && (
+              <div>
+                <dt>{t("Late fee (after {date})", { date: formatDate(b.dueDate) })}</dt>
+                <dd>{formatAmount(b.lateFee)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{b.status === "Paid" ? t("Total paid") : t("Total to pay")}</dt>
+              <dd>{formatAmount(b.amountDue)}</dd>
+            </div>
+          </dl>
+          {b.energyCharge === null && (
+            <p className="muted">{t("This bill was created before the tariff breakdown was stored.")}</p>
+          )}
+        </section>
+      )}
+
       <DataTable
         caption={b ? t("Daily readings for {month}", { month }) : "Daily readings"}
         columns={columns}
