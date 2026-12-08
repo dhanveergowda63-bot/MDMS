@@ -52,7 +52,8 @@ export default function Dashboard() {
   }
 
   const loading = summary.loading;
-  const outstanding = s?.unpaidBills.reduce((sum, b) => sum + b.amount, 0) ?? 0;
+  // What the customer must pay now: bill amounts plus any late fee.
+  const outstanding = s?.unpaidBills.reduce((sum, b) => sum + b.amountDue, 0) ?? 0;
   const overdueCount = s?.unpaidBills.filter((b) => b.status === "Overdue").length ?? 0;
   // "Pay bill" opens the oldest unpaid bill, or the bills list when all are paid.
   const billToPay = s?.unpaidBills[0];
@@ -115,14 +116,14 @@ export default function Dashboard() {
         />
         <StatCard
           label="Last payment"
-          tone={s?.lastPaidBill ? "success" : "default"}
+          tone={s?.lastPayment ? "success" : "default"}
           icon={<CreditCard size={18} />}
           loading={loading}
-          value={formatCurrency(s?.lastPaidBill?.amount)}
+          value={formatCurrency(s?.lastPayment?.amount)}
           hint={
-            s?.lastPaidBill ? t("Paid on {date}", { date: formatDate(s.lastPaidBill.paidOn) }) : s && "No payments yet"
+            s?.lastPayment ? t("Paid on {date}", { date: formatDate(s.lastPayment.date) }) : s && "No payments yet"
           }
-          link={{ to: "/user/bills", label: "Payment history" }}
+          link={{ to: "/user/payments", label: "Payment history" }}
         />
       </div>
 

@@ -294,3 +294,15 @@ A zone admin can import customers and meters from a CSV file, into **their own z
    - `dotnet build backend/Mdms.Api` and `dotnet build web-csharp/Mdms.Web`
    - in `web-react/`: `npx tsc -b` and `npx eslint src`
 5. Push and open a pull request. A teammate reviews it before it is merged.
+
+
+## Payments, notifications and localisation (Shefali)
+
+**Live React app:** <your Vercel link>
+
+- **Pay a bill** (Customer → Bills → Pay): choose UPI, card or net banking. The payment goes through a mock gateway (about 80% succeed). The amount always comes from the server: bill amount plus the late fee if the bill is overdue.
+- **Safe payments:** a paid bill cannot be paid again, the same request sent twice (double click, refresh) is charged once, a failed payment leaves the bill unpaid, and another customer's bill returns "not found".
+- **Receipts and history:** after paying, download a PDF receipt. Customer → Payment history lists every attempt (success and failed).
+- **Notifications:** bill generated, payment due soon, overdue, payment received/failed and alerts are saved in-app. Email (MailKit) and SMS (simulated) are sent only if the user turned that channel on in their profile.
+- **Language and formats:** choose English, हिन्दी or ಕನ್ನಡ in the header. Dates and amounts follow the Enterprise time zone and currency (Enterprise → Settings). Downloaded PDFs and CSVs stay in English.
+- **Tests:** `dotnet test backend/Mdms.Tests` — 11 tests in `Payments/` cover the payment rules and the notification preferences.
