@@ -17,6 +17,7 @@ interface BillDto {
   month: string; // first day of the month, "YYYY-MM-01"
   unitsKwh: number;
   amount: number;
+  amountDue?: number;
   generatedOn: string;
   dueDate: string;
   status: string;
@@ -37,18 +38,19 @@ const BILL_SORTS = sortFields({
   paidOn: "paidOn",
 });
 
+// "2026-11-01" -> "Nov 2026"
+export const monthLabel = (month: string) =>
+  new Date(`${month}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
 const mapBill = (b: BillDto): Bill => ({
   id: String(b.id),
   customerId: String(b.customerId),
   zoneId: "", // not part of the bill API; no page reads it
   month: b.month.slice(0, 7),
-  label: new Date(`${b.month}T00:00:00Z`).toLocaleDateString("en-GB", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }),
+  label: monthLabel(b.month),
   unitsKwh: b.unitsKwh,
   amount: b.amount,
+  amountDue: b.amountDue ?? b.amount,
   generatedOn: b.generatedOn,
   dueDate: b.dueDate,
   status: b.status as BillStatus,

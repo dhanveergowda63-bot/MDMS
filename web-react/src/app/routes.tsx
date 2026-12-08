@@ -57,6 +57,18 @@ const router = createBrowserRouter([
             path: "bills/:billId",
             ...page(() => import("../features/end-user/pages/BillDetailsPage")),
           },
+                    {
+            path: "bills/:billId/pay",
+            ...page(() => import("../features/end-user/pages/PayBillPage")),
+          },
+          {
+            path: "payments",
+            ...page(() => import("../features/end-user/pages/PaymentHistoryPage")),
+          },
+          {
+            path: "payments/:paymentId",
+            ...page(() => import("../features/end-user/pages/PaymentResultPage")),
+          },
           {
             path: "meter-data",
             ...page(() => import("../features/end-user/pages/MeterDataPage")),

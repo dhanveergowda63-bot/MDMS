@@ -12,6 +12,7 @@ import StatCard from "../../../shared/components/ui/StatCard";
 import { useApi } from "../../../shared/hooks/useApi";
 import {
   errorMessage,
+  formatAmount,
   formatCurrency,
   formatDate,
   formatKwh,
@@ -105,11 +106,10 @@ export default function BillDetailsPage() {
             <Button icon={<Printer size={16} />} onClick={() => window.print()} disabled={loading}>
               Print
             </Button>
-            {/* Payments come in a later phase, so Pay now is shown but disabled. */}
             {unpaid && (
-              <Button variant="primary" icon={<Wallet size={16} />} disabled title="Available in a later phase">
-                Pay now
-              </Button>
+              <Link to={`/user/bills/${billId}/pay`} className="btn btn--md btn--primary">
+                <Wallet size={16} /> Pay {formatAmount(b?.amountDue)}
+              </Link>
             )}
           </>
         }

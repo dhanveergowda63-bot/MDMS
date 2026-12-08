@@ -1,3 +1,4 @@
+using Mdms.Api.Features.Payments;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Bills;
 using Mdms.Data;
@@ -43,6 +44,7 @@ public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
            Month = b.BillingMonth,
            UnitsKwh = b.UnitsKwh,
            Amount = b.Amount,
+           AmountDue = b.Status == BillStatus.Overdue ? b.Amount + BillAmounts.LateFee : b.Amount,
            GeneratedOn = b.GeneratedOn,
            DueDate = b.DueDate,
            Status = b.Status,
