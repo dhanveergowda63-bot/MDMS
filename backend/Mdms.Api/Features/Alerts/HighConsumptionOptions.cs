@@ -6,6 +6,13 @@ public sealed class HighConsumptionOptions
 {
     public const string SectionName = "AlertEvaluation";
     public bool Enabled { get; init; }
+    public bool AbnormalReadingEnabled { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int MinimumReadingIntervalSeconds { get; init; } = 10;
+
+    [Range(0, int.MaxValue)]
+    public int ReadingIntervalToleranceSeconds { get; init; } = 1;
 
     [Range(10, 3600)]
     public int RecoveryIntervalSeconds { get; init; } = 60;

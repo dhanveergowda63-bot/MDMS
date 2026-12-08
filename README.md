@@ -374,10 +374,36 @@ Use approved test fixtures with the actual zone thresholds. For low consumption,
 
 ---
 
+## Abnormal reading frequency alerts
+
+A persisted reading counts as an abnormal-frequency event when its timestamp is later than the previous distinct timestamp for the same meter and the gap is strictly below the configured minimum minus the timing tolerance. With a 10-second minimum and a 1-second tolerance, an interval of exactly 9 seconds is normal. A first reading without a predecessor contributes no event. Duplicate submissions, rejected readings, and request retries contribute no extra events. Batching, register changes, and long communication gaps do not create abnormal-frequency events by themselves.
+
+The worker counts events for active meters on each IST calendar day using the UTC range from IST midnight inclusive to the next midnight exclusive. The last reading before midnight supplies the first in-day reading's predecessor. The later reading owns the event. A `Warning`, `Open` alert is eligible only when the count strictly exceeds the meter's current zone setting `AbnormalReadingsPerDay`. Missing or invalid settings are skipped.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `AlertEvaluation__Enabled` | `false` | Global switch for the existing worker |
+| `AlertEvaluation__AbnormalReadingEnabled` | `false` | Enables the proposed frequency rule when the global switch is also enabled |
+| `AlertEvaluation__MinimumReadingIntervalSeconds` | `10` | Positive minimum nominal reporting interval |
+| `AlertEvaluation__ReadingIntervalToleranceSeconds` | `1` | Non-negative tolerance strictly below the nominal minimum |
+
+The rule reuses the post-commit queue and bounded recovery scan and requires the existing D2.2 migration `20261207141112_AddAutomaticAlertPersistence`. It has no additional migration requirement. The partial unique index blocks another unresolved alert of this type while an `Open` or `Acknowledged` alert exists. The writer commits the alert and its `AbnormalReadingOccurrence` audit row together. The audit row's `meterId:yyyy-MM-dd` key prevents replay after resolution for as long as the row is retained. A later qualifying date can create a new alert once the prior alert is resolved.
+
+The team must approve the definition and cadence before enabling the rule in a shared environment. There is no per-meter cadence configuration. The rule uses the current zone and threshold even for recovered dates, and recovery only revisits dates inside the configured lookback. The regular simulator keeps its 10–30 second cadence.
+
+### Verify abnormal frequency in isolation
+
+1. Use an approved isolated PostgreSQL database that already has D2.2 and dedicated active test meters. Confirm the API's startup log shows that database. Enable both switches for the isolated API and use the default timing values. Read each meter's actual zone threshold and use `GET /api/v1/readings/simulator/meters?meterId=<id>` to obtain its latest timestamp and register.
+2. Use the simulator-authenticated `POST /api/v1/readings/ingest` request format from the manual ingestion example. Use one IST day with no existing events, append UTC timestamps newer than the last stored reading, and use a valid non-decreasing cumulative register with at most three fractional digits. For a fresh meter, submit a baseline. For an existing meter, start at least 9 seconds after its latest timestamp. Use timestamps that have already passed. Submit one batch with successive gaps of 30, 20, 10, 9.5, and exactly 9 seconds. Verify all are accepted and no abnormal alert appears. Re-send the identical body and submit one same-timestamp conflict. Verify the retry is skipped as a duplicate, the conflict is rejected, and neither adds a row.
+3. Append 5-second gaps to take the day's event count to one below, exactly at, and one above the actual zone threshold. With a threshold of one, the below-threshold case is the existing zero count. Wait for evaluation after each batch. Use the authorized alerts GET to check that only the final step opens one `Warning` alert and that its message identifies the IST date, event count, zone threshold, and effective minimum interval. On a separate fresh meter, use readings at `18:29:56Z` and `18:30:00Z` on the same UTC date. Follow them with as many short gaps as the zone threshold. Verify the 4-second gap makes the new IST day exceed the threshold by one. Use an `8.999999`-second gap among the follow-up readings to check stored microsecond precision.
+4. With isolated test fixtures, exercise different zone thresholds, a missing setting, and pending and deactivated meters. Verify concurrent evaluation and both unresolved statuses produce at most one alert. After resolution, revisit the same day and a later qualifying day and check the occurrence audit rows. Test recovery by committing a qualifying set while the rule is disabled, then restart the isolated API with both switches enabled while the date is still in the recovery window.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 automation is in progress.** The simulator can submit readings, and high consumption, low consumption and inactivity evaluation are available behind the configuration switch. Abnormal reading classification, notification delivery, live polling and billing calculation are later tasks.
+- **Phase 3 automation is in progress.** The simulator can submit readings, and automatic alert evaluation is available behind configuration switches. Notification delivery, live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.

@@ -18,7 +18,7 @@ internal sealed class HighConsumptionWorker(
     private int scheduledCursor;
     private DateTimeOffset nextFailureLogAt;
     private DateTimeOffset nextSettingsLogAt;
-    private DateTimeOffset nextScheduledSettingsLogAt;
+    private DateTimeOffset nextRuleSettingsLogAt;
     private DateTimeOffset nextLegacyLogAt;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -76,11 +76,11 @@ internal sealed class HighConsumptionWorker(
             }
 
             if (ShouldLogFailure())
-                logger.LogWarning("High-consumption evaluation is waiting for migration {Migration}.", RequiredMigration);
+                logger.LogWarning("Automatic alert evaluation is waiting for migration {Migration}.", RequiredMigration);
         }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            if (ShouldLogFailure()) logger.LogError(error, "Could not check high-consumption schema readiness.");
+            if (ShouldLogFailure()) logger.LogError(error, "Could not check automatic alert schema readiness.");
         }
         return false;
     }
@@ -96,7 +96,7 @@ internal sealed class HighConsumptionWorker(
     {
         long dropped = work.TakeDroppedCount();
         if (dropped > 0)
-            logger.LogWarning("High-consumption queue dropped {Count} signals. The recovery scan revisits recent meter days.", dropped);
+            logger.LogWarning("The alert evaluation queue dropped {Count} signals. The recovery scan revisits recent meter days.", dropped);
 
         try
         {
@@ -118,7 +118,7 @@ internal sealed class HighConsumptionWorker(
         }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            if (ShouldLogFailure()) logger.LogError(error, "High-consumption recovery page failed.");
+            if (ShouldLogFailure()) logger.LogError(error, "Reading alert recovery page failed.");
         }
     }
 
@@ -137,10 +137,12 @@ internal sealed class HighConsumptionWorker(
             scheduledCursor = meterIds.Length == limit ? meterIds[^1] : 0;
             if (meterIds.Length == 0) return;
 
-            await EvaluateScheduledAsync("Inactivity", (evaluator, token) => evaluator.EvaluateInactiveAsync(meterIds, now, token), ct);
+            await EvaluateRuleAsync<ScheduledAlertEvaluator>("Inactivity",
+                (evaluator, token) => evaluator.EvaluateInactiveAsync(meterIds, now, token), ct);
             foreach (var batch in meterIds.SelectMany(id => days.Select(day => new MeterAlertDay(id, day))).Chunk(settings.BatchSize))
             {
-                await EvaluateScheduledAsync("Low consumption", (evaluator, token) => evaluator.EvaluateLowAsync(batch, now, token), ct);
+                await EvaluateRuleAsync<ScheduledAlertEvaluator>("Low consumption",
+                    (evaluator, token) => evaluator.EvaluateLowAsync(batch, now, token), ct);
             }
         }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -149,18 +151,18 @@ internal sealed class HighConsumptionWorker(
         }
     }
 
-    private async Task EvaluateScheduledAsync(string rule, Func<ScheduledAlertEvaluator, CancellationToken, Task<EvaluationResult>> evaluate,
-        CancellationToken ct)
+    private async Task EvaluateRuleAsync<TEvaluator>(string rule,
+        Func<TEvaluator, CancellationToken, Task<EvaluationResult>> evaluate, CancellationToken ct) where TEvaluator : notnull
     {
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var evaluator = scope.ServiceProvider.GetRequiredService<ScheduledAlertEvaluator>();
+            var evaluator = scope.ServiceProvider.GetRequiredService<TEvaluator>();
             var result = await evaluate(evaluator, ct);
             var now = clock.GetUtcNow();
-            if (result.InvalidSettingMeterCount > 0 && now >= nextScheduledSettingsLogAt)
+            if (result.InvalidSettingMeterCount > 0 && now >= nextRuleSettingsLogAt)
             {
-                nextScheduledSettingsLogAt = now.AddMinutes(1);
+                nextRuleSettingsLogAt = now.AddMinutes(1);
                 logger.LogWarning("{Rule}: skipped {Count} meters with missing or invalid zone thresholds.",
                     rule, result.InvalidSettingMeterCount);
             }
@@ -205,6 +207,10 @@ internal sealed class HighConsumptionWorker(
             if (ShouldLogFailure())
                 logger.LogError(error, "High-consumption evaluation failed for a batch of {Count} meter days.", batch.Count);
         }
+
+        if (options.Value.AbnormalReadingEnabled)
+            await EvaluateRuleAsync<AbnormalReadingEvaluator>("Abnormal reading frequency",
+                (evaluator, token) => evaluator.EvaluateAsync(batch, token), ct);
     }
 
     private bool ShouldLogFailure()

@@ -57,6 +57,7 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
               AND candidate.threshold = CASE candidate.type
                   WHEN {AlertType.HighConsumption} THEN s.high_consumption_kwh
                   WHEN {AlertType.LowConsumption} THEN s.low_consumption_kwh
+                  WHEN {AlertType.AbnormalReading} THEN s.abnormal_readings_per_day
                   WHEN {AlertType.InactiveMeter} THEN s.inactive_meter_hours
               END
               AND NOT EXISTS (

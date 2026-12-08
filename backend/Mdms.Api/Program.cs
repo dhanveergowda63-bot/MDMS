@@ -40,10 +40,13 @@ builder.Services.AddOptions<HighConsumptionOptions>()
     .ValidateDataAnnotations()
     .Validate(settings => settings.LowConsumptionBoundaryGapSeconds <= settings.LowConsumptionMaxGapSeconds,
         "Set the low-consumption boundary gap at or below the maximum gap.")
+    .Validate(settings => settings.ReadingIntervalToleranceSeconds < settings.MinimumReadingIntervalSeconds,
+        "Set the reading interval tolerance below the minimum reading interval.")
     .ValidateOnStart();
 builder.Services.AddSingleton<HighConsumptionWorkQueue>();
 builder.Services.AddScoped<AutomaticAlertWriter>();
 builder.Services.AddScoped<HighConsumptionEvaluator>();
+builder.Services.AddScoped<AbnormalReadingEvaluator>();
 builder.Services.AddScoped<ScheduledAlertEvaluator>();
 builder.Services.AddHostedService<HighConsumptionWorker>();
 builder.Services.AddScoped<NotificationQueries>();
