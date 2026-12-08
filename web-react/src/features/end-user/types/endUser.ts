@@ -11,6 +11,7 @@ export interface Bill {
   label: string; // "Oct 2026"
   unitsKwh: number;
   amount: number; // in Rs
+  amountDue: number;
   generatedOn: string; // YYYY-MM-DD, always the 1st of the next month
   dueDate: string; // YYYY-MM-DD
   status: BillStatus;
@@ -54,4 +55,21 @@ export interface UserNotification {
   message: string;
   createdAt: string; // ISO date and time
   read: boolean;
+}
+
+export type PaymentMethod = "UPI" | "Card" | "NetBanking";
+export type PaymentStatus = "Success" | "Failed";
+
+// One payment attempt (GET /api/v1/me/payments).
+export interface Payment {
+  id: string;
+  billId: string;
+  billMonth: string; // "YYYY-MM"
+  billLabel: string; // "Nov 2026"
+  amount: number;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  transactionId: string | null;
+  message: string | null; // why it failed; null on success
+  createdAt: string; // ISO date and time
 }

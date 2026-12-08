@@ -1,0 +1,162 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CircleAlert, Wallet } from "lucide-react";
+import EmptyState from "../../../shared/components/feedback/EmptyState";
+import Loader from "../../../shared/components/feedback/Loader";
+import { useToast } from "../../../shared/components/feedback/toast-context";
+import Button from "../../../shared/components/ui/Button";
+import PageHeader from "../../../shared/components/ui/PageHeader";
+import { useApi } from "../../../shared/hooks/useApi";
+import { isConflict } from "../../../services/api";
+import { errorMessage, formatAmount, formatDate, formatKwh, isNotFound } from "../../../shared/utils/format";
+import { getBill } from "../services/billService";
+import { PAYMENT_METHODS, payBill } from "../services/paymentService";
+import "../components/endUser.css";
+import type { PaymentMethod } from "../types/endUser";
+
+export default function PayBillPage() {
+  const { billId = "" } = useParams();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const bill = useApi((signal) => getBill(billId, signal), `bill:${billId}`);
+
+  const [method, setMethod] = useState<PaymentMethod>("UPI");
+  // New every time this page opens (Retry opens it again). Pressing Pay twice
+  // sends the same key, so the API returns the first result instead of paying twice.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const backLink = (
+    <Link to={`/user/bills/${billId}`} className="btn btn--md btn--ghost back-link">
+      <ArrowLeft size={16} /> Back to bill
+    </Link>
+  );
+
+  if (bill.error) {
+    return (
+      <div className="page">
+        {backLink}
+        <EmptyState
+          tone="error"
+          icon={<CircleAlert size={28} />}
+          title={isNotFound(bill.error) ? "Bill not found" : "Could not load this bill"}
+          message={errorMessage(bill.error)}
+        />
+      </div>
+    );
+  }
+
+  const b = bill.data;
+
+  if (b?.status === "Paid") {
+    return (
+      <div className="page">
+        {backLink}
+        <EmptyState icon={<Wallet size={28} />} title="This bill is already paid" message={`Paid on ${formatDate(b.paidOn)}.`} />
+      </div>
+    );
+  }
+
+  const handlePay = async (event: FormEvent) => {
+    event.preventDefault();
+    if (paying) return;
+    setPaying(true);
+    setError(null);
+    try {
+      const payment = await payBill(billId, method, idempotencyKey);
+      navigate(`/user/payments/${payment.id}`, { replace: true });
+    } catch (err) {
+      if (isConflict(err)) {
+        showToast("This bill is already paid.", "info");
+        navigate(`/user/bills/${billId}`, { replace: true });
+        return;
+      }
+      setError(errorMessage(err));
+      setPaying(false);
+    }
+  };
+
+  const lateFee = b ? b.amountDue - b.amount : 0;
+
+  return (
+    <div className="page">
+      {backLink}
+      <PageHeader
+        title={b ? `Pay bill for ${b.label}` : "Pay bill"}
+        subtitle={b && `Bill ${b.id} · amount due ${formatAmount(b.amountDue)}`}
+      />
+
+      <div className="grid grid--2">
+        <form className="card" onSubmit={handlePay} aria-busy={paying}>
+          <h2 className="card__title">Payment method</h2>
+          <fieldset className="field" disabled={paying}>
+            <legend className="field__label">Pay with</legend>
+            {PAYMENT_METHODS.map((m) => (
+              <label key={m.value} className="checkbox">
+                <input
+                  type="radio"
+                  name="method"
+                  value={m.value}
+                  checked={method === m.value}
+                  onChange={() => setMethod(m.value)}
+                />
+                {m.label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="muted">Demo payment: no real card, UPI or bank details are asked for or stored.</p>
+
+          {error && (
+            <p className="field__error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="row">
+            <Button variant="primary" type="submit" icon={<Wallet size={16} />} disabled={!b || paying}>
+              {paying ? "Processing…" : `Pay ${formatAmount(b?.amountDue)}`}
+            </Button>
+            <Link to={`/user/bills/${billId}`} className="btn btn--md btn--ghost">
+              Cancel
+            </Link>
+          </div>
+          {paying && <Loader label="Processing payment. Please do not close this page." />}
+        </form>
+
+        <section className="card">
+          <h2 className="card__title">Summary</h2>
+          {b ? (
+            <dl className="detail-grid">
+              <div>
+                <dt>Bill month</dt>
+                <dd>{b.label}</dd>
+              </div>
+              <div>
+                <dt>Units used</dt>
+                <dd>{formatKwh(b.unitsKwh, 2)}</dd>
+              </div>
+              <div>
+                <dt>Bill amount</dt>
+                <dd>{formatAmount(b.amount)}</dd>
+              </div>
+              {lateFee > 0 && (
+                <div>
+                  <dt>Late fee (after {formatDate(b.dueDate)})</dt>
+                  <dd>{formatAmount(lateFee)}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Total to pay</dt>
+                <dd>{formatAmount(b.amountDue)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <Loader />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

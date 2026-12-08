@@ -49,6 +49,13 @@ const currencyFormat = new Intl.NumberFormat("en-IN", {
 export const formatCurrency = (value: number | null | undefined): string =>
   value === null || value === undefined ? EMPTY : currencyFormat.format(value);
 
+// 1276.8 -> "₹1,276.80" (exact amounts: payments and receipts)
+export const formatAmount = (value: number | null | undefined): string =>
+  value === null || value === undefined
+    ? EMPTY
+    : `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+
 export const formatPercent = (value: number): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 
