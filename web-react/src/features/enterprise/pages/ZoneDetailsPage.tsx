@@ -22,12 +22,15 @@ import {
 import ZoneMetersTab from "../components/ZoneMetersTab";
 import ZoneUsersTab from "../components/ZoneUsersTab";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 type TabId = "meters" | "users";
 
 export default function ZoneDetailsPage() {
   const { zoneId = "" } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabId>("meters");
+  const { t } = useTranslation();
 
   const zone = useApi((s) => getZoneById(zoneId, s), `zone:${zoneId}`);
   const activeMeters = useApi(
@@ -54,7 +57,7 @@ export default function ZoneDetailsPage() {
     const failed = zone.error !== undefined && !isNotFound(zone.error);
     return (
       <div className="page">
-        <PageHeader title={`Zone ${zoneId}`} actions={back} />
+        <PageHeader title={t("Zone {id}", { id: zoneId })} actions={back} />
         <div className="card">
           <EmptyState
             tone={failed ? "error" : "default"}
@@ -65,9 +68,9 @@ export default function ZoneDetailsPage() {
                 errorMessage(zone.error)
               ) : (
                 <>
-                  There is no zone <strong>{zoneId}</strong>.{" "}
+                  {t("There is no zone {id}.", { id: zoneId })}{" "}
                   <Link to="/enterprise/zones" className="link">
-                    Back to zone list
+                    {t("Back to zone list")}
                   </Link>
                 </>
               )
@@ -106,7 +109,7 @@ export default function ZoneDetailsPage() {
           value={
             activeMeters.error ? "—" : formatNumber(activeMeters.data ?? 0, 0)
           }
-          hint={`of ${z.totalMeters} meters`}
+          hint={t("of {count} meters", { count: z.totalMeters })}
         />
         <StatCard
           label="Customers"
@@ -125,28 +128,28 @@ export default function ZoneDetailsPage() {
       </div>
 
       <section className="card">
-        <h2 className="card__title">Zone information</h2>
+        <h2 className="card__title">{t("Zone information")}</h2>
         <dl className="detail-grid">
           <div>
-            <dt>Zone ID</dt>
+            <dt>{t("Zone ID")}</dt>
             <dd>{z.id}</dd>
           </div>
           <div>
-            <dt>Assigned admin</dt>
+            <dt>{t("Assigned admin")}</dt>
             <dd>
               {z.adminName} <span className="muted">({z.adminId})</span>
             </dd>
           </div>
           <div>
-            <dt>Location</dt>
+            <dt>{t("Location")}</dt>
             <dd>{z.location}</dd>
           </div>
           <div>
-            <dt>Pincode</dt>
+            <dt>{t("Pincode")}</dt>
             <dd>{z.pincode}</dd>
           </div>
           <div style={{ gridColumn: "1 / -1" }}>
-            <dt>Description</dt>
+            <dt>{t("Description")}</dt>
             <dd>{z.description}</dd>
           </div>
         </dl>
@@ -157,8 +160,8 @@ export default function ZoneDetailsPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "meters", label: `Meters (${z.totalMeters})` },
-          { id: "users", label: `Users (${z.totalUsers})` },
+          { id: "meters", label: t("Meters ({count})", { count: z.totalMeters }) },
+          { id: "users", label: t("Users ({count})", { count: z.totalUsers }) },
         ]}
       />
       {tab === "meters" ? (

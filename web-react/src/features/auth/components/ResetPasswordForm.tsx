@@ -12,6 +12,7 @@ import type {
   ResetPasswordErrors,
   ResetPasswordValues,
 } from "../types/auth";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./auth.css";
 
 interface ResetPasswordFormProps {
@@ -32,6 +33,7 @@ export default function ResetPasswordForm({
   const [errors, setErrors] = useState<ResetPasswordErrors>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { t } = useTranslation();
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -77,7 +79,7 @@ export default function ResetPasswordForm({
             key={rule.id}
             className={rule.test(values.password) ? "auth-rules__ok" : ""}
           >
-            {rule.label}
+            {t(rule.label)}
           </li>
         ))}
       </ul>
@@ -92,11 +94,11 @@ export default function ResetPasswordForm({
       />
 
       <button type="submit" className="auth-btn" disabled={saving}>
-        {saving ? "Saving…" : "Reset password"}
+        {saving ? t("Saving…") : t("Reset password")}
       </button>
       {failed && (
         <p className="auth-error" role="alert">
-          We couldn't save your new password. Please try again.
+          {t("We couldn't save your new password. Please try again.")}
         </p>
       )}
     </form>

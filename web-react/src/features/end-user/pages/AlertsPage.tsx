@@ -17,6 +17,8 @@ import { errorMessage } from "../../../shared/utils/format";
 import NotificationItem from "../components/NotificationItem";
 import { getNotifications, getUnreadCount } from "../services/notificationService";
 
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+
 type Filter = "all" | "unread";
 
 export default function AlertsPage() {
@@ -25,6 +27,7 @@ export default function AlertsPage() {
   const { showToast } = useToast();
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState(false);
+  const { t } = useTranslation();
   // Changing this number reloads the list and the unread count.
   const [version, setVersion] = useState(0);
 
@@ -90,7 +93,7 @@ export default function AlertsPage() {
     );
   } else {
     content = (
-      <ul className="notification-list" aria-label="Notifications">
+      <ul className="notification-list" aria-label={t("Notifications")}>
         {items.map((n) => (
           <NotificationItem
             key={n.id}
@@ -125,7 +128,7 @@ export default function AlertsPage() {
           onChange={setFilter}
           tabs={[
             { id: "all", label: "All" },
-            { id: "unread", label: unreadCount ? `Unread (${unreadCount})` : "Unread" },
+            { id: "unread", label: unreadCount ? t("Unread ({count})", { count: unreadCount }) : "Unread" },
           ]}
         />
         {content}

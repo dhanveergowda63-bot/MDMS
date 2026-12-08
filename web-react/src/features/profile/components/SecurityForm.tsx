@@ -9,12 +9,14 @@ import type { SecurityFormValues } from "../types/profile";
 import { errorMessage } from "../../../shared/utils/format";
 import { changePassword } from "../services/profileService";
 import { validateSecurity } from "../utils/validation";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const empty: SecurityFormValues = { current: "", password: "", confirm: "" };
 
 // Security tab: change password. The rule list ticks off as the user types.
 export default function SecurityForm() {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const { values, errors, setField, handleSubmit, reset } = useForm(empty, validateSecurity);
 
   const [saving, setSaving] = useState(false);
@@ -50,13 +52,13 @@ export default function SecurityForm() {
           onChange={(e) => setField("password", e.target.value)}
           error={errors.password}
         />
-        <ul className="profile-rules" aria-label="Password rules">
+        <ul className="profile-rules" aria-label={t("Password rules")}>
           {passwordRules.map((rule) => {
             const ok = rule.test(values.password);
             return (
               <li key={rule.id} className={ok ? "profile-rules__ok" : ""}>
-                {rule.label}
-                <span className="sr-only">{ok ? " (met)" : " (not met)"}</span>
+                {t(rule.label)}
+                <span className="sr-only"> ({t(ok ? "met" : "not met")})</span>
               </li>
             );
           })}

@@ -1,5 +1,5 @@
 import { downloadTextFile, toCsv } from "../../../shared/utils/download";
-import { formatDate, formatKwh, formatPercent } from "../../../shared/utils/format";
+import { formatFileDate as formatDate, formatFileKwh as formatKwh, formatPercent } from "../../../shared/utils/format";
 import type { DailyValue, SeriesSummary, WeekRow } from "./consumption";
 
 // Everything shown on the Reports page for the chosen dates and meter.

@@ -11,6 +11,7 @@ import { authMode, LoginError } from "../services/authService";
 import type { LoginErrorKind } from "../services/authService";
 import { validateLogin } from "../utils/validation";
 import type { LoginFormErrors, LoginFormValues } from "../types/auth";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./auth.css";
 
 const initialValues: LoginFormValues = {
@@ -35,6 +36,7 @@ export default function LoginForm() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { t } = useTranslation();
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -95,23 +97,23 @@ export default function LoginForm() {
           onChange={handleChange}
         />
         <Link to="/forgot-password" className="auth-link">
-          Forgot password?
+          {t("Forgot password?")}
         </Link>
       </div>
 
       <button type="submit" className="auth-btn" disabled={submitting}>
-        {submitting ? "Signing in…" : "Login"}
+        {submitting ? t("Signing in…") : t("Login")}
       </button>
 
       {formError && (
         <p className="auth-error" role="alert">
-          {formError}
+          {t(formError)}
         </p>
       )}
 
       {authMode === "mock" && (
         <p className="auth-info">
-          Dev mock login: any password works for a seeded email.
+          {t("Dev mock login: any password works for a seeded email.")}
         </p>
       )}
     </form>

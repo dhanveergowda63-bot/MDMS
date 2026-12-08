@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes } from "react";
 import "./forms.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface CheckboxProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -9,10 +10,11 @@ interface CheckboxProps extends Omit<
 }
 
 export default function Checkbox({ label, ...rest }: CheckboxProps) {
+  const { t } = useTranslation();
   return (
     <label className="checkbox">
       <input type="checkbox" {...rest} />
-      {label}
+      {t(label)}
     </label>
   );
 }

@@ -18,11 +18,13 @@ import QuickActions from "../components/QuickActions";
 import WelcomeBanner from "../components/WelcomeBanner";
 import { getConsumptionSeries, getDashboardSummary } from "../services/dashboardService";
 import { monthStart } from "../utils/dates";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 export default function Dashboard() {
   // No real login in Phase 1: the end-user area always shows the demo customer.
   const customerId = useCurrentUser().id; // the logged-in customer
   const [range, setRange] = useState<TimeRange>("week");
+  const { t, language } = useTranslation();
 
   const summary = useApi((signal) => getDashboardSummary(customerId, signal), customerId);
   const s = summary.data;
@@ -34,7 +36,8 @@ export default function Dashboard() {
       s
         ? getConsumptionSeries(range, customerId, s.meter.id, s.latestReadingDate, signal)
         : Promise.reject(new Error("Summary not loaded")),
-    s ? `${range}|${s.meter.id}|${s.latestReadingDate}` : null,
+    // The language is in the key so the chart labels are rebuilt in the new language.
+    s ? `${range}|${s.meter.id}|${s.latestReadingDate}|${language}` : null,
   );
 
   if (summary.error) {
@@ -73,7 +76,10 @@ export default function Dashboard() {
           value={formatKwh(s?.monthToDateKwh)}
           hint={
             s &&
-            `This month, ${formatShortDate(monthStart(s.latestReadingDate))} to ${formatShortDate(s.latestReadingDate)}`
+            t("This month, {from} to {to}", {
+              from: formatShortDate(monthStart(s.latestReadingDate)),
+              to: formatShortDate(s.latestReadingDate),
+            })
           }
           link={{ to: "/user/meter-data", label: "Meter data" }}
         />
@@ -83,7 +89,10 @@ export default function Dashboard() {
           icon={<Receipt size={18} />}
           loading={loading}
           value={formatCurrency(s?.currentBill?.amount)}
-          hint={s?.currentBill && `${s.currentBill.label} · due ${formatDate(s.currentBill.dueDate)}`}
+          hint={
+            s?.currentBill &&
+            t("{month} · due {date}", { month: s.currentBill.label, date: formatDate(s.currentBill.dueDate) })
+          }
           link={
             s?.currentBill
               ? { to: `/user/bills/${s.currentBill.id}`, label: "Bill details" }
@@ -100,7 +109,7 @@ export default function Dashboard() {
             s &&
             (s.unpaidBills.length === 0
               ? "All bills are paid"
-              : `${s.unpaidBills.length} unpaid, ${overdueCount} overdue`)
+              : t("{unpaid} unpaid, {overdue} overdue", { unpaid: s.unpaidBills.length, overdue: overdueCount }))
           }
           link={{ to: "/user/bills", label: "Payment" }}
         />
@@ -110,7 +119,9 @@ export default function Dashboard() {
           icon={<CreditCard size={18} />}
           loading={loading}
           value={formatCurrency(s?.lastPaidBill?.amount)}
-          hint={s?.lastPaidBill ? `Paid on ${formatDate(s.lastPaidBill.paidOn)}` : s && "No payments yet"}
+          hint={
+            s?.lastPaidBill ? t("Paid on {date}", { date: formatDate(s.lastPaidBill.paidOn) }) : s && "No payments yet"
+          }
           link={{ to: "/user/bills", label: "Payment history" }}
         />
       </div>

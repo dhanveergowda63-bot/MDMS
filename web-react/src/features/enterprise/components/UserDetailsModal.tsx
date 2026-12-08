@@ -5,6 +5,7 @@ import StatusBadge from "../../../shared/components/data/StatusBadge";
 import { formatDate } from "../../../shared/utils/format";
 import type { User } from "../../../shared/types/models";
 import { roleLabels } from "../utils/userLabels";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 interface UserDetailsModalProps {
   user: User | null; // null = closed
@@ -17,6 +18,7 @@ export default function UserDetailsModal({
   zoneName,
   onClose,
 }: UserDetailsModalProps) {
+  const { t } = useTranslation();
   return (
     <Modal
       open={user !== null}
@@ -27,23 +29,23 @@ export default function UserDetailsModal({
       {user && (
         <dl className="detail-grid">
           <div>
-            <dt>User ID</dt>
+            <dt>{t("User ID")}</dt>
             <dd>{user.id}</dd>
           </div>
           <div>
-            <dt>Role</dt>
-            <dd>{roleLabels[user.role]}</dd>
+            <dt>{t("Role")}</dt>
+            <dd>{t(roleLabels[user.role])}</dd>
           </div>
           <div>
-            <dt>Email</dt>
+            <dt>{t("Email")}</dt>
             <dd>{user.email}</dd>
           </div>
           <div>
-            <dt>Phone</dt>
+            <dt>{t("Phone")}</dt>
             <dd>{user.phone}</dd>
           </div>
           <div>
-            <dt>Zone</dt>
+            <dt>{t("Zone")}</dt>
             <dd>
               {user.zoneId ? (
                 <Link
@@ -54,23 +56,23 @@ export default function UserDetailsModal({
                   {zoneName}
                 </Link>
               ) : (
-                zoneName
+                t(zoneName)
               )}
             </dd>
           </div>
           <div>
-            <dt>Status</dt>
+            <dt>{t("Status")}</dt>
             <dd>
               <StatusBadge status={user.status} />
             </dd>
           </div>
           <div>
-            <dt>Joined on</dt>
+            <dt>{t("Joined on")}</dt>
             <dd>{formatDate(user.joinedOn)}</dd>
           </div>
           {user.role === "customer" && (
             <div>
-              <dt>Meters</dt>
+              <dt>{t("Meters")}</dt>
               <dd>{user.meterCount ?? 0}</dd>
             </div>
           )}

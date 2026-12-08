@@ -15,6 +15,7 @@ import { useCurrentZone } from "../hooks/useCurrentZone";
 import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import { validateSettingsForm } from "../utils/validation";
 import type { SettingsFormValues, ZoneSettings } from "../types/zone";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./zone.css";
 
 const toFormValues = (s: ZoneSettings): SettingsFormValues => ({
@@ -27,10 +28,10 @@ const toFormValues = (s: ZoneSettings): SettingsFormValues => ({
   inApp: s.channels.inApp,
 });
 
-const unit = (text: string) => <span className="field__adornment field__unit">{text}</span>;
-
 function SettingsForm({ settings }: { settings: ZoneSettings }) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
+  const unit = (text: string) => <span className="field__adornment field__unit">{t(text)}</span>;
   // The last saved values: "Reset changes" goes back to these.
   const [initial, setInitial] = useState(() => toFormValues(settings));
   const [saving, setSaving] = useState(false);
@@ -59,8 +60,8 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
   return (
     <form className="page" onSubmit={submit} noValidate>
       <section className="card">
-        <h2 className="card__title">Alert thresholds</h2>
-        <p className="field__hint settings__intro">An alert is raised for a meter when a value crosses its threshold.</p>
+        <h2 className="card__title">{t("Alert thresholds")}</h2>
+        <p className="field__hint settings__intro">{t("An alert is raised for a meter when a value crosses its threshold.")}</p>
         <div className="form-grid">
           <Input
             label="High consumption (per meter per day)"
@@ -110,7 +111,7 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
       </section>
 
       <section className="card">
-        <h2 className="card__title">Notification channels</h2>
+        <h2 className="card__title">{t("Notification channels")}</h2>
         <Toggle
           label="Email"
           description="Send zone alerts to the admin's email."
@@ -126,7 +127,7 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
         />
         {errors.inApp && (
           <p className="field__error" role="alert">
-            {errors.inApp}
+            {t(errors.inApp)}
           </p>
         )}
       </section>
@@ -145,6 +146,7 @@ function SettingsForm({ settings }: { settings: ZoneSettings }) {
 
 export default function Settings() {
   const { zoneId, zoneName } = useCurrentZone();
+  const { t } = useTranslation();
   const settings = useApi((s) => getZoneSettings(zoneId, s), `zone-settings:${zoneId}`);
 
   let content;
@@ -164,7 +166,7 @@ export default function Settings() {
 
   return (
     <div className="page">
-      <PageHeader title="Zone settings" subtitle={`Alert rules for zone ${zoneName}`} />
+      <PageHeader title="Zone settings" subtitle={t("Alert rules for zone {zone}", { zone: zoneName })} />
       {content}
     </div>
   );

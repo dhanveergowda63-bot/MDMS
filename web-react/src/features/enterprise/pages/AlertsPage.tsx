@@ -17,6 +17,8 @@ import type {
 } from "../../../shared/types/models";
 import { getZoneOptions } from "../services/meterManagementService";
 import { getAllAlerts } from "../services/alertManagementService";
+import { translate } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const severityOptions = [
   { value: "Critical", label: "Critical" },
@@ -36,7 +38,7 @@ const columns: Column<Alert>[] = [
     sortable: true,
     render: (a) => <strong>{a.id}</strong>,
   },
-  { key: "type", header: "Type", sortable: true },
+  { key: "type", header: "Type", sortable: true, render: (a) => translate(a.type) },
   { key: "meterId", header: "Meter", sortable: true },
   {
     key: "zoneName",
@@ -70,6 +72,7 @@ const columns: Column<Alert>[] = [
 
 export default function AlertsPage() {
   const navigate = useNavigate();
+  useTranslation(); // re-render on a language change
   const table = useTableState({
     sort: { field: "createdAt", direction: "desc" },
     filters: {

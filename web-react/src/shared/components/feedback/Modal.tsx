@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "./feedback.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface ModalProps {
   open: boolean;
@@ -15,6 +16,7 @@ interface ModalProps {
 
 export default function Modal({ open, onClose, title, children, footer, size = "md" }: ModalProps) {
   const titleId = useId();
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -56,9 +58,9 @@ export default function Modal({ open, onClose, title, children, footer, size = "
       >
         <div className="modal__header">
           <h2 id={titleId} className="modal__title">
-            {title}
+            {t(title)}
           </h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Close")}>
             <X size={18} />
           </button>
         </div>
