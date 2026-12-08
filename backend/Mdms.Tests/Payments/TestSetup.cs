@@ -77,7 +77,7 @@ internal sealed class FakeGateway(bool success) : IPaymentGateway
 {
     public int Calls { get; private set; }
 
-    public Task<GatewayResult> ChargeAsync(decimal amount, string method, CancellationToken ct)
+        public Task<GatewayResult> ChargeAsync(decimal amount, string method, string? testOutcome, CancellationToken ct)
     {
         Calls++;
         return Task.FromResult(success

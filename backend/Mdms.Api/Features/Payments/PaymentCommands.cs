@@ -44,7 +44,7 @@ public sealed class PaymentCommands(
 
         // The amount always comes from the server, never from the form.
         decimal amount = BillAmounts.AmountDue(bill);
-        GatewayResult charge = await gateway.ChargeAsync(amount, method, ct);
+        GatewayResult charge = await gateway.ChargeAsync(amount, method, request.TestOutcome, ct);
         DateTimeOffset now = clock.GetUtcNow();
 
         var payment = new Payment
