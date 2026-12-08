@@ -115,6 +115,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
                   <div className="bell__text">
                     <span className="bell__title">{n.title}</span>
                     <span className="bell__message">{n.message}</span>
+                    {n.link && <Link to={n.link} onClick={() => setOpen(false)}>View alert details</Link>}
                     <span className="bell__time">{formatDateTime(n.createdAt)}</span>
                   </div>
                   {!n.read && (

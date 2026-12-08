@@ -1,4 +1,5 @@
 using Mdms.Api.Features.Users;
+using Mdms.Contracts.Settings;
 using Mdms.Contracts.Users;
 using Mdms.Data;
 using Mdms.Data.Entities;
@@ -18,19 +19,23 @@ public static class NotificationTypes
     public const string Alert = "Alert";
 }
 
-/// The one place that notifies a user: saves the in-app notification, then sends
-/// an email and a (simulated) SMS only when the user has that channel turned on.
-/// Call it after your own change is saved; it never throws because a channel failed.
+/// Delivers in-app, email and simulated SMS notifications. Call after the source change commits.
 
 public sealed class NotificationService(
     MdmsDbContext db,
     UserCommands preferences,
     TimeProvider clock,
     ILogger<NotificationService> logger,
-    IEmailSender? emailSender = null) 
+    IEmailSender? emailSender = null)
 {
-    public async Task NotifyAsync(int userId, string type, string title, string message, CancellationToken ct)
+    public Task NotifyAsync(int userId, string type, string title, string message, CancellationToken ct) =>
+        NotifyAsync(userId, type, title, message, new ChannelsDto { InApp = true, Email = true, Sms = true }, null, ct);
+
+    internal async Task NotifyAsync(int userId, string type, string title, string message, ChannelsDto allowed,
+        string? destination, CancellationToken ct)
     {
+        if (!allowed.InApp && !allowed.Email && !allowed.Sms) return;
+
         var user = await db.Users.AsNoTracking()
             .Where(u => u.UserId == userId)
             .Select(u => new { u.Name, u.Email, u.Phone })
@@ -42,56 +47,77 @@ public sealed class NotificationService(
         }
 
         DateTimeOffset now = clock.GetUtcNow();
-        var notification = new Notification
+        Notification? notification = null;
+        if (allowed.InApp)
         {
-            UserId = userId,
-            Type = type,
-            Title = title,
-            Message = message,
-            CreatedAt = now,
-        };
-        db.Notifications.Add(notification);
+            notification = new Notification
+            {
+                UserId = userId,
+                Type = type,
+                Title = title,
+                Message = message,
+                CreatedAt = now,
+            };
+            db.Notifications.Add(notification);
+        }
 
-        NotificationPreferencesDto prefs = await preferences.GetPreferencesAsync(userId, ct)
-            ?? new NotificationPreferencesDto { Email = true, Sms = false };
-
-        if (prefs.Email)
+        bool email = false;
+        bool sms = false;
+        if (allowed.Email || allowed.Sms)
         {
-            bool sent = await TrySendEmailAsync(user.Email, user.Name, title, message, ct);
+            NotificationPreferencesDto prefs = await preferences.GetPreferencesAsync(userId, ct)
+                ?? new NotificationPreferencesDto { Email = true, Sms = false };
+            email = allowed.Email && prefs.Email;
+            sms = allowed.Sms && prefs.Sms;
+        }
+
+        if (email)
+        {
+            bool sent = await TrySendEmailAsync(userId, user.Email, user.Name, title, message, destination, ct);
             AddMessage(notification, userId, MessageChannel.Email, user.Email, $"{title}: {message}", sent, now);
         }
 
-        if (prefs.Sms)
+        if (sms)
         {
-            
             bool sent = !string.IsNullOrWhiteSpace(user.Phone);
             AddMessage(notification, userId, MessageChannel.Sms, user.Phone, $"MDMS: {title}. {message}", sent, now);
         }
 
-        await db.SaveChangesAsync(ct);
+        if (notification is not null || email || sms) await db.SaveChangesAsync(ct);
     }
 
-    private async Task<bool> TrySendEmailAsync(string email, string name, string title, string message, CancellationToken ct)
+    private async Task<bool> TrySendEmailAsync(int userId, string email, string name, string title, string message,
+        string? destination, CancellationToken ct)
     {
         if (emailSender is null)
         {
-            logger.LogInformation("Email not sent for \"{Title}\": SMTP is not configured", title);
+            logger.LogInformation("Email notification for user {UserId} skipped because SMTP is not configured.", userId);
             return false;
         }
 
         try
         {
-            await emailSender.SendNotificationAsync(email, name, title, message, ct);
+            if (destination is null)
+            {
+                await emailSender.SendNotificationAsync(email, name, title, message, ct);
+            }
+            else
+            {
+                using var sendTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                sendTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+                await emailSender.SendNotificationAsync(email, name, title, message, destination, sendTimeout.Token);
+            }
             return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || destination is not null && !ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Email not sent for \"{Title}\"", title);
+            logger.LogWarning("Email notification for user {UserId} failed or was unconfirmed ({ErrorType}).",
+                userId, ex.GetType().Name);
             return false;
         }
     }
 
-    private void AddMessage(Notification notification, int userId, string channel, string? recipient, string content, bool sent, DateTimeOffset now) =>
+    private void AddMessage(Notification? notification, int userId, string channel, string? recipient, string content, bool sent, DateTimeOffset now) =>
         db.Messages.Add(new Message
         {
             UserId = userId,

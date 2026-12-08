@@ -1,3 +1,4 @@
+using Mdms.Api.Features.Notifications;
 using Mdms.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -8,6 +9,7 @@ internal sealed class HighConsumptionWorker(
     IOptions<HighConsumptionOptions> options,
     HighConsumptionWorkQueue work,
     IServiceScopeFactory scopes,
+    AutomaticAlertNotifications notifications,
     TimeProvider clock,
     ILogger<HighConsumptionWorker> logger) : BackgroundService
 {
@@ -172,9 +174,11 @@ internal sealed class HighConsumptionWorker(
                 logger.LogWarning("Skipped inactivity evaluation for {Count} legacy meters without a reading or activation timestamp.",
                     result.MissingMonitoringStartCount);
             }
-            // D2.6 can use these committed alert IDs.
             if (result.AlertIds.Count > 0)
+            {
                 logger.LogInformation("{Rule}: created {Count} alerts.", rule, result.AlertIds.Count);
+                await notifications.SendAsync(result.AlertIds, ct);
+            }
         }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -198,9 +202,11 @@ internal sealed class HighConsumptionWorker(
                     result.InvalidSettingMeterCount);
             }
 
-            // D2.6 can consume these committed IDs. Conflicts do not return an ID.
             if (result.AlertIds.Count > 0)
+            {
                 logger.LogInformation("Created {Count} high-consumption alerts.", result.AlertIds.Count);
+                await notifications.SendAsync(result.AlertIds, ct);
+            }
         }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {

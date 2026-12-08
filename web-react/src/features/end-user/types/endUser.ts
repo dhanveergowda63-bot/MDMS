@@ -52,6 +52,7 @@ export interface UserNotification {
   type: NotificationType;
   title: string;
   message: string;
+  link?: string | null;
   createdAt: string; // ISO date and time
   read: boolean;
 }

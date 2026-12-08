@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { CircleAlert, CreditCard, Receipt, TrendingUp, Wrench } from "lucide-react";
 import { formatDateTime } from "../../../shared/utils/format";
 import type { NotificationType, UserNotification } from "../types/endUser";
@@ -36,6 +37,7 @@ export default function NotificationItem({ notification: n, onMarkRead, busy }: 
           {!n.read && <span className="sr-only"> (unread)</span>}
         </p>
         <p className="notification__message">{n.message}</p>
+        {n.link && <Link to={n.link}>View alert details</Link>}
         <p className="notification__meta">
           {n.type} · {formatDateTime(n.createdAt)}
         </p>
