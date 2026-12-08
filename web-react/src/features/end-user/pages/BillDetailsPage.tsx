@@ -140,6 +140,49 @@ export default function BillDetailsPage() {
         />
       </div>
 
+      {b && (
+        <section className="card">
+          <h2 className="card__title">Bill breakdown</h2>
+          <dl className="detail-grid">
+            {b.energyCharge !== null && (
+              <div>
+                <dt>Energy charge ({formatKwh(b.unitsKwh, 2)})</dt>
+                <dd>{formatAmount(b.energyCharge)}</dd>
+              </div>
+            )}
+            {b.fixedCharge !== null && (
+              <div>
+                <dt>Fixed charge</dt>
+                <dd>{formatAmount(b.fixedCharge)}</dd>
+              </div>
+            )}
+            {b.taxAmount !== null && (
+              <div>
+                <dt>Tax</dt>
+                <dd>{formatAmount(b.taxAmount)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Bill amount</dt>
+              <dd>{formatAmount(b.amount)}</dd>
+            </div>
+            {b.lateFee > 0 && (
+              <div>
+                <dt>Late fee (after {formatDate(b.dueDate)})</dt>
+                <dd>{formatAmount(b.lateFee)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{b.status === "Paid" ? "Total paid" : "Total to pay"}</dt>
+              <dd>{formatAmount(b.amountDue)}</dd>
+            </div>
+          </dl>
+          {b.energyCharge === null && (
+            <p className="muted">This bill was created before the tariff breakdown was stored.</p>
+          )}
+        </section>
+      )}
+
       <DataTable
         caption={b ? `Daily readings for ${b.label}` : "Daily readings"}
         columns={columns}

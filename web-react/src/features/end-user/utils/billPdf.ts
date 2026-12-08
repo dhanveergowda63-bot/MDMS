@@ -36,21 +36,31 @@ export async function downloadBillPdf(bill: Bill, days: BillDay[], customer?: Us
     ["Due date", formatDate(bill.dueDate)],
     ["Status", bill.paidOn ? `${bill.status} on ${formatDate(bill.paidOn)}` : bill.status],
     ["Units used", kwh(bill.unitsKwh)],
-    ["Total amount", rupees(bill.amount)],
   ];
-  summary.forEach(([label, value], i) => {
-    const y = 36 + i * 6;
-    doc.setTextColor(110);
-    doc.text(label, left, y);
-    doc.setTextColor(0);
-    doc.text(value, left + 40, y);
-  });
+  // Amounts go in a second column, so the daily table still fits on one page.
+  const amounts: [string, string][] = [];
+  if (bill.energyCharge !== null) amounts.push(["Energy charge", rupees(bill.energyCharge)]);
+  if (bill.fixedCharge !== null) amounts.push(["Fixed charge", rupees(bill.fixedCharge)]);
+  if (bill.taxAmount !== null) amounts.push(["Tax", rupees(bill.taxAmount)]);
+  amounts.push(["Bill amount", rupees(bill.amount)]);
+  if (bill.lateFee > 0) amounts.push(["Late fee", rupees(bill.lateFee)]);
+  amounts.push([bill.status === "Paid" ? "Total paid" : "Total to pay", rupees(bill.amountDue)]);
+  const printColumn = (rows: [string, string][], x: number) =>
+    rows.forEach(([label, value], i) => {
+      const y = 36 + i * 6;
+      doc.setTextColor(110);
+      doc.text(label, x, y);
+      doc.setTextColor(0);
+      doc.text(value, x + 40, y);
+    });
+  printColumn(summary, left);
+  printColumn(amounts, left + 100);
 
   // One row per day, with the totals at the bottom
   const totalKwh = days.reduce((sum, d) => sum + d.consumptionKwh, 0);
   const totalCost = days.reduce((sum, d) => sum + d.cost, 0);
   autoTable(doc, {
-    startY: 36 + summary.length * 6 + 4,
+    startY: 36 + Math.max(summary.length, amounts.length) * 6 + 4,
     head: [["Date", "Meter reading", "Consumption", "Cost"]],
     body: days.map((d) => [formatDate(d.date), kwh(d.readingKwh), kwh(d.consumptionKwh), rupees(d.cost)]),
     foot: [["Total", "", kwh(totalKwh), rupees(totalCost)]],

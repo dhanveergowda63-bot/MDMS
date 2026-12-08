@@ -25,6 +25,34 @@
 <partial name="_StatCards" model="Model.Cards" />
 
 <section class="card">
+    <h2 class="card__title">Bill breakdown</h2>
+    <dl class="details">
+        @if (b.EnergyCharge is { } energy)
+        {
+            <div><dt>Energy charge</dt><dd>@Format.Money(energy, 2) · @Format.Kwh(b.UnitsKwh, 2)</dd></div>
+        }
+        @if (b.FixedCharge is { } fixedCharge)
+        {
+            <div><dt>Fixed charge</dt><dd>@Format.Money(fixedCharge, 2)</dd></div>
+        }
+        @if (b.TaxAmount is { } tax)
+        {
+            <div><dt>Tax</dt><dd>@Format.Money(tax, 2)</dd></div>
+        }
+        <div><dt>Bill amount</dt><dd>@Format.Money(b.Amount, 2)</dd></div>
+        @if (b.LateFee > 0)
+        {
+            <div><dt>Late fee</dt><dd>@Format.Money(b.LateFee, 2) · after @Format.Date(b.DueDate)</dd></div>
+        }
+        <div><dt>@(b.Status == "Paid" ? "Total paid" : "Total to pay")</dt><dd><strong>@Format.Money(b.AmountDue, 2)</strong></dd></div>
+    </dl>
+    @if (b.EnergyCharge is null)
+    {
+        <p class="muted">This bill was created before the tariff breakdown was stored.</p>
+    }
+</section>
+
+<section class="card">
     <h2 class="card__title">Daily readings</h2>
     @if (days.Count == 0)
     {
