@@ -71,6 +71,7 @@ builder.Services.AddOptions<BillDueOptions>()
     .ValidateOnStart();
 builder.Services.AddScoped<BillDueProcessor>();
 builder.Services.AddHostedService<BillDueWorker>();
+builder.Services.AddScoped<RetentionCleanup>();
 
 
 var app = builder.Build();
@@ -95,6 +96,11 @@ if (args.Contains(RepriceSeededBillsCli.Flag))
 if (args.Contains(ProcessDueBillsCli.Flag))
 {
     Environment.ExitCode = await ProcessDueBillsCli.RunAsync(app);
+    return;
+}
+if (args.Contains(RetentionCleanupCli.Flag))
+{
+    Environment.ExitCode = await RetentionCleanupCli.RunAsync(app, args);
     return;
 }
 
