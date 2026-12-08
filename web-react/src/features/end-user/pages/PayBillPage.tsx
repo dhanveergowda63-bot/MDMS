@@ -11,11 +11,15 @@ import { useApi } from "../../../shared/hooks/useApi";
 import { isConflict } from "../../../services/api";
 import { errorMessage, formatAmount, formatDate, formatKwh, isNotFound } from "../../../shared/utils/format";
 import { getBill } from "../services/billService";
-import { PAYMENT_METHODS, payBill } from "../services/paymentService";
+import { PAYMENT_METHODS, TEST_OUTCOMES, payBill } from "../services/paymentService";
+import type { TestOutcome } from "../services/paymentService";
 import "../components/endUser.css";
 import type { PaymentMethod } from "../types/endUser";
 import { formatMonth } from "../../../shared/utils/format";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+
+// Dev builds show two buttons, so the demo can show an approved and a declined payment without restarting the API.
+const DEMO_OUTCOMES = import.meta.env.DEV;
 
 export default function PayBillPage() {
   const { billId = "" } = useParams();
@@ -62,13 +66,12 @@ export default function PayBillPage() {
     );
   }
 
-  const handlePay = async (event: FormEvent) => {
-    event.preventDefault();
+  const pay = async (testOutcome?: TestOutcome) => {
     if (paying) return;
     setPaying(true);
     setError(null);
     try {
-      const payment = await payBill(billId, method, idempotencyKey);
+      const payment = await payBill(billId, method, idempotencyKey, testOutcome);
       navigate(`/user/payments/${payment.id}`, { replace: true });
     } catch (err) {
       if (isConflict(err)) {
@@ -79,6 +82,12 @@ export default function PayBillPage() {
       setError(errorMessage(err));
       setPaying(false);
     }
+  };
+
+  // Enter or the main button: in a demo build the bank approves.
+  const handlePay = (event: FormEvent) => {
+    event.preventDefault();
+    void pay(DEMO_OUTCOMES ? TEST_OUTCOMES.approve : undefined);
   };
 
   const lateFee = b ? b.amountDue - b.amount : 0;
@@ -110,6 +119,7 @@ export default function PayBillPage() {
             ))}
           </fieldset>
           <p className="muted">{t("Demo payment: no real card, UPI or bank details are asked for or stored.")}</p>
+          {DEMO_OUTCOMES && <p className="muted">{t("Demo build: choose how the mock bank answers.")}</p>}
 
           {error && (
             <p className="field__error" role="alert">
@@ -119,8 +129,17 @@ export default function PayBillPage() {
 
           <div className="row">
             <Button variant="primary" type="submit" icon={<Wallet size={16} />} disabled={!b || paying}>
-              {paying ? t("Processing…") : t("Pay {amount}", { amount: formatAmount(b?.amountDue) })}
+              {paying
+                ? t("Processing…")
+                : DEMO_OUTCOMES
+                  ? t("Pay {amount} · bank approves", { amount: formatAmount(b?.amountDue) })
+                  : t("Pay {amount}", { amount: formatAmount(b?.amountDue) })}
             </Button>
+            {DEMO_OUTCOMES && (
+              <Button type="button" icon={<CircleAlert size={16} />} onClick={() => void pay(TEST_OUTCOMES.decline)} disabled={!b || paying}>
+                {t("Bank declines")}
+              </Button>
+            )}
             <Link to={`/user/bills/${billId}`} className="btn btn--md btn--ghost">
               {t("Cancel")}
             </Link>

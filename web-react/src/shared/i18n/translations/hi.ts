@@ -971,4 +971,7 @@ export const hi: Record<string, string> = {
   "Run the due-date check?": "नियत तारीख की जाँच चलाएँ?",
   "Unpaid bills past their due date become overdue with the late fee, and customers with a bill due in the next days get a reminder. Each bill is handled only once.": "नियत तारीख बीत चुके अवैतनिक बिल विलंब शुल्क के साथ अतिदेय हो जाते हैं, और जिन ग्राहकों का बिल अगले कुछ दिनों में देय है उन्हें अनुस्मारक मिलता है। हर बिल पर केवल एक बार कार्रवाई होती है।",
   "Run check": "जाँच चलाएँ",
+  "Pay {amount} · bank approves": "{amount} का भुगतान करें · बैंक स्वीकार करता है",
+  "Bank declines": "बैंक अस्वीकार करता है",
+  "Demo build: choose how the mock bank answers.": "डेमो बिल्ड: चुनें कि नकली बैंक क्या जवाब देगा।",
 };

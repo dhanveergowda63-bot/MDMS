@@ -971,4 +971,7 @@ export const kn: Record<string, string> = {
   "Run the due-date check?": "ಕೊನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲನೆ ನಡೆಸಬೇಕೇ?",
   "Unpaid bills past their due date become overdue with the late fee, and customers with a bill due in the next days get a reminder. Each bill is handled only once.": "ಕೊನೆಯ ದಿನಾಂಕ ದಾಟಿದ ಪಾವತಿಸದ ಬಿಲ್‌ಗಳು ವಿಳಂಬ ಶುಲ್ಕದೊಂದಿಗೆ ಅವಧಿ ಮೀರಿದವಾಗುತ್ತವೆ, ಮತ್ತು ಮುಂದಿನ ಕೆಲವು ದಿನಗಳಲ್ಲಿ ಬಿಲ್ ಪಾವತಿಸಬೇಕಾದ ಗ್ರಾಹಕರಿಗೆ ಜ್ಞಾಪನೆ ಬರುತ್ತದೆ. ಪ್ರತಿ ಬಿಲ್ ಅನ್ನು ಒಮ್ಮೆ ಮಾತ್ರ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ.",
   "Run check": "ಪರಿಶೀಲನೆ ನಡೆಸಿ",
+  "Pay {amount} · bank approves": "{amount} ಪಾವತಿಸಿ · ಬ್ಯಾಂಕ್ ಅನುಮೋದಿಸುತ್ತದೆ",
+  "Bank declines": "ಬ್ಯಾಂಕ್ ನಿರಾಕರಿಸುತ್ತದೆ",
+  "Demo build: choose how the mock bank answers.": "ಡೆಮೊ ಬಿಲ್ಡ್: ನಕಲಿ ಬ್ಯಾಂಕ್ ಹೇಗೆ ಉತ್ತರಿಸಬೇಕು ಎಂದು ಆಯ್ಕೆಮಾಡಿ.",
 };
