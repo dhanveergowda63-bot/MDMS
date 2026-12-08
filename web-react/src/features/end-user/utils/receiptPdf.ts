@@ -1,4 +1,5 @@
 import { formatFileDateTime as formatDateTime, formatFileMonth } from "../../../shared/utils/format";
+import { recordExport } from "../../../services/auditExports";
 import type { Payment } from "../types/endUser";
 import { rupees } from "./billPdf";
 
@@ -38,4 +39,5 @@ export async function downloadReceiptPdf(payment: Payment, customerName: string)
   doc.text("Demo receipt from the MDMS mock payment gateway. No real money was charged.", left, 38 + rows.length * 7 + 6);
 
   doc.save(`MDMS-receipt-${payment.transactionId ?? payment.id}.pdf`);
+  recordExport("Pdf", "Receipt", payment.transactionId ?? payment.id);
 }

@@ -1,5 +1,6 @@
 import type { User } from "../../../shared/types/models";
 import { formatFileDate as formatDate, formatFileMonth, formatPdfAmount } from "../../../shared/utils/format";
+import { recordExport } from "../../../services/auditExports";
 import type { Bill, BillDay } from "../types/endUser";
 
 
@@ -71,4 +72,5 @@ export async function downloadBillPdf(bill: Bill, days: BillDay[], customer?: Us
   }
 
   doc.save(`MDMS-bill-${bill.id}-${bill.month}.pdf`);
+  recordExport("Pdf", "Bill", bill.id);
 }

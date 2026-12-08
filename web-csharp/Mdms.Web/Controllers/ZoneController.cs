@@ -1,4 +1,5 @@
 using Mdms.Contracts.Alerts;
+using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Settings;
 using Mdms.Contracts.Users;
@@ -32,7 +33,8 @@ public sealed class ZoneController(
     ImportsApiClient imports,
     TimeProvider clock,
     DashboardsApiClient dashboards,
-    ConsumptionCharts consumption) : Controller
+    ConsumptionCharts consumption,
+    AuditLogsApiClient auditLogs) : Controller
 {
     private const long MaxImportBytes = 1_048_576; // the API's limit
     private const int PageSize = 10;
@@ -112,6 +114,7 @@ public sealed class ZoneController(
     {
         (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
         var rows = await meters.AllAsync(MyZone, null, status, tariff, search, sort, ct);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Meters, null, ct);
         return Csv(ExportTables.Meters(rows), "meters");
     }
 
@@ -137,6 +140,7 @@ public sealed class ZoneController(
     {
         (search, status, sort) = UserFilters(search, status, sort);
         var rows = await users.AllAsync(MyZone, Roles.Customer, status, ct, search, sort);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Users, null, ct);
         return Csv(ExportTables.Users(rows), "customers");
     }
 
@@ -263,6 +267,7 @@ public sealed class ZoneController(
             foreach (var series in chart.Series)
                 for (int i = 0; i < series.Values.Count; i++)
                     csv.Row(report.From.AddDays(i), series.Label, series.Values[i]);
+            await auditLogs.RecordExportAsync("Csv", ExportResources.Report, name, ct);
             return Csv(csv, name);
         }
 
@@ -270,6 +275,7 @@ public sealed class ZoneController(
         byte[] pdf = report.SelectedMeterIds.Count == 0
             ? PdfReports.ZoneConsumption(zone, report.From, report.To, await zones.ConsumptionAsync(zoneId, report.From, report.To, ct), now)
             : PdfReports.SelectedMeterConsumption(zone, report.From, report.To, chart.Series, now);
+        await auditLogs.RecordExportAsync("Pdf", ExportResources.Report, name, ct);
         return File(pdf, "application/pdf", PdfReports.FileName(name, now));
     }
 

@@ -181,6 +181,7 @@ public sealed class EnterpriseController(
     {
         (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
         var rows = await meters.AllAsync(zoneId, null, status, tariff, search, sort, ct);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Meters, null, ct);
         return Csv(ExportTables.Meters(rows), "meters");
     }
 
@@ -215,6 +216,7 @@ public sealed class EnterpriseController(
     {
         (search, role, status, sort) = UserFilters(search, role, status, sort);
         var rows = await users.AllAsync(zoneId, role, status, ct, search, sort);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Users, null, ct);
         return Csv(ExportTables.Users(rows), "users");
     }
 
@@ -285,6 +287,7 @@ public sealed class EnterpriseController(
         DateOnly? from = null, DateOnly? to = null, string? sort = null, int? userId = null, int? zoneId = null, CancellationToken ct = default)
     {
         var (rows, _) = await auditLogs.AllAsync(AuditFilters(search, status, from, to, sort, userId, zoneId), AuditCsvLimit, ct);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.AuditLogs, null, ct);
         return Csv(ExportTables.AuditLogs(rows), "audit-logs");
     }
 
@@ -303,6 +306,7 @@ public sealed class EnterpriseController(
         if (filters.ZoneId is int auditZone) parts.Add($"zone #{auditZone}");
 
         var now = clock.GetUtcNow();
+        await auditLogs.RecordExportAsync("Pdf", ExportResources.AuditLogs, null, ct);
         return File(PdfReports.AuditLog(rows, total, filters.From, filters.To, string.Join(" · ", parts), now),
             "application/pdf", PdfReports.FileName("audit-logs", now));
     }

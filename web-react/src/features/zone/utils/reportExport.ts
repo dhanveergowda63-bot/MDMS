@@ -1,3 +1,4 @@
+import { recordExport } from "../../../services/auditExports";
 import { downloadTextFile, toCsv } from "../../../shared/utils/download";
 import { formatFileDate as formatDate, formatFileKwh as formatKwh, formatPercent } from "../../../shared/utils/format";
 import type { DailyValue, SeriesSummary, WeekRow } from "./consumption";
@@ -26,6 +27,7 @@ export function downloadReportCsv(r: ZoneReport): void {
     r.days.map((d) => [d.date, r.zoneName, r.scopeLabel, d.kwh]),
   );
   downloadTextFile(csv, fileName(r, "csv"), "text/csv;charset=utf-8");
+  recordExport("Csv", "Report", r.zoneName);
 }
 
 // Summary, weekly table and daily table as a real PDF.
@@ -101,4 +103,5 @@ export async function downloadReportPdf(r: ZoneReport): Promise<void> {
   }
 
   doc.save(fileName(r, "pdf"));
+  recordExport("Pdf", "Report", r.zoneName);
 }
