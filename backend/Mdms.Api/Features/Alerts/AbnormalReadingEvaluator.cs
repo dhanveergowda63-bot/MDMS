@@ -16,9 +16,30 @@ internal sealed class AbnormalReadingEvaluator(
         var settings = options.Value;
         if (!settings.Enabled || !settings.AbnormalReadingEnabled || keys.Count == 0) return new([], 0);
 
-        int minimumSeconds = settings.MinimumReadingIntervalSeconds - settings.ReadingIntervalToleranceSeconds;
-        var minimumInterval = TimeSpan.FromSeconds(minimumSeconds);
+        int minimumSeconds = EffectiveMinimumSeconds(settings);
         var days = keys.Distinct().ToArray();
+        var totals = await db.Database.SqlQuery<DailyFrequency>(BuildFrequencyQuery(days, minimumSeconds)).ToListAsync(ct);
+
+        int invalidSettings = totals.Where(total => !total.HasValidThreshold)
+            .Select(total => total.MeterId).Distinct().Count();
+        // An unresolved alert blocks the other days, so prefer the earliest eligible occurrence in this batch.
+        var qualifying = totals.Where(total => total.Qualifies())
+            .OrderBy(total => total.IstDate)
+            .DistinctBy(total => total.MeterId)
+            .Select(total => total.ToCandidate(minimumSeconds))
+            .ToArray();
+
+        var alertIds = await writer.PersistAsync(qualifying.Select(candidate => candidate.MeterId).ToArray(),
+            _ => Task.FromResult(qualifying), ct);
+        return new(alertIds, invalidSettings);
+    }
+
+    internal static int EffectiveMinimumSeconds(HighConsumptionOptions settings) =>
+        settings.MinimumReadingIntervalSeconds - settings.ReadingIntervalToleranceSeconds;
+
+    internal static FormattableString BuildFrequencyQuery(MeterAlertDay[] days, int minimumSeconds)
+    {
+        var minimumInterval = TimeSpan.FromSeconds(minimumSeconds);
         var meterIds = days.Select(key => key.MeterId).ToArray();
         var istDates = days.Select(key => key.IstDate).ToArray();
         var startsUtc = istDates.Select(MeterAlertDay.StartUtc).ToArray();
@@ -26,7 +47,7 @@ internal sealed class AbnormalReadingEvaluator(
         var occurrences = days.Select(key => key.OccurrenceId).ToArray();
 
         // The meter/timestamp index serves both the predecessor lookup and the bounded daily range.
-        var totals = await db.Database.SqlQuery<DailyFrequency>($"""
+        return $"""
             SELECT m.meter_id, m.meter_number, m.zone_id, requested.ist_date,
                    s.abnormal_readings_per_day, frequency.event_count
             FROM unnest({meterIds}, {istDates}, {startsUtc}, {endsUtc}, {occurrences})
@@ -59,36 +80,28 @@ internal sealed class AbnormalReadingEvaluator(
                     WHERE o.meter_id = m.meter_id AND o.alert_type = {AlertType.AbnormalReading}
                     AND o.occurrence_key = requested.occurrence_key
               )
-            """).ToListAsync(ct);
-
-        int invalidSettings = totals.Where(total => total.AbnormalReadingsPerDay is null or < 1 or > 100)
-            .Select(total => total.MeterId).Distinct().Count();
-        // An unresolved alert blocks the other days, so prefer the earliest eligible occurrence in this batch.
-        var qualifying = totals.Where(total => total.AbnormalReadingsPerDay is >= 1 and <= 100 &&
-                                               total.EventCount > total.AbnormalReadingsPerDay)
-            .OrderBy(total => total.IstDate)
-            .DistinctBy(total => total.MeterId)
-            .Select(total => new AutomaticAlertCandidate(
-                total.MeterId, total.ZoneId, AlertType.AbnormalReading, AlertSeverity.Warning,
-                total.AbnormalReadingsPerDay!.Value,
-                OccurrenceResource, new MeterAlertDay(total.MeterId, total.IstDate).OccurrenceId,
-                FormattableString.Invariant(
-                    $"Meter {total.MeterNumber} had {total.EventCount} abnormal-frequency events on {total.IstDate:yyyy-MM-dd} IST, above its daily threshold of {total.AbnormalReadingsPerDay}. The effective minimum interval is {minimumSeconds} seconds."),
-                JsonSerializer.SerializeToNode(new
-                {
-                    meterId = total.MeterId,
-                    istDate = total.IstDate,
-                    eventCount = total.EventCount,
-                    threshold = total.AbnormalReadingsPerDay,
-                    effectiveMinimumIntervalSeconds = minimumSeconds,
-                })!.AsObject()))
-            .ToArray();
-
-        var alertIds = await writer.PersistAsync(qualifying.Select(candidate => candidate.MeterId).ToArray(),
-            _ => Task.FromResult(qualifying), ct);
-        return new(alertIds, invalidSettings);
+            """;
     }
 
-    private sealed record DailyFrequency(
-        int MeterId, string MeterNumber, int ZoneId, DateOnly IstDate, int? AbnormalReadingsPerDay, long EventCount);
+    internal sealed record DailyFrequency(
+        int MeterId, string MeterNumber, int ZoneId, DateOnly IstDate, int? AbnormalReadingsPerDay, long EventCount)
+    {
+        public bool HasValidThreshold => AbnormalReadingsPerDay is >= 1 and <= 100;
+
+        public bool Qualifies() => HasValidThreshold && EventCount > AbnormalReadingsPerDay;
+
+        public AutomaticAlertCandidate ToCandidate(int minimumSeconds) => new(
+            MeterId, ZoneId, AlertType.AbnormalReading, AlertSeverity.Warning, AbnormalReadingsPerDay!.Value,
+            OccurrenceResource, new MeterAlertDay(MeterId, IstDate).OccurrenceId,
+            FormattableString.Invariant(
+                $"Meter {MeterNumber} had {EventCount} abnormal-frequency events on {IstDate:yyyy-MM-dd} IST, above its daily threshold of {AbnormalReadingsPerDay}. The effective minimum interval is {minimumSeconds} seconds."),
+            JsonSerializer.SerializeToNode(new
+            {
+                meterId = MeterId,
+                istDate = IstDate,
+                eventCount = EventCount,
+                threshold = AbnormalReadingsPerDay,
+                effectiveMinimumIntervalSeconds = minimumSeconds,
+            })!.AsObject());
+    }
 }

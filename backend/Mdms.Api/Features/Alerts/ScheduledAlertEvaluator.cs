@@ -73,15 +73,18 @@ internal sealed class ScheduledAlertEvaluator(
         return new(ids, invalid, missingStart);
     }
 
-    private async Task<List<LowDailyTotal>> LoadLowTotalsAsync(MeterAlertDay[] days, DateTimeOffset now, CancellationToken ct)
+    private Task<List<LowDailyTotal>> LoadLowTotalsAsync(MeterAlertDay[] days, DateTimeOffset now, CancellationToken ct) =>
+        db.Database.SqlQuery<LowDailyTotal>(BuildLowTotalsQuery(days, now, options.Value)).ToListAsync(ct);
+
+    internal static FormattableString BuildLowTotalsQuery(MeterAlertDay[] days, DateTimeOffset now, HighConsumptionOptions settings)
     {
         var meterIds = days.Select(day => day.MeterId).ToArray();
         var dates = days.Select(day => day.IstDate).ToArray();
         var starts = dates.Select(MeterAlertDay.StartUtc).ToArray();
         var ends = dates.Select(MeterAlertDay.EndUtc).ToArray();
         var occurrences = days.Select(day => day.OccurrenceId).ToArray();
-        var completedBy = now.AddMinutes(-options.Value.LowConsumptionGraceMinutes);
-        return await db.Database.SqlQuery<LowDailyTotal>($"""
+        var completedBy = now.AddMinutes(-settings.LowConsumptionGraceMinutes);
+        return $"""
             SELECT m.meter_id, m.meter_number, m.zone_id, requested.ist_date,
                    s.low_consumption_kwh AS threshold, daily.daily_kwh, daily.sample_count,
                    previous.read_at AS previous_at, daily.first_at, daily.last_at,
@@ -122,7 +125,7 @@ internal sealed class ScheduledAlertEvaluator(
                     WHERE o.meter_id = m.meter_id AND o.alert_type = {AlertType.LowConsumption}
                     AND o.occurrence_key = requested.occurrence_key
               )
-            """).ToListAsync(ct);
+            """;
     }
 
     private Task<List<InactivityStatus>> LoadInactivityAsync(int[] meterIds, CancellationToken ct) =>

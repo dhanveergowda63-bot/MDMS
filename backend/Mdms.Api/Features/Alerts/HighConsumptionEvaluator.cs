@@ -42,24 +42,13 @@ internal sealed class HighConsumptionEvaluator(MdmsDbContext db, AutomaticAlertW
             GROUP BY m.meter_id, m.meter_number, m.zone_id, requested.ist_date, s.high_consumption_kwh
             """).ToListAsync(ct);
 
-        int invalidSettings = totals.Where(total => total.HighConsumptionKwh is null or <= 0m)
+        int invalidSettings = totals.Where(total => !total.HasValidThreshold)
             .Select(total => total.MeterId).Distinct().Count();
         // Only the earliest unrecorded qualifying day in this batch can create an unresolved alert for a meter.
-        var qualifying = totals.Where(total => total.HighConsumptionKwh is > 0m && total.DailyKwh > total.HighConsumptionKwh)
+        var qualifying = totals.Where(total => total.Qualifies())
             .OrderBy(total => total.IstDate)
             .DistinctBy(total => total.MeterId)
-            .Select(total => new AutomaticAlertCandidate(
-                total.MeterId, total.ZoneId, AlertType.HighConsumption, AlertSeverity.Critical, total.HighConsumptionKwh!.Value,
-                OccurrenceResource, new MeterAlertDay(total.MeterId, total.IstDate).OccurrenceId,
-                FormattableString.Invariant(
-                    $"Meter {total.MeterNumber} consumed {total.DailyKwh:0.###} kWh on {total.IstDate:yyyy-MM-dd} IST, above its daily threshold of {total.HighConsumptionKwh:0.###} kWh."),
-                JsonSerializer.SerializeToNode(new
-                {
-                    meterId = total.MeterId,
-                    istDate = total.IstDate,
-                    dailyKwh = total.DailyKwh,
-                    thresholdKwh = total.HighConsumptionKwh,
-                })!.AsObject()))
+            .Select(total => total.ToCandidate())
             .ToArray();
 
         var alertIds = await writer.PersistAsync(qualifying.Select(candidate => candidate.MeterId).ToArray(),
@@ -80,8 +69,26 @@ internal sealed class HighConsumptionEvaluator(MdmsDbContext db, AutomaticAlertW
             .ToArrayAsync(ct);
     }
 
-    private sealed record DailyTotal(
-        int MeterId, string MeterNumber, int ZoneId, DateOnly IstDate, decimal? HighConsumptionKwh, decimal DailyKwh);
+    internal sealed record DailyTotal(
+        int MeterId, string MeterNumber, int ZoneId, DateOnly IstDate, decimal? HighConsumptionKwh, decimal DailyKwh)
+    {
+        public bool HasValidThreshold => HighConsumptionKwh is > 0m;
+
+        public bool Qualifies() => HasValidThreshold && DailyKwh > HighConsumptionKwh;
+
+        public AutomaticAlertCandidate ToCandidate() => new(
+            MeterId, ZoneId, AlertType.HighConsumption, AlertSeverity.Critical, HighConsumptionKwh!.Value,
+            OccurrenceResource, new MeterAlertDay(MeterId, IstDate).OccurrenceId,
+            FormattableString.Invariant(
+                $"Meter {MeterNumber} consumed {DailyKwh:0.###} kWh on {IstDate:yyyy-MM-dd} IST, above its daily threshold of {HighConsumptionKwh:0.###} kWh."),
+            JsonSerializer.SerializeToNode(new
+            {
+                meterId = MeterId,
+                istDate = IstDate,
+                dailyKwh = DailyKwh,
+                thresholdKwh = HighConsumptionKwh,
+            })!.AsObject());
+    }
 }
 
 internal sealed record EvaluationResult(

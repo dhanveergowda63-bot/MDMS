@@ -372,7 +372,7 @@ Low-consumption occurrence keys identify a meter and its IST day. Inactivity key
 
 Keep `AlertEvaluation__Enabled=false` by default. Use an approved isolated database where both forward migrations and their prerequisites have already been applied. Confirm the target database before enabling the worker in that environment.
 
-Use approved test fixtures with the actual zone thresholds. For low consumption, cover both IST midnights at the configured cadence and compare a completed zero-use day, a day equal to threshold, and a day with a midnight gap. For inactivity, compare an active meter just below its configured threshold with one exactly at it, a reactivated meter with older readings, and a never-read legacy meter whose monitoring timestamp was backfilled. Inspect alerts using the authorized GET API. Use isolated PostgreSQL fixtures to verify application activation updates, concurrent uniqueness, replay after audit cleanup, and a later episode. Live database verification for these cases is pending.
+Use approved test fixtures with the actual zone thresholds. For low consumption, cover both IST midnights at the configured cadence and compare a completed zero-use day, a day equal to threshold, and a day with a midnight gap. For inactivity, compare an active meter just below its configured threshold with one exactly at it, a reactivated meter with older readings, and a never-read legacy meter whose monitoring timestamp was backfilled. Inspect alerts using the authorized GET API. Isolated PostgreSQL fixtures are still needed for application activation updates, concurrent uniqueness, replay after audit cleanup, and a later episode. The initial live Inactivity result and pending Low Consumption case are recorded under [D2.7 verification](#automatic-alert-verification-d27).
 
 ---
 
@@ -418,6 +418,26 @@ The alert worker uses Shefali's scoped `NotificationService` for in-app notifica
 1. Use an approved isolated PostgreSQL database with the reviewed migrations already installed and a fake SMTP transport or provider sandbox. Use test-only recipients. Enable evaluation only in that isolated API. Both repository switches remain off by default.
 2. Trigger each rule for active test meters. Include an unrelated customer, an unrelated admin, an inactive owner, and a zone without an admin. Verify the exact recipients, rule titles and links. Disable each zone channel and user preference in turn. For email-only or simulated-SMS-only delivery, verify the message attempt has no linked inbox row.
 3. Check that an insert conflict, resolved occurrence replay and failed alert transaction generate no delivery. Inject an SMTP failure and verify the committed readings and alerts remain visible, the attempt is recorded when persistence succeeds, and the worker processes subsequent recipients. Stop the worker during a send to check cancellation. Use isolated concurrency fixtures for the alert transaction checks.
+
+---
+
+## Automatic alert verification (D2.7)
+
+The database-free suite runs with `dotnet test backend/Mdms.Tests/Mdms.Tests.csproj`. It exercises the production threshold and candidate logic for all four rules, IST day assignment, inactivity references and activation grace, and the Low Consumption predicate at its exact threshold, midnight coverage, in-day gap limits, and 10-minute grace cutoff. SQL-shape tests check that the Low Consumption query filters active meters and activation by day start, sums the half-open IST day, and uses the closing successor for coverage only. They also check that the Abnormal Reading query counts only positive gaps strictly below the configured effective interval. These checks cover query construction. PostgreSQL execution, locks, transactions, and persistence require database-backed verification.
+
+The existing [HTTP examples](#simulator-reading-ingestion) and [SQL preflight](backend/Mdms.Data/README.md#preflight-for-addautomaticalertpersistence) provide integration procedures. The controlled shared Prisma run used authenticated HTTP ingestion, SQL readbacks of persisted records, and manual checks in the C# MVC app. D2.7 did not rerun the database-backed procedures.
+
+| Shared Prisma on 8 December 2026 IST | Observed result |
+|---|---|
+| High Consumption, alert `#41` | Meter 127 reached 35.001 kWh against 35.00 kWh. The API created one Critical alert, its occurrence and audit entry, and in-app notifications for the active customer owner and Mangalore Zone Admin. Acknowledgement and resolution were verified in MVC. Later ingestion kept the total over threshold and produced no second High Consumption alert. The occurrence survived resolution. |
+| Abnormal Reading, alert `#42` | Six accepted readings on meter 127 yielded five qualifying intervals against a threshold of four. The API created one Open Warning alert, its occurrence and audit entry, and an in-app notification for the customer owner. The MVC reading feed and filtered alert list showed the result. |
+| Inactive Meter, alert `#43` | The approved startup sweep evaluated meters 1, 2, and 4. Only meter 4 qualified, at 331.47 hours against 72 hours. The API created one Open Warning alert, occurrence `4:reading:9142`, a creation audit entry, and an in-app notification for the customer owner. MVC showed the updated Mangalore count and filtered alert. |
+
+The Warning alerts produced no Zone Admin notification, and unresolved Critical counts stayed unchanged when those alerts were created. SMTP was disabled. Email attempts were recorded as unsent, so external email delivery remains untested. SMS remains simulated.
+
+**Live PostgreSQL Low Consumption alert generation is pending suitable completed-day data.** The read-only scan found no active meter with sufficient coverage on either completed IST day. A live test needs an approved fixture with readings across both midnights and throughout a completed day, plus the configured grace period. The default gap limits require at least 721 in-day samples and two outside samples. The team deferred synthetic ingestion on shared Prisma for this case.
+
+Before a shared run, confirm the database target, approved meter and records, and the coordinated pause on other writers and workers. Use read-only checks to confirm the startup page and affected rules. Batch size controls paging, and the worker has no meter allowlist or Low Consumption-only switch. Keep external SMTP and the bill-due worker disabled during an alert run. Stop the test worker promptly and verify that both automatic evaluation switches are disabled.
 
 ---
 
@@ -481,7 +501,7 @@ Start MVC with `dotnet run --project web-csharp/Mdms.Web/Mdms.Web.csproj` and op
 3. Open the same alert in two sessions and resolve it in one. Confirm the other session refreshes to the current state. With the browser network throttled, confirm repeated clicks during the update send one request.
 4. Sign in as a customer and verify that an alert's status is visible and its meter link opens the correct meter. Follow an existing alert notification link. Check that actions and staff notes are absent. Repeat at a narrow viewport and verify the table, filters and dialog are usable.
 
-The API and MVC changes are additive. React continues to use its existing pages. Verification against shared Prisma depends on Alex's migration rollout.
+The API and MVC changes are additive. The shared Prisma run verified the MVC alert list, acknowledgement, and resolution for alert `#41`. React continues to use its existing pages.
 
 ---
 
