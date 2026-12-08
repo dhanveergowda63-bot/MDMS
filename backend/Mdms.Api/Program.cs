@@ -35,7 +35,7 @@ builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
 builder.Services.AddOptions<TariffOptions>()
-    .Bind(builder.Configuration.GetSection(TariffOptions.SectionNmae))
+    .Bind(builder.Configuration.GetSection(TariffOptions.SectionName))
     .Validate(t => t.IsValid(), "Tariff: check Slabs (ascending limits, last one without a limit), TaxRate and DueDay.")
     .ValidateOnStart();
 builder.Services.AddScoped<AlertQueries>();
@@ -63,6 +63,7 @@ builder.Services.AddScoped<PaymentQueries>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
+builder.Services.AddScoped<BillGenerator>();
 
 
 var app = builder.Build();

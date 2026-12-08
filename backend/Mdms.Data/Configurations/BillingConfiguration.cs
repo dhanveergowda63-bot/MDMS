@@ -11,6 +11,10 @@ internal sealed class BillConfiguration : IEntityTypeConfiguration<Bill>
         b.HasKey(x => x.BillId);
         b.Property(x => x.UnitsKwh).HasPrecision(10, 2);
         b.Property(x => x.Amount).HasPrecision(10, 2);
+        b.Property(x => x.EnergyCharge).HasPrecision(10, 2);
+        b.Property(x => x.FixedCharge).HasPrecision(10, 2);
+        b.Property(x => x.TaxAmount).HasPrecision(10, 2);
+        b.Property(x => x.LateFee).HasPrecision(10, 2).HasDefaultValue(0m);
         b.HasOne(x => x.Customer).WithMany(u => u.Bills).HasForeignKey(x => x.CustomerId);
         b.HasIndex(x => new { x.CustomerId, x.BillingMonth }).IsUnique();
 
@@ -21,6 +25,10 @@ internal sealed class BillConfiguration : IEntityTypeConfiguration<Bill>
             t.HasCheckConstraint("ck_bills_amounts", "units_kwh >= 0 AND amount >= 0");
             t.HasCheckConstraint("ck_bills_due", "due_date >= generated_on");
             t.HasCheckConstraint("ck_bills_paid", "(status = 'Paid') = (paid_on IS NOT NULL)");
+            t.HasCheckConstraint("ck_bills_late_fee", "late_fee >= 0");
+            t.HasCheckConstraint("ck_bills_breakdown",
+                "(energy_charge IS NULL AND fixed_charge IS NULL AND tax_amount IS NULL)"
+                + " OR (energy_charge >= 0 AND fixed_charge >= 0 AND tax_amount >= 0)");
         });
     }
 }
