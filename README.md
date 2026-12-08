@@ -400,10 +400,31 @@ The team must approve the definition and cadence before enabling the rule in a s
 
 ---
 
+## Automatic alert notification handoff (D2.6)
+
+Automatic alert delivery is pending Shefali's shared notification service. The current API lists and marks existing in-app notifications as read. It has no alert notification creation service or `INotificationService` registration. The registered `Mdms.Messaging.Email.IEmailSender` supports credentials and password-reset email through MailKit. Alert email and SMS have no delivery path.
+
+### Integration once the service is available
+
+- **Post-commit handoff.** Use `EvaluationResult.AlertIds` in the existing worker for high consumption, low consumption, inactivity and abnormal frequency. `AutomaticAlertWriter` returns these IDs only after committing both the new alert and its occurrence audit row. A skipped evaluation, conflicting insert, historical replay or failed transaction supplies no new ID for delivery.
+- **Recipients.** Resolve the meter and owner from each committed alert. Notify the active customer identified by `Meter.OwnerId` in the meter's zone. For a `Critical` alert, also notify any active `zone_admin` assigned to `Meter.ZoneId`. The current schema permits at most one Zone Admin per zone and a zone may have none. `Info` and `Warning` alerts go to the eligible customer only. Administrators can still see them in their scoped Alerts page. Customer and admin eligibility are checked independently.
+- **Preferences.** Respect the zone's `NotifyInApp`, `NotifyEmail` and `NotifySms` switches. User settings currently expose email and SMS through `UserCommands.GetPreferencesAsync`, which reads `users.settings.notificationPreferences` and falls back to Enterprise defaults if none have been saved. There is no per-user in-app switch. Confirm the shared service's preference resolver and supported channels before wiring delivery. Zone channel settings control eligibility alongside user preferences and provider availability.
+- **Content and links.** Use a type-specific title such as “High consumption detected,” include the alert's severity, and reuse its stored message for the meter number, threshold and evaluation details. When the channel supports links, use the customer meter page at `/user/meter-data` or the Zone Admin alerts page at `/zone/alerts`, both available in React and MVC. The existing in-app notification entity, API response and clients have no link field. Keep that payload compatible and confirm any link support with the notification team.
+- **Deduplication and retries.** D2.2 prevents duplicate alerts. Restart-safe delivery also needs a durable identity for each `(alert ID, recipient user ID, channel)` and defined retry behavior. The current notification table has no alert reference or delivery identity, and there is no delivery tracker. Treat unknown external outcomes as unconfirmed and retry only when the shared service can do so safely. Confirm supported channel outcomes, idempotency, cancellation and retry semantics with Shefali before making any schema decision with Alex.
+- **Failure and recovery.** Handle delivery errors separately from alert and reading persistence so other alert batches can continue. The existing recovery scan revisits alert evaluation and suppresses previously recorded occurrences. Retrying delivery after a worker restart requires durable recovery from the shared service. There are currently no delivery or retry guarantees for automatic alerts.
+
+### Verify after integration
+
+1. Start with a mock notification provider or approved isolated PostgreSQL fixtures and a provider sandbox. Use test-only recipients. Ask Alex to confirm the existing D2.2 migration is in place for all rules and `20261207144839_AddMeterActivationTracking` is in place for low consumption and inactivity. Keep `AlertEvaluation__Enabled=false` and `AlertEvaluation__AbnormalReadingEnabled=false` by default.
+2. Create disposable fixtures with an active owner, unrelated customers and admins, a deactivated owner, and a zone without an admin. Trigger each severity and check the exact recipient set, titles and supported links. Disable zone channels and user preferences in turn and verify delivery is skipped. Check unsupported channels produce no send.
+3. Verify an insert conflict, resolved occurrence replay and failed alert transaction generate no delivery. Inject a delivery failure and check that the committed reading and alert remain visible. Test cancellation, worker restart and concurrent requests against the service's documented idempotency and retry guarantees. Use PostgreSQL fixtures for the transaction and concurrency checks.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 automation is in progress.** The simulator can submit readings, and automatic alert evaluation is available behind configuration switches. Notification delivery, live polling and billing calculation are later tasks.
+- **Phase 3 automation is in progress.** The simulator can submit readings, and automatic alert evaluation is available behind configuration switches. Alert notification delivery is waiting for the shared notification service. Live polling and billing calculation are later tasks.
 - **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
 - **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
 - **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.
