@@ -59,9 +59,10 @@ internal sealed class ScheduledAlertEvaluator(
         if (candidates.Length == 0) return new([], invalid, missingStart);
 
         var keys = candidates.Select(candidate => candidate.OccurrenceId).ToArray();
-        var recorded = await db.AuditLogs.AsNoTracking()
-            .Where(log => log.ResourceType == InactiveOccurrence && log.ResourceId != null && keys.Contains(log.ResourceId))
-            .Select(log => log.ResourceId)
+        var recorded = await db.AutomaticAlertOccurrences.AsNoTracking()
+            .Where(occurrence => meterIds.Contains(occurrence.MeterId) && occurrence.AlertType == AlertType.InactiveMeter &&
+                                 keys.Contains(occurrence.OccurrenceKey))
+            .Select(occurrence => occurrence.OccurrenceKey)
             .ToListAsync(ct);
         var recordedKeys = recorded.ToHashSet(StringComparer.Ordinal);
         var qualifyingIds = candidates.Where(candidate => !recordedKeys.Contains(candidate.OccurrenceId))
@@ -86,7 +87,7 @@ internal sealed class ScheduledAlertEvaluator(
                    previous.read_at AS previous_at, daily.first_at, daily.last_at,
                    following.read_at AS following_at, daily.max_gap_seconds
             FROM unnest({meterIds}, {dates}, {starts}, {ends}, {occurrences})
-                 AS requested(meter_id, ist_date, start_utc, end_utc, occurrence_id)
+                 AS requested(meter_id, ist_date, start_utc, end_utc, occurrence_key)
             JOIN meters AS m ON m.meter_id = requested.meter_id
             LEFT JOIN zone_settings AS s ON s.zone_id = m.zone_id
             CROSS JOIN LATERAL (
@@ -117,8 +118,9 @@ internal sealed class ScheduledAlertEvaluator(
                     AND a.type = {AlertType.LowConsumption} AND a.status <> {AlertStatus.Resolved}
               )
               AND NOT EXISTS (
-                    SELECT 1 FROM audit_logs AS l WHERE l.resource_type = {LowOccurrence}
-                    AND l.resource_id = requested.occurrence_id
+                    SELECT 1 FROM automatic_alert_occurrences AS o
+                    WHERE o.meter_id = m.meter_id AND o.alert_type = {AlertType.LowConsumption}
+                    AND o.occurrence_key = requested.occurrence_key
               )
             """).ToListAsync(ct);
     }

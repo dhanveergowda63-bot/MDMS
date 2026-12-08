@@ -178,6 +178,35 @@ namespace Mdms.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.AutomaticAlertOccurrence", b =>
+                {
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meter_id");
+
+                    b.Property<string>("AlertType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("alert_type");
+
+                    b.Property<string>("OccurrenceKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("occurrence_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("MeterId", "AlertType", "OccurrenceKey")
+                        .HasName("pk_automatic_alert_occurrences");
+
+                    b.ToTable("automatic_alert_occurrences", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_automatic_alert_occurrences_type", "alert_type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')");
+                        });
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.Bill", b =>
                 {
                     b.Property<int>("BillId")
@@ -315,6 +344,63 @@ namespace Mdms.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.Message", b =>
+                {
+                    b.Property<int>("MessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("message_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("MessageId"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("NotificationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("notification_id");
+
+                    b.Property<string>("Recipient")
+                        .HasColumnType("text")
+                        .HasColumnName("recipient");
+
+                    b.Property<bool>("Sent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sent");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("MessageId")
+                        .HasName("pk_messages");
+
+                    b.HasIndex("NotificationId")
+                        .HasDatabaseName("ix_messages_notification_id");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_messages_user_id_created_at");
+
+                    b.ToTable("messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_messages_channel", "channel IN ('Email', 'Sms')");
+                        });
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.Meter", b =>
                 {
                     b.Property<int>("MeterId")
@@ -323,6 +409,10 @@ namespace Mdms.Data.Migrations
                         .HasColumnName("meter_id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("MeterId"));
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
 
                     b.Property<string>("Address")
                         .IsRequired()
@@ -387,8 +477,6 @@ namespace Mdms.Data.Migrations
 
                     b.ToTable("meters", null, t =>
                         {
-                            t.HasTrigger("trg_meters_record_activation");
-
                             t.HasCheckConstraint("ck_meters_coordinates", "(latitude IS NULL) = (longitude IS NULL)");
 
                             t.HasCheckConstraint("ck_meters_latitude", "latitude BETWEEN -90 AND 90");
@@ -597,6 +685,67 @@ namespace Mdms.Data.Migrations
                             t.HasCheckConstraint("ck_password_reset_tokens_expiry", "expires_at > created_at");
 
                             t.HasCheckConstraint("ck_password_reset_tokens_hash", "octet_length(token_hash) = 32");
+                        });
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.RefreshToken", b =>
+                {
+                    b.Property<int>("RefreshTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("refresh_token_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("RefreshTokenId"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("family_id");
+
+                    b.Property<int?>("ReplacedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("replaced_by_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RefreshTokenId")
+                        .HasName("pk_refresh_tokens");
+
+                    b.HasIndex("FamilyId")
+                        .HasDatabaseName("ix_refresh_tokens_family_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_refresh_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_refresh_tokens_user_id");
+
+                    b.ToTable("refresh_tokens", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_refresh_tokens_expiry", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_refresh_tokens_hash", "octet_length(token_hash) = 32");
                         });
                 });
 
@@ -854,7 +1003,7 @@ namespace Mdms.Data.Migrations
                     b.HasOne("Mdms.Data.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("StatusChangedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_alerts_users_status_changed_by");
 
                     b.Navigation("Meter");
@@ -877,6 +1026,16 @@ namespace Mdms.Data.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.AutomaticAlertOccurrence", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.Meter", null)
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_automatic_alert_occurrences_meters_meter_id");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Bill", b =>
@@ -910,6 +1069,26 @@ namespace Mdms.Data.Migrations
                     b.Navigation("Bill");
 
                     b.Navigation("Meter");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.Message", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_messages_notifications_notification_id");
+
+                    b.HasOne("Mdms.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_messages_users_user_id");
+
+                    b.Navigation("Notification");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Meter", b =>
@@ -981,6 +1160,18 @@ namespace Mdms.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_tokens_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.User", b =>
                 {
                     b.HasOne("Mdms.Data.Entities.Zone", "Zone")
@@ -1027,6 +1218,8 @@ namespace Mdms.Data.Migrations
                     b.Navigation("PasswordHistory");
 
                     b.Navigation("PasswordResetTokens");
+
+                    b.Navigation("RefreshTokens");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Zone", b =>

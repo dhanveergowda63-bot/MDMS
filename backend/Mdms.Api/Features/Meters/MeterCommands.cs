@@ -12,7 +12,7 @@ namespace Mdms.Api.Features.Meters;
 /// Adds, edits and (de)activates meters, with an audit entry for each change.
 /// Scope comes from MeterQueries/UserQueries.Project(): a zone admin only reaches their zone.
 /// </summary>
-public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQueries users, AuditWriter audit)
+public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQueries users, AuditWriter audit, TimeProvider clock)
 {
     public async Task<CommandResult<MeterDto>> CreateAsync(CreateMeterRequest request, CancellationToken ct)
     {
@@ -44,6 +44,7 @@ public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQu
             Latitude = request.Latitude,
             Longitude = request.Longitude,
             Status = MeterStatus.Active,
+            ActivatedAt = clock.GetUtcNow(),
         };
         db.Meters.Add(meter);
         audit.Add("Add meter", "Meter", number, owner.ZoneId);
@@ -66,14 +67,17 @@ public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQu
             return CommandResult<int>.NotFound();
         }
 
-        DateTimeOffset? deactivatedAt = request.Status == MeterStatus.Deactivated ? DateTimeOffset.UtcNow : null;
+        var now = clock.GetUtcNow();
+        bool activating = request.Status == MeterStatus.Active;
+        DateTimeOffset? deactivatedAt = request.Status == MeterStatus.Deactivated ? now : null;
 
         int updated = await db.Meters
             .Where(m => ids.Contains(m.MeterId))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(m => m.Status, request.Status)
+                .SetProperty(m => m.ActivatedAt, m => activating && m.Status != MeterStatus.Active ? now : m.ActivatedAt)
                 .SetProperty(m => m.DeactivatedAt, deactivatedAt), ct);
-        string action = request.Status == MeterStatus.Active ? "Activate meter" : "Deactivate meter";
+        string action = activating ? "Activate meter" : "Deactivate meter";
         foreach (var m in meters)
         {
             audit.Add(action, "Meter", m.MeterNumber, m.ZoneId);
@@ -115,6 +119,6 @@ public sealed class MeterCommands(MdmsDbContext db, MeterQueries queries, UserQu
         return CommandResult<MeterDto>.Ok((await queries.GetAsync(id, ct))!);
     }
 
-    private static DateOnly TodayIst() =>
-        DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5)).DateTime);
+    private DateOnly TodayIst() =>
+        DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(5.5)).DateTime);
 }

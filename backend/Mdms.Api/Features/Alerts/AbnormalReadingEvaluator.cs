@@ -30,7 +30,7 @@ internal sealed class AbnormalReadingEvaluator(
             SELECT m.meter_id, m.meter_number, m.zone_id, requested.ist_date,
                    s.abnormal_readings_per_day, frequency.event_count
             FROM unnest({meterIds}, {istDates}, {startsUtc}, {endsUtc}, {occurrences})
-                 AS requested(meter_id, ist_date, start_utc, end_utc, occurrence_id)
+                 AS requested(meter_id, ist_date, start_utc, end_utc, occurrence_key)
             JOIN meters AS m ON m.meter_id = requested.meter_id
             LEFT JOIN zone_settings AS s ON s.zone_id = m.zone_id
             LEFT JOIN LATERAL (
@@ -55,8 +55,9 @@ internal sealed class AbnormalReadingEvaluator(
                     AND a.type = {AlertType.AbnormalReading} AND a.status <> {AlertStatus.Resolved}
               )
               AND NOT EXISTS (
-                    SELECT 1 FROM audit_logs AS l WHERE l.resource_type = {OccurrenceResource}
-                    AND l.resource_id = requested.occurrence_id
+                    SELECT 1 FROM automatic_alert_occurrences AS o
+                    WHERE o.meter_id = m.meter_id AND o.alert_type = {AlertType.AbnormalReading}
+                    AND o.occurrence_key = requested.occurrence_key
               )
             """).ToListAsync(ct);
 

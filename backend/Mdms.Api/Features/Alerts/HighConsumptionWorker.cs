@@ -11,8 +11,8 @@ internal sealed class HighConsumptionWorker(
     TimeProvider clock,
     ILogger<HighConsumptionWorker> logger) : BackgroundService
 {
-    private const string RequiredMigration = "20261207141112_AddAutomaticAlertPersistence";
-    private const string ActivationMigration = "20261207144839_AddMeterActivationTracking";
+    private const string RequiredMigration = "20261208044804_MakeAlertOccurrencesDurable";
+    private const string ActivationMigration = "20261208044947_MoveMeterActivationToApplication";
     private bool scheduledSchemaReady;
     private int recoveryCursor;
     private int scheduledCursor;

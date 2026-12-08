@@ -43,6 +43,7 @@ public static class DbJsonSeeder
         MdmsDbContext dbContext,
         string dbJsonPath,
         SeedPassword seedPassword,
+        TimeProvider clock,
         CancellationToken cancellationToken = default)
     {
         if(await dbContext.Zones.AnyAsync(cancellationToken))
@@ -122,6 +123,7 @@ public static class DbJsonSeeder
         });
         dbContext.Bills.AddRange(bills.Values);
 
+        var activatedAt = clock.GetUtcNow();
         var meters = json.Meters.ToDictionary(m => m.Id, m => new Meter
         {
             MeterNumber = m.Id,
@@ -129,6 +131,7 @@ public static class DbJsonSeeder
             ZoneId = zoneIds[m.ZoneId],
             Address = m.Address,
             Status = m.Status,
+            ActivatedAt = m.Status == MeterStatus.Active ? activatedAt : null,
             TariffCategory = m.TariffCategory,
             InstalledOn = m.InstalledDate,
         });

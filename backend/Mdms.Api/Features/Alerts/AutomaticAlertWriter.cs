@@ -41,7 +41,6 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
         var types = candidates.Select(candidate => candidate.Type).ToArray();
         var severities = candidates.Select(candidate => candidate.Severity).ToArray();
         var thresholds = candidates.Select(candidate => candidate.Threshold).ToArray();
-        var resources = candidates.Select(candidate => candidate.OccurrenceResource).ToArray();
         var occurrences = candidates.Select(candidate => candidate.OccurrenceId).ToArray();
         var messages = candidates.Select(candidate => candidate.Message).ToArray();
 
@@ -49,8 +48,8 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
         var inserted = await db.Database.SqlQuery<InsertedAlert>($"""
             INSERT INTO alerts (meter_id, type, severity, status, message, created_at)
             SELECT candidate.meter_id, candidate.type, candidate.severity, {AlertStatus.Open}, candidate.message, {now}
-            FROM unnest({meterIds}, {zoneIds}, {types}, {severities}, {thresholds}, {resources}, {occurrences}, {messages})
-                 AS candidate(meter_id, zone_id, type, severity, threshold, occurrence_resource, occurrence_id, message)
+            FROM unnest({meterIds}, {zoneIds}, {types}, {severities}, {thresholds}, {occurrences}, {messages})
+                 AS candidate(meter_id, zone_id, type, severity, threshold, occurrence_key, message)
             JOIN meters AS m ON m.meter_id = candidate.meter_id AND m.zone_id = candidate.zone_id
             JOIN zone_settings AS s ON s.zone_id = m.zone_id
             WHERE m.status = {MeterStatus.Active}
@@ -61,8 +60,9 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
                   WHEN {AlertType.InactiveMeter} THEN s.inactive_meter_hours
               END
               AND NOT EXISTS (
-                    SELECT 1 FROM audit_logs AS l WHERE l.resource_type = candidate.occurrence_resource
-                    AND l.resource_id = candidate.occurrence_id
+                    SELECT 1 FROM automatic_alert_occurrences AS o
+                    WHERE o.meter_id = candidate.meter_id AND o.alert_type = candidate.type
+                    AND o.occurrence_key = candidate.occurrence_key
               )
             ON CONFLICT (meter_id, type)
                 WHERE status <> 'Resolved' AND type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')
@@ -73,6 +73,13 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
         foreach (var alert in inserted)
         {
             var candidate = byRule[(alert.MeterId, alert.Type)];
+            db.AutomaticAlertOccurrences.Add(new AutomaticAlertOccurrence
+            {
+                MeterId = alert.MeterId,
+                AlertType = alert.Type,
+                OccurrenceKey = candidate.OccurrenceId,
+                CreatedAt = now,
+            });
             candidate.Details["alertId"] = alert.AlertId;
             db.AuditLogs.Add(new AuditLog
             {

@@ -16,12 +16,16 @@ interface RequireAuthProps {
  * The API enforces the same rules; this only keeps the UI consistent.
  */
 export default function RequireAuth({ roles, children }: RequireAuthProps) {
-  const { user, signedOutByUser } = useAuth();
+  const { user, signedOutByUser, idleTimeout } = useAuth();
   const location = useLocation();
 
   if (!user) {
     // After Logout there is nothing to come back to.
     if (signedOutByUser) return <Navigate to="/login" replace />;
+    if (idleTimeout !== null) {
+      const returnTo = encodeURIComponent(location.pathname + location.search);
+      return <Navigate to={`/session-expired?returnTo=${returnTo}`} replace />;
+    }
     return <Navigate to={loginPathFor(location.pathname + location.search)} replace />;
   }
   if (roles && !roles.includes(user.role)) {

@@ -26,7 +26,8 @@ public sealed class ImportCommands(
     IPasswordHasher hasher,
     AuditWriter audit,
     IServiceProvider services,
-    ILogger<ImportCommands> logger)
+    ILogger<ImportCommands> logger,
+    TimeProvider clock)
 {
     public const int MaxRows = 500;
     public const long MaxBytes = 1_048_576;
@@ -131,6 +132,7 @@ public sealed class ImportCommands(
         if (!preview.CanCommit) return new(null, preview, null);
 
         int zoneId = user.RequireZoneId();
+        var activatedAt = clock.GetUtcNow();
         var created = rows.Select(r => new Meter
         {
             MeterNumber = r.Request.MeterNumber.Trim().ToUpperInvariant(),
@@ -142,6 +144,7 @@ public sealed class ImportCommands(
             Latitude = r.Request.Latitude,
             Longitude = r.Request.Longitude,
             Status = MeterStatus.Active,
+            ActivatedAt = activatedAt,
         }).ToList();
 
         string? conflict = await SaveAllAsync(async () =>

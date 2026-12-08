@@ -20,7 +20,9 @@ public sealed class LoginCommands(
     IPasswordHasher hasher,
     LoginLockoutPolicy lockout,
     IJwtTokenService jwt,
-    AuditWriter audit)
+    AuditWriter audit,
+    RefreshTokenCommands refreshTokens,
+    SessionPolicy sessionPolicy)
 {
     public async Task<CommandResult<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken ct)
     {
@@ -70,24 +72,34 @@ public sealed class LoginCommands(
         user.LockedUntil = null;
         user.LastLoginAt = DateTimeOffset.UtcNow;
         audit.Add("Login", "Session", null, user.ZoneId, AuditStatus.Success, user.UserId);
+        // A new login starts a new token family. Issued before saving, so it is stored in the same SaveChanges.
+        var refresh = refreshTokens.Issue(user.UserId, Guid.NewGuid());
         await db.SaveChangesAsync(ct);
 
         var token = jwt.CreateAccessToken(user.UserId, user.Role, user.ZoneId);
-        return CommandResult<LoginResponse>.Ok(new LoginResponse
-        {
-            Token = token.Token,
-            ExpiresAt = token.ExpiresAt,
-            User = new LoginUserDto
-            {
-                Id = user.UserId,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                ZoneId = user.ZoneId,
-            },
-        });
+        int idleMinutes = await sessionPolicy.IdleMinutesAsync(ct);
+        return CommandResult<LoginResponse>.Ok(ToResponse(user, token, refresh.RawToken, refresh.ExpiresAt, idleMinutes));
     }
 
     private static int MinutesLeft(DateTimeOffset? until) =>
         until is DateTimeOffset end ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalMinutes)) : 1;
+
+    /// <summary>The answer to a login and to a refresh: both hand out a new token pair.</summary>
+    internal static LoginResponse ToResponse(
+        User user, AccessToken access, string refreshToken, DateTimeOffset refreshExpiresAt, int idleMinutes) => new()
+    {
+        Token = access.Token,
+        ExpiresAt = access.ExpiresAt,
+        RefreshToken = refreshToken,
+        RefreshExpiresAt = refreshExpiresAt,
+        IdleTimeoutMinutes = idleMinutes,
+        User = new LoginUserDto
+        {
+            Id = user.UserId,
+            Name = user.Name,
+            Email = user.Email,
+            Role = user.Role,
+            ZoneId = user.ZoneId,
+        },
+    };
 }

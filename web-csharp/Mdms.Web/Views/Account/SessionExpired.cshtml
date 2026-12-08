@@ -1,0 +1,8 @@
+@model string
+@{
+    ViewData["Title"] = "Session expired";
+}
+<div class="auth-icon" aria-hidden="true">@Icons.Svg("logout", 28)</div>
+<h1 class="auth-card__title">Session expired</h1>
+<p class="auth-message">You were signed out because you were inactive for too long. Log in again to continue.</p>
+<a class="btn btn--primary btn--block" href="@Model">Log in again</a>

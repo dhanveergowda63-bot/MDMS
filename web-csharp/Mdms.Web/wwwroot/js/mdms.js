@@ -176,4 +176,50 @@
     if (button) button.addEventListener("click", close);
     setTimeout(close, 6000);
   });
+
+  // Enterprise auto-logout: after the set minutes without activity, show Session expired.
+  // The server enforces the same limit on every request (ApiSessionRefresher); the ping tells
+  // it about activity on a page that sends no requests, e.g. while typing a long form.
+  // Tabs share the last activity, so an idle tab does not end the session of one in use.
+  var idleMinutes = Number(document.body.dataset.idleMinutes);
+  if (idleMinutes > 0) {
+    var idleMs = idleMinutes * 60000;
+    var activityKey = "mdms.lastActivity";
+    var lastHere = Date.now(); // loading a page is activity: the server saw the request
+    var lastPing = lastHere;
+    var handledAt = 0;
+    var storeActivity = function (time) {
+      try { localStorage.setItem(activityKey, String(time)); } catch (e) { }
+    };
+    var lastActivity = function () {
+      var stored = 0;
+      try { stored = Number(localStorage.getItem(activityKey)) || 0; } catch (e) { }
+      return Math.max(lastHere, stored);
+    };
+    var isIdle = function () { return Date.now() - lastActivity() >= idleMs; };
+    var expire = function () {
+      location.href = "/session-expired?returnUrl=" + encodeURIComponent(location.pathname + location.search);
+    };
+    var onActivity = function () {
+      var now = Date.now();
+      if (now - handledAt < 1000) return; // pointermove fires many times a second
+      handledAt = now;
+      // Checked first, so the first move after a long sleep cannot keep the session.
+      if (isIdle()) { expire(); return; }
+      lastHere = now;
+      storeActivity(now);
+      if (now - lastPing >= 30000) {
+        lastPing = now;
+        fetch("/session/ping", { cache: "no-store", redirect: "manual", credentials: "same-origin" }).catch(function () { });
+      }
+    };
+    storeActivity(lastHere);
+    ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach(function (type) {
+      window.addEventListener(type, onActivity, { capture: true, passive: true });
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible" && isIdle()) expire();
+    });
+    setInterval(function () { if (isIdle()) expire(); }, 15000);
+  }
 })();
