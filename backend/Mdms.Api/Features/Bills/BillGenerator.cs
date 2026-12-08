@@ -22,7 +22,7 @@ public sealed class BillGenerator (
     private const int LatebillingDaysToPay = 7;
 
     private static DateTimeOffset IstMidnightUtc(DateOnly day) =>
-        new(day.ToDateTime(TimeOnly.MinValue), Ist);
+        new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), Ist).ToUniversalTime();
 
     private static DateOnly IstDate(DateTimeOffset time) => DateOnly.FromDateTime(time.ToOffset(Ist).DateTime);
 
@@ -89,25 +89,24 @@ public sealed class BillGenerator (
 
             // Daily cost = energy of the month so far minus energy before this line.
             // Both are rounded, so the lines add up exactly to EnergyCharge.
-            decimal units = 0, energyBefore = 0;
-            foreach (BillDay line in lines)
+            decimal[] costs = BillCalculator.DailyCosts(lines.Select(l => l.ConsumptionKwh).ToList(), tariff);
+            for (int i = 0; i < lines.Count; i++)
             {
-                units += line.ConsumptionKwh;
-                decimal energyNow = Money(BillCalculator.Calculate(units, tariff).Energy);
-                line.Cost = energyNow - energyBefore;
-                energyBefore = energyNow;
+                lines[i].Cost = costs[i];
             }
+            // Billed on the units shown on the bill (2 decimals), so units x tariff = amount.
+            decimal units = BillCalculator.Money(lines.Sum(l => l.ConsumptionKwh));
 
             BillBreakdown amounts = BillCalculator.Calculate(units, tariff);
             created.Add(new Bill
             {
                 CustomerId = customer.Key,
                 BillingMonth = first,
-                UnitsKwh = Money(units),
+                UnitsKwh = units,
                 Amount = amounts.Total,
-                EnergyCharge = Money(amounts.Energy),
+                EnergyCharge = amounts.EnergyCharge,
                 FixedCharge = amounts.FixedCharge,
-                TaxAmount = Money(amounts.Tax),
+                TaxAmount = amounts.TaxCharge,
                 GeneratedOn = today,
                 DueDate = due,
                 Status = BillStatus.Pending,
@@ -139,6 +138,4 @@ public sealed class BillGenerator (
 
         return CommandResult<GenerateBillsResult>.Ok(new GenerateBillsResult { Created = created.Count, Skipped = skipped });
     }
-
-    private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

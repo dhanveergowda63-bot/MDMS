@@ -64,6 +64,7 @@ builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
 builder.Services.AddScoped<BillGenerator>();
+builder.Services.AddScoped<SeededBillRepricer>();
 
 
 var app = builder.Build();
@@ -78,6 +79,11 @@ if(args.Contains("--seed"))
 if (args.Contains(GenerateBillsCli.Flag))
 {
     Environment.ExitCode = await GenerateBillsCli.RunAsync(app, args);
+    return;
+}
+if (args.Contains(RepriceSeededBillsCli.Flag))
+{
+    Environment.ExitCode = await RepriceSeededBillsCli.RunAsync(app);
     return;
 }
 
