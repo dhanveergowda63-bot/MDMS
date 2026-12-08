@@ -981,4 +981,7 @@ export const kn: Record<string, string> = {
   "{count} bills": "{count} ಬಿಲ್‌ಗಳು",
   "{count} paid bills": "{count} ಪಾವತಿಸಿದ ಬಿಲ್‌ಗಳು",
   "{pending} pending · {overdue} overdue": "{pending} ಬಾಕಿ · {overdue} ಅವಧಿ ಮೀರಿದ",
+  "Pay {amount} · bank approves": "{amount} ಪಾವತಿಸಿ · ಬ್ಯಾಂಕ್ ಅನುಮೋದಿಸುತ್ತದೆ",
+  "Bank declines": "ಬ್ಯಾಂಕ್ ನಿರಾಕರಿಸುತ್ತದೆ",
+  "Demo build: choose how the mock bank answers.": "ಡೆಮೊ ಬಿಲ್ಡ್: ನಕಲಿ ಬ್ಯಾಂಕ್ ಹೇಗೆ ಉತ್ತರಿಸಬೇಕು ಎಂದು ಆಯ್ಕೆಮಾಡಿ.",
 };

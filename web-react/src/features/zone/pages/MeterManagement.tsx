@@ -20,6 +20,7 @@ import CsvImportModal from "../components/CsvImportModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { recordExport } from "../../../services/auditExports";
 
 const statusOptions = [
   { value: "Active", label: "Active" },
@@ -98,6 +99,7 @@ export default function MeterManagement() {
       );
       const today = new Date().toISOString().slice(0, 10);
       downloadTextFile(csv, `MDMS-meters-${zoneId}-${today}.csv`, "text/csv;charset=utf-8");
+      recordExport("Csv", "Meters", String(zoneId));
       showToast(t("Exported {count} meters.", { count: rows.length }), "success");
     } catch {
       showToast("Could not export the meters. Please try again.", "error");

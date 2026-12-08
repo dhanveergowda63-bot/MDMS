@@ -37,10 +37,20 @@ const mapPayment = (p: PaymentDto): Payment => ({
 // Pays one of the signed-in customer's bills. The server works out the amount.
 // The same idempotencyKey sent twice returns the first result instead of paying twice.
 // 409 = already paid.
-export async function payBill(billId: string, method: PaymentMethod, idempotencyKey: string): Promise<Payment> {
+// testOutcome (demo builds only) tells the mock bank how to answer; the API refuses it outside Development.
+export const TEST_OUTCOMES = { approve: "Success", decline: "Failure" } as const;
+export type TestOutcome = (typeof TEST_OUTCOMES)[keyof typeof TEST_OUTCOMES];
+
+export async function payBill(
+  billId: string,
+  method: PaymentMethod,
+  idempotencyKey: string,
+  testOutcome?: TestOutcome,
+): Promise<Payment> {
   const { data } = await API.post<PaymentDto>(`${V1}/bills/${encodeURIComponent(billId)}/payments`, {
     method,
     idempotencyKey,
+    testOutcome,
   });
   return mapPayment(data);
 }

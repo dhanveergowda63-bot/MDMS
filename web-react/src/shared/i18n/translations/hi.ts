@@ -981,4 +981,7 @@ export const hi: Record<string, string> = {
   "{count} bills": "{count} बिल",
   "{count} paid bills": "{count} भुगतान किए गए बिल",
   "{pending} pending · {overdue} overdue": "{pending} लंबित · {overdue} अतिदेय",
+  "Pay {amount} · bank approves": "{amount} का भुगतान करें · बैंक स्वीकार करता है",
+  "Bank declines": "बैंक अस्वीकार करता है",
+  "Demo build: choose how the mock bank answers.": "डेमो बिल्ड: चुनें कि नकली बैंक क्या जवाब देगा।",
 };
