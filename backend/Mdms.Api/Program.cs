@@ -65,6 +65,12 @@ builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
 builder.Services.AddScoped<BillGenerator>();
 builder.Services.AddScoped<SeededBillRepricer>();
+builder.Services.AddOptions<BillDueOptions>()
+    .Bind(builder.Configuration.GetSection(BillDueOptions.SectionName))
+    .Validate(o => o.IsValid(), "BillDueJob: IntervalMinutes 1-1440, ReminderDaysBefore 0-28.")
+    .ValidateOnStart();
+builder.Services.AddScoped<BillDueProcessor>();
+builder.Services.AddHostedService<BillDueWorker>();
 
 
 var app = builder.Build();
@@ -84,6 +90,11 @@ if (args.Contains(GenerateBillsCli.Flag))
 if (args.Contains(RepriceSeededBillsCli.Flag))
 {
     Environment.ExitCode = await RepriceSeededBillsCli.RunAsync(app);
+    return;
+}
+if (args.Contains(ProcessDueBillsCli.Flag))
+{
+    Environment.ExitCode = await ProcessDueBillsCli.RunAsync(app);
     return;
 }
 
