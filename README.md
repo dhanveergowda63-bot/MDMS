@@ -421,6 +421,24 @@ The alert worker uses Shefali's scoped `NotificationService` for in-app notifica
 
 ---
 
+## Alert acknowledgement (D3.1)
+
+`POST /api/v1/alerts/{id}/acknowledge` accepts a bearer token for an Enterprise Admin or Zone Admin. Enterprise Admins can acknowledge alerts across zones. A Zone Admin can acknowledge alerts for meters in their assigned zone. An out-of-zone alert returns the same `404` as a missing alert. A customer gets `403`. A simulator key alone gets `401`.
+
+Send an optional JSON note. Leading and trailing whitespace is removed. The trimmed note can have up to 500 characters. An empty body, `{}`, or a blank note acknowledges without a note.
+
+```json
+{
+  "note": "Investigating the reported issue."
+}
+```
+
+The endpoint changes `Open` to `Acknowledged` and returns `200` with the alert ID, status and lifecycle metadata. A repeated request returns the saved acknowledgement and leaves its actor, timestamp and note intact. A resolved alert returns `409`. The conditional update and its audit entry commit together. An acknowledged alert remains unresolved and still contributes to unresolved critical counts.
+
+For validation in Swagger-compatible tools, open the development API's OpenAPI document at `/openapi/v1.json` or use its Scalar UI at `/scalar`. Use an approved isolated PostgreSQL database that already has `20261207141112_AddAutomaticAlertPersistence` and `20261208044804_MakeAlertOccurrencesDurable`. Sign in through `POST /api/v1/auth/login`, then set `Authorization: Bearer <access-token>` on a request to acknowledge a disposable Open alert. Repeat with a different note and verify the original metadata and a single `Acknowledge alert` audit entry. Check two simultaneous requests, an out-of-zone alert, a resolved alert, and a 501-character note. Keep automatic evaluation off for these checks.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

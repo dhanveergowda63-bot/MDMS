@@ -36,6 +36,7 @@ builder.Services.AddScoped<MeterQueries>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
 builder.Services.AddScoped<AlertQueries>();
+builder.Services.AddScoped<AlertCommands>();
 builder.Services.AddOptions<HighConsumptionOptions>()
     .BindConfiguration(HighConsumptionOptions.SectionName)
     .ValidateDataAnnotations()

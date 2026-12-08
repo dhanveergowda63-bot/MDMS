@@ -21,7 +21,7 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         ["zoneName"] = a => a.ZoneName,
         ["createdAt"] = a => a.CreatedAt
     };
-    public IQueryable<AlertDto> Project()
+    internal IQueryable<Alert> InScope()
     {
         IQueryable<Alert> alerts = db.Alerts.AsNoTracking();
 
@@ -36,7 +36,11 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             alerts = alerts.Where(a => a.Meter.OwnerId == userId);
         }
 
-                return alerts.Select(a => new AlertDto
+        return alerts;
+    }
+
+    public IQueryable<AlertDto> Project() =>
+        InScope().Select(a => new AlertDto
         {
             Id = a.AlertId,
             MeterId = a.MeterId,
@@ -50,8 +54,6 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             ZoneId = a.Meter.ZoneId,
             ZoneName = a.Meter.Zone.Name
         });
-    }
-
     public async Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct)
     {
         var query = Project();
