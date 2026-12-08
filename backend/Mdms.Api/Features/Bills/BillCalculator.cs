@@ -1,10 +1,10 @@
 namespace Mdms.Api.Features.Bills;
 
-public sealed record BillAmounts(decimal Units, decimal Energy, decimal FixedCharge, decimal Tax, decimal Total);
+public sealed record BillBreakdown(decimal Units, decimal Energy, decimal FixedCharge, decimal Tax, decimal Total);
 
 public static class BillCalculator
 {
-    public static BillAmounts Calculate(decimal units, TariffOptions tariff)
+    public static BillBreakdown Calculate(decimal units, TariffOptions tariff)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(units);
 
@@ -23,6 +23,6 @@ public static class BillCalculator
         decimal tax  = (energy + tariff.FixedCharge) * tariff.TaxRate;
 
         decimal total = Math.Round(energy + tariff.FixedCharge + tax, 2, MidpointRounding.AwayFromZero);
-        return new BillAmounts(units, energy, tariff.FixedCharge, tax, total);
+        return new BillBreakdown(units, energy, tariff.FixedCharge, tax, total);
     }
 }

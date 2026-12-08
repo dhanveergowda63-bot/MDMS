@@ -63,6 +63,7 @@ builder.Services.AddScoped<PaymentQueries>();
 builder.Services.AddScoped<ZoneCommands>();
 builder.Services.AddScoped<ImportCommands>();
 builder.Services.AddScoped<IUserSessionCheck, UserSessionCheck>();
+builder.Services.AddScoped<BillGenerator>();
 
 
 var app = builder.Build();
