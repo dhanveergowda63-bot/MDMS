@@ -82,12 +82,6 @@ export function setFormatLocale(locale: string): void {
   formatters = buildFormatters(current);
 }
 
-// Billing months are calendar dates ("2026-11-01"), not instants, so they are read as UTC.
-const monthFormat = new Intl.DateTimeFormat("en-IN", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 const EMPTY = "—";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
