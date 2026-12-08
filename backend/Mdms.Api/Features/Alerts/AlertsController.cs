@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Mdms.Api.Common;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Alerts;
@@ -37,4 +38,18 @@ public sealed class AlertsController(AlertQueries queries, AlertCommands command
     public async Task<ActionResult<AlertAcknowledgementDto>> Acknowledge(
         int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AcknowledgeAlertRequest? request, CancellationToken ct) =>
         this.ToActionResult(await commands.AcknowledgeAsync(id, request, ct));
+
+    [HttpPost("{id:int:min(1)}/resolve")]
+    [Authorize(Policy = Policies.EnterpriseOrZoneAdmin)]
+    [ProducesResponseType<AlertAcknowledgementDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AlertAcknowledgementDto>> Resolve(
+        int id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow), Required(ErrorMessage = "A resolution note is required.")]
+        ResolveAlertRequest request, CancellationToken ct) =>
+        this.ToActionResult(await commands.ResolveAsync(id, request, ct));
 }

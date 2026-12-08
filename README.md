@@ -439,6 +439,26 @@ For validation in Swagger-compatible tools, open the development API's OpenAPI d
 
 ---
 
+## Alert resolution (D3.2)
+
+`POST /api/v1/alerts/{id}/resolve` uses the same bearer authorization and zone scoping as acknowledgement. Enterprise Admins can resolve alerts across zones. Zone Admins can resolve alerts in their assigned zone. Missing and out-of-zone alerts both return `404`. Customers get `403` and simulator-only requests get `401`.
+
+Resolution requires a JSON `note` with 1–500 characters after trimming surrounding whitespace. In the development API's Scalar UI at `/scalar`, or a client using `/openapi/v1.json`, authorize with an administrator's bearer token and send:
+
+```json
+{
+  "note": "Investigated the issue and restored normal operation."
+}
+```
+
+Both Open and Acknowledged alerts can transition to Resolved. The endpoint returns `200` with the same lifecycle fields as acknowledgement. `ResolvedAt` and `StatusChangedAt` are set to the same UTC instant. A repeated request requires a valid note and returns the original resolution. The update and a single `Resolve alert` audit entry, including the actual previous state, commit together. Earlier acknowledgement audit entries remain available.
+
+Resolved alerts leave unresolved dashboard counts, including the critical count, and release the unresolved meter/type key. The durable occurrence record still prevents replay of the same historical occurrence. A distinct qualifying occurrence can open a new alert.
+
+Use an approved isolated PostgreSQL database with the acknowledgement migrations above already installed. Keep automatic evaluation off by default. Test resolution of an Open and an Acknowledged alert, repeat with a different note, and check that two simultaneous requests create one resolution audit row. In a separate fixture, race acknowledgement with resolution and verify the final state stays Resolved. Check out-of-zone access, note validation, unresolved counts, and preservation of the automatic occurrence record.
+
+---
+
 ## Known limitations
 
 - **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).

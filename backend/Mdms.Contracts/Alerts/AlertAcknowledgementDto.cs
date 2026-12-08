@@ -1,5 +1,6 @@
 namespace Mdms.Contracts.Alerts;
 
+/// <summary>The saved lifecycle state returned by acknowledgement and resolution.</summary>
 public sealed record AlertAcknowledgementDto
 {
     public int Id { get; init; }
