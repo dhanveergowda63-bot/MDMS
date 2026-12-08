@@ -47,6 +47,7 @@ export const menuConfig: Record<AppRole, MenuItem[]> = {
     { label: "Meter Management", to: "/enterprise/meters", icon: Gauge },
     { label: "User & Role Management", to: "/enterprise/users", icon: Users },
     { label: "Reports & Analytics", to: "/enterprise/reports", icon: ChartColumn },
+    { label: "Billing", to: "/enterprise/billing", icon: Receipt },
     { label: "Alerts", to: "/enterprise/alerts", icon: Bell },
     { label: "Audit Logs", to: "/enterprise/audit-logs", icon: ScrollText },
     { label: "Settings", to: "/enterprise/settings", icon: Settings },
