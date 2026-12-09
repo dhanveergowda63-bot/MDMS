@@ -80,10 +80,10 @@ public sealed class ReadingsController(ReadingQueries queries) : ControllerBase
 
     [HttpGet("hourly")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<HourlyReadingDto>> GetHourly(int meterId, [FromQuery, BindRequired] DateOnly date,
-        CancellationToken ct, [FromQuery] DateTimeOffset? through = null)
+    public async Task<ActionResult<IReadOnlyList<HourlyReadingDto>>> GetHourly(int meterId, [FromQuery, BindRequired] DateOnly date,
+        CancellationToken ct, [FromQuery] DateTimeOffset? through = null, [FromQuery] bool aggregate = false)
     {
-        var readings = await queries.GetHourlyAsync(meterId, date, ct, through);
+        var readings = await queries.GetHourlyAsync(meterId, date, ct, through, aggregate);
         return readings is null ? NotFound() : Ok(readings);
     }
         

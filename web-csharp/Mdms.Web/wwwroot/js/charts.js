@@ -25,8 +25,17 @@
     };
   }
 
-  function number(value) {
-    return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  function number(value, maximumFractionDigits = 2) {
+    return Number(value).toLocaleString("en-IN", { maximumFractionDigits: maximumFractionDigits });
+  }
+
+  function consumptionTick(value, index, ticks) {
+    var previous = ticks[index - 1];
+    var next = ticks[index + 1];
+    var gap = Math.min(previous ? Math.abs(value - previous.value) : Infinity,
+      next ? Math.abs(next.value - value) : Infinity);
+    var digits = gap > 0 && gap < 0.01 ? Math.min(20, Math.ceil(-Math.log10(gap))) : 2;
+    return number(value, digits);
   }
 
   function config(spec, t) {
@@ -72,7 +81,7 @@
           x: { ticks: { color: t.text, autoSkip: true, maxRotation: 0 }, grid: { display: false }, border: { color: t.grid } },
           y: {
             beginAtZero: true,
-            ticks: { color: t.text, callback: function (v) { return number(v); } },
+            ticks: { color: t.text, callback: spec.unit === "kWh" ? consumptionTick : function (v) { return number(v); } },
             grid: { color: t.grid },
             border: { display: false },
             title: { display: true, text: spec.unit, color: t.text }

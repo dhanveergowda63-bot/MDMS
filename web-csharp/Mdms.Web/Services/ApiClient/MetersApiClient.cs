@@ -40,7 +40,7 @@ public sealed class MetersApiClient(HttpClient http, ILogger<MetersApiClient> lo
     public Task<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>> HourlyAsync(int id, DateOnly date,
         CancellationToken ct, DateTimeOffset? through = null) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>>(
-            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date)
+            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date).Add("aggregate", "true")
                 .Add("through", through?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)), ct);
 
     public Task<JsonElement> LatestReadingsAsync(int id, LatestReadingsQuery query, CancellationToken ct)

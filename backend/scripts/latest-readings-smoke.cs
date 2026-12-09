@@ -36,6 +36,7 @@ builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     ["Jwt:SigningKey"] = "latest-readings-fixture-signing-key-only-0123456789",
     ["Jwt:Issuer"] = "latest-readings-fixture",
     ["Jwt:Audience"] = "latest-readings-fixture",
+    ["Jwt:AccessTokenMinutes"] = "60",
     ["Simulator:ApiKey"] = simulatorKey,
     ["Cors:AllowedOrigins:0"] = "http://127.0.0.1:5173",
 });
@@ -84,7 +85,8 @@ async Task<HttpResponseMessage> Get(string path, string? token, bool simulator =
 async Task Expect(HttpResponseMessage response, HttpStatusCode expected, string label)
 {
     using (response)
-        Check(response.StatusCode == expected, $"{label}: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        Check(response.StatusCode == expected,
+            $"{label}: {response.RequestMessage?.RequestUri} returned {response.StatusCode} {response.Headers.WwwAuthenticate} {await response.Content.ReadAsStringAsync()}");
 }
 
 async Task<LatestReadingsDto> Page(string path, string token)
@@ -162,20 +164,43 @@ try
     Console.WriteLine("PASS client cancellation reaches the asynchronous database command");
 
     using var dailyResponse = await Get("/api/v1/meters/126/readings?from=2026-12-08&to=2026-12-08", owner);
+    Check(dailyResponse.StatusCode == HttpStatusCode.OK, $"Daily range failed: {dailyResponse.StatusCode}\n{fixture.LastCommand}");
     using var hourlyResponse = await Get("/api/v1/meters/126/readings/hourly?date=2026-12-08", owner);
+    Check(hourlyResponse.StatusCode == HttpStatusCode.OK, $"Hourly range failed: {hourlyResponse.StatusCode}\n{fixture.LastCommand}");
     var daily = await dailyResponse.Content.ReadFromJsonAsync<DailyReadingDto[]>();
     var hourly = await hourlyResponse.Content.ReadFromJsonAsync<HourlyReadingDto[]>();
-    Check(daily?.Single().ConsumptionKwh == 0.750m && hourly?.Length == 6 && hourly.All(r => r.Hour == 11),
+    Check(daily?.Single().ConsumptionKwh == 0.750m && daily.Single().ReadingKwh == 45.006m &&
+        hourly?.Length == 6 && hourly.All(r => r.Hour == 11) && hourly[^1].ReadingKwh == 45.006m,
         "The existing daily aggregation and per-reading hourly response remain compatible.");
+
+    foreach (string query in new[] { "?from=2026-12-08&to=2026-12-08", "/hourly?date=2026-12-08", "/hourly?date=2026-12-08&aggregate=true" })
+    {
+        int beforeRanges = fixture.RangeCommandCount;
+        await Expect(await Get("/api/v1/meters/126/readings" + query, otherOwner), HttpStatusCode.NotFound, "Range denied to non-owner");
+        await Expect(await Get("/api/v1/meters/128/readings" + query, zone), HttpStatusCode.NotFound, "Range denied across zones");
+        await Expect(await Get("/api/v1/meters/999/readings" + query, enterprise), HttpStatusCode.NotFound, "Unknown range meter");
+        await Expect(await Get("/api/v1/meters/126/readings" + query, zone), HttpStatusCode.OK, "Zone range access");
+        await Expect(await Get("/api/v1/meters/126/readings" + query, enterprise), HttpStatusCode.OK, "Enterprise range access");
+        using var emptyRange = await Get("/api/v1/meters/129/readings" + query, owner);
+        Check(emptyRange.StatusCode == HttpStatusCode.OK &&
+            (await emptyRange.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetArrayLength() == 0,
+            "An owned meter with no matching readings returns an empty range.");
+        Check(fixture.RangeCommandCount == beforeRanges + 6, "Each range request authorizes and reads using one SQL statement.");
+    }
+    Console.WriteLine("PASS daily and hourly ranges combine meter scope and readings in one SQL statement");
 
     // Simulate a chart query made after later readings have committed, using the page's earlier meter timestamp.
     string cutoff = Cursor(ReadingFixture.Start.AddTicks(30));
     using var chartDay = await Get("/api/v1/meters/126/readings/hourly?date=2026-12-08&through=" + cutoff, owner);
     using var chartPeriod = await Get("/api/v1/meters/126/readings?from=2026-12-08&to=2026-12-08&through=" + cutoff, owner);
+    using var hourlyBuckets = await Get("/api/v1/meters/126/readings/hourly?date=2026-12-08&aggregate=true&through=" + cutoff, owner);
     var snapshotHours = await chartDay.Content.ReadFromJsonAsync<HourlyReadingDto[]>();
     var snapshotDays = await chartPeriod.Content.ReadFromJsonAsync<DailyReadingDto[]>();
+    var snapshotBuckets = await hourlyBuckets.Content.ReadFromJsonAsync<HourlyReadingDto[]>();
     var afterSnapshot = await Page(latest + "?cursor=" + cutoff, owner);
     Check(snapshotHours?.Length == 3 && snapshotDays?.Single().ConsumptionKwh == 0.375m &&
+        snapshotBuckets?.Single().Hour == 11 && snapshotBuckets.Single().ConsumptionKwh == 0.375m &&
+        snapshotBuckets.Single().ReadingKwh == 45.003m && snapshotDays.Single().ReadingKwh == 45.003m &&
         afterSnapshot.Readings.Select(r => r.ReadingId).SequenceEqual(new long[] { 3_000_000_004, 3_000_000_005, 3_000_000_006 }),
         "The inclusive aggregate cutoff and exclusive live cursor cover the same microsecond boundary without overlap.");
     Console.WriteLine("PASS hourly and daily snapshot cutoff excludes later arrivals and hands them to the cursor");
@@ -206,12 +231,19 @@ sealed class ReadingFixture : DbCommandInterceptor, IDbConnectionInterceptor
     internal static readonly DateTimeOffset Start = new(2026, 12, 8, 5, 30, 0, TimeSpan.Zero);
     private static readonly LatestReadingDto[] Readings = Enumerable.Range(1, 6)
         .Select(i => new LatestReadingDto(3_000_000_000L + i, Start.AddTicks(i * 10), 45m + .001m * i, .125m)).ToArray();
+    private static readonly LatestReadingDto[] RangeReadings =
+    [
+        new(2_999_999_999L, new(2026, 12, 7, 18, 29, 59, TimeSpan.Zero), 44m, 30m),
+        ..Readings,
+        new(3_000_000_007L, new(2026, 12, 8, 18, 30, 0, TimeSpan.Zero), 75m, 30m),
+    ];
     public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public string LastCommand { get; private set; } = "";
     public int LastLimit { get; private set; }
     public DateTimeOffset? LastCursor { get; private set; }
     public int LatestCommandCount { get; private set; }
+    public int RangeCommandCount { get; private set; }
 
     public ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData eventData,
         InterceptionResult result, CancellationToken ct = default) => ValueTask.FromResult(InterceptionResult.Suppress());
@@ -228,10 +260,10 @@ sealed class ReadingFixture : DbCommandInterceptor, IDbConnectionInterceptor
             (Parameter(command, @"\bm\.owner_id\s*=") is not int u || u == owner);
 
         var table = new DataTable();
-        if (LastCommand.Contains("LEFT JOIN"))
+        if (Parameter(command, @"\bLIMIT") is int limit)
         {
             LatestCommandCount++;
-            LastLimit = (int)Parameter(command, @"\bLIMIT")!;
+            LastLimit = limit;
             LastCursor = (DateTimeOffset?)Parameter(command, @"\bm0\.read_at\s*>");
             if (!LastCommand.Contains("m0.meter_id = @") || LastCommand.Contains("OFFSET") || LastCommand.Contains("source"))
                 throw new InvalidOperationException("Expected a bounded, projected keyset query.");
@@ -259,17 +291,55 @@ sealed class ReadingFixture : DbCommandInterceptor, IDbConnectionInterceptor
                 foreach (var r in selected) table.Rows.Add(false, r.ReadingId, r.ReadAt, r.RegisterKwh, r.ConsumptionKwh);
             }
         }
-        else if (LastCommand.StartsWith("SELECT EXISTS", StringComparison.Ordinal))
-        {
-            table.Columns.Add("exists", typeof(bool));
-            table.Rows.Add(visible);
-        }
         else
         {
-            AddReadingColumns(table);
-            var through = (DateTimeOffset?)Parameter(command, @"\bm\.read_at\s*<=");
-            foreach (var r in Readings.Where(r => through is null || r.ReadAt <= through))
-                table.Rows.Add(r.ReadAt, r.RegisterKwh, r.ConsumptionKwh);
+            RangeCommandCount++;
+            if (!LastCommand.Contains("LEFT JOIN") || !LastCommand.Contains("FROM meters AS m") ||
+                Parameter(command, @"\b\w+\.read_at\s*>=") is not DateTimeOffset start ||
+                Parameter(command, @"\b\w+\.read_at\s*<") is not DateTimeOffset end)
+            {
+                throw new InvalidOperationException($"Expected a bounded reading query anchored on the scoped meter.\n{LastCommand}");
+            }
+
+            var through = (DateTimeOffset?)Parameter(command, @"\b\w+\.read_at\s*<=");
+            var selected = meter == 129 ? [] : RangeReadings.Where(r => r.ReadAt >= start && r.ReadAt < end &&
+                (through is null || r.ReadAt <= through)).ToArray();
+            if (LastCommand.Contains("GROUP BY"))
+            {
+                if (!LastCommand.Contains("sum(", StringComparison.OrdinalIgnoreCase) ||
+                    !LastCommand.Contains("max(", StringComparison.OrdinalIgnoreCase) ||
+                    !LastCommand.Contains("INNER JOIN meter_readings") ||
+                    !LastCommand.Contains("AT TIME ZONE 'UTC'") ||
+                    !command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is double offset && offset == 330))
+                {
+                    throw new InvalidOperationException($"Expected SQL consumption aggregation with an IST bucket and last-register lookup.\n{LastCommand}");
+                }
+                table.Columns.Add("date", typeof(DateOnly));
+                table.Columns.Add("hour", typeof(int));
+                table.Columns.Add("register_kwh", typeof(decimal));
+                table.Columns.Add("consumption_kwh", typeof(decimal));
+                if (visible)
+                {
+                    bool hourly = LastCommand.Contains("date_part('hour'");
+                    var groups = selected.GroupBy(r =>
+                    {
+                        var local = r.ReadAt.ToOffset(TimeSpan.FromMinutes(330));
+                        return (Date: DateOnly.FromDateTime(local.DateTime), Hour: hourly ? local.Hour : 0);
+                    });
+                    foreach (var group in groups)
+                        table.Rows.Add(group.Key.Date, group.Key.Hour, group.Last().RegisterKwh, group.Sum(r => r.ConsumptionKwh));
+                    if (selected.Length == 0) table.Rows.Add(DBNull.Value, DBNull.Value, DBNull.Value, DBNull.Value);
+                }
+            }
+            else
+            {
+                AddReadingColumns(table);
+                if (visible)
+                {
+                    foreach (var r in selected) table.Rows.Add(r.ReadAt, r.RegisterKwh, r.ConsumptionKwh);
+                    if (selected.Length == 0) table.Rows.Add(DBNull.Value, DBNull.Value, DBNull.Value);
+                }
+            }
         }
         return InterceptionResult<DbDataReader>.SuppressWithResult(table.CreateDataReader());
     }
