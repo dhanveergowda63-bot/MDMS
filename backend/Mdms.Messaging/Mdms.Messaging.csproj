@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -9,14 +9,20 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Mdms.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.0.0" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Mdms.Contracts\Mdms.Contracts.csproj" />
     <ProjectReference Include="..\Mdms.Data\Mdms.Data.csproj" />
     <ProjectReference Include="..\Mdms.Security\Mdms.Security.csproj" />
   </ItemGroup>

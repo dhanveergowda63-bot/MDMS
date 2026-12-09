@@ -1,4 +1,5 @@
 using Mdms.Messaging;
+using Mdms.Messaging.MeterCommands;
 using Mdms.Api.Features.Alerts;
 using Mdms.Api.Features.AuditLogs;
 using Mdms.Api.Features.Auth;
@@ -7,6 +8,7 @@ using Mdms.Api.Features.Consumption;
 using Mdms.Api.Features.Dashboards;
 using Mdms.Api.Features.Imports;
 using Mdms.Api.Features.Meters;
+using Mdms.Api.Features.MeterCommands;
 using Mdms.Api.Features.Notifications;
 using Mdms.Api.Features.Payments;
 using Mdms.Api.Features.Profile;
@@ -32,6 +34,11 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Password"]))
     builder.Services.AddMdmsMessaging(builder.Configuration);
 builder.Services.AddScoped<ZoneQueries>();
 builder.Services.AddScoped<MeterQueries>();
+builder.Services.AddScoped<BulkMeterCommandCommands>();
+builder.Services.AddScoped<BulkMeterCommandQueries>();
+builder.Services.AddScoped<MeterCommandDispatch>();
+builder.Services.AddMeterCommandQueue(builder.Configuration);
+builder.Services.AddHostedService<PendingMeterCommandPublisher>();
 builder.Services.AddScoped<UserQueries>();
 builder.Services.AddScoped<BillQueries>();
 builder.Services.AddOptions<TariffOptions>()
@@ -127,8 +134,8 @@ app.UseStatusCodePages();
 
 if(app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
