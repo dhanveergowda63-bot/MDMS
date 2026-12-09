@@ -103,6 +103,11 @@ var app = builder.Build();
 // Which database this run talks to (host/db only), so local vs cloud is never a guess.
 app.Logger.LogInformation("Database: {Database}",
     MdmsConnectionString.Describe(MdmsConnectionString.Normalize(builder.Configuration.GetConnectionString(DataServiceCollectionExtensions.ConnectionStringName)!)));
+if (args.Contains(MigrateDatabase.Flag))
+{
+    await MigrateDatabase.RunAsync(app);
+    return;
+}
 if(args.Contains("--seed"))
 {
     await SeedDatabase.RunAsync(app);
