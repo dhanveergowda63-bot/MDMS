@@ -1,10 +1,11 @@
-@using Mdms.Contracts.Alerts
-@model (IReadOnlyList<AlertDto> Alerts, bool ShowZone, string? Sort)
+@using Microsoft.AspNetCore.WebUtilities
+@model AlertTableViewModel
 <div class="table-wrap">
     <table class="table">
         <caption class="sr-only">Alerts</caption>
         <thead>
             <tr>
+                @if (Model.Workspace is not null) { <th scope="col">ID</th> }
                 @if (Model.Sort is not null)
                 {
                     <partial name="_SortHeader" model='("Raised", "createdAt", Model.Sort)' />
@@ -18,18 +19,70 @@
                 @if (Model.ShowZone) { <th scope="col">Zone</th> }
                 <th scope="col">Severity</th>
                 <th scope="col">Status</th>
+                @if (Model.CanManage) { <th scope="col">Actions</th> }
             </tr>
         </thead>
         <tbody>
             @foreach (var a in Model.Alerts)
             {
+                string? meterUrl = Model.Workspace switch
+                {
+                    "enterprise" => Url.Content($"~/enterprise/meters/{a.MeterId}"),
+                    "zone" => Url.Content($"~/zone/meters/{a.MeterId}"),
+                    "user" => Url.Content("~/user/meter-data") + $"?meter={a.MeterId}",
+                    _ => null,
+                };
                 <tr>
+                    @if (Model.Workspace is not null) { <td class="mono">#@a.Id</td> }
                     <td>@Format.DateTime(a.CreatedAt)</td>
                     <td><strong>@a.Type</strong><br /><span class="muted">@a.Message</span></td>
-                    <td class="mono">@a.MeterNumber</td>
+                    <td class="mono">
+                        @if (meterUrl is not null)
+                        {
+                            <a class="link" href="@meterUrl" aria-label="View meter details for @a.MeterNumber">@a.MeterNumber</a>
+                        }
+                        else
+                        {
+                            @a.MeterNumber
+                        }
+                    </td>
                     @if (Model.ShowZone) { <td>@a.ZoneName</td> }
                     <td><partial name="_StatusBadge" model="a.Severity" /></td>
-                    <td><partial name="_StatusBadge" model="a.Status" /></td>
+                    <td>
+                        <partial name="_StatusBadge" model="a.Status" />
+                        @if (Model.CanManage && (a.StatusChangedAt is not null || a.StatusChangedBy is not null || a.StatusChangeNote is not null || a.ResolvedAt is not null))
+                        {
+                            <details>
+                                <summary class="link">Status details</summary>
+                                <div class="alert-status-details">
+                                    @if (a.StatusChangedAt is { } changedAt) { <div><strong>Last changed</strong> @Format.DateTime(changedAt)</div> }
+                                    @if (a.StatusChangedBy is { } changedBy) { <div><strong>Administrator</strong> #@changedBy</div> }
+                                    @if (a.StatusChangeNote is { Length: > 0 } note) { <div><strong>Note</strong> @note</div> }
+                                    @if (a.ResolvedAt is { } resolvedAt) { <div><strong>Resolved</strong> @Format.DateTime(resolvedAt)</div> }
+                                </div>
+                            </details>
+                        }
+                        else if (Model.Workspace == "user" && a.ResolvedAt is { } resolvedAt)
+                        {
+                            <div class="muted">@Format.DateTime(resolvedAt)</div>
+                        }
+                    </td>
+                    @if (Model.CanManage)
+                    {
+                        string actionPath = Url.Content($"~/{Model.Workspace}/alerts/{a.Id}");
+                        <td>
+                            <div class="row">
+                                @if (a.Status == "Open")
+                                {
+                                    <a class="link" data-management-dialog href="@QueryHelpers.AddQueryString(actionPath + "/acknowledge", "returnUrl", Model.ReturnUrl!)">Acknowledge</a>
+                                }
+                                @if (a.Status is "Open" or "Acknowledged")
+                                {
+                                    <a class="link" data-management-dialog href="@QueryHelpers.AddQueryString(actionPath + "/resolve", "returnUrl", Model.ReturnUrl!)">Resolve</a>
+                                }
+                            </div>
+                        </td>
+                    }
                 </tr>
             }
         </tbody>

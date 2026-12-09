@@ -66,8 +66,8 @@ function bounds(points) {
 }
 
 function message(node, text) {
-    node.textContent = text;
-    node.hidden = !text;
+    if (node.textContent !== text) node.textContent = text;
+    if (node.hidden !== !text) node.hidden = !text;
 }
 
 async function createMap(root, initial) {
@@ -123,10 +123,10 @@ async function getJson(url) {
     return response.json();
 }
 
-function detailLink(zone, label) {
+function mapLink(url, label) {
     const link = document.createElement("a");
     link.className = "link";
-    link.href = zone.detailsUrl;
+    link.href = url;
     link.textContent = label;
     return link;
 }
@@ -138,7 +138,11 @@ function line(parent, text) {
     return item;
 }
 
-function popupContent(zone) {
+function criticalAlertsLabel(count) {
+    return "Unresolved critical alerts: " + (count == null ? "Unavailable" : numbers.format(count));
+}
+
+export function zonePopup(zone) {
     const content = document.createElement("div");
     content.className = "mdms-map__info";
     const name = document.createElement("strong");
@@ -148,9 +152,10 @@ function popupContent(zone) {
     line(content, `Customers: ${numbers.format(zone.totalCustomers)}`);
     line(content, `Meters: ${numbers.format(zone.totalMeters)}`);
     const energy = line(content, "Monthly consumption: Loading…");
-    const alerts = line(content, "Open critical alerts: Loading…");
-    content.append(detailLink(zone, "View zone details"));
-    return { content, energy, alerts };
+    const critical = line(content, criticalAlertsLabel(zone.unresolvedCriticalAlerts));
+    content.append(mapLink(zone.criticalAlertsUrl, "View unresolved critical alerts"),
+        mapLink(zone.detailsUrl, "View zone details"));
+    return { content, energy, critical };
 }
 
 function enterDashboardMap(root) {
@@ -169,7 +174,10 @@ function enterDashboardMap(root) {
     let starting;
     let popup;
     let selectedId;
+    let selectedCritical;
     let positions = "";
+    let manualAt = -Infinity;
+    let refreshing = false;
 
     function fitZones() {
         fitPoints(engine.map, nextZones.map((zone) => zone.point), 10);
@@ -186,15 +194,17 @@ function enterDashboardMap(root) {
         }
         closePopup();
         const { zone, button } = rendered.get(id);
-        const { content, energy, alerts } = popupContent(zone);
+        const { content, energy, critical } = zonePopup(zone);
         const panel = new engine.lib.Popup({ offset: 22, closeOnClick: false, focusAfterOpen: false });
         selectedId = id;
+        selectedCritical = critical;
         button.setAttribute("aria-expanded", "true");
         popup = panel.setLngLat(lngLat(zone.point)).setDOMContent(content).addTo(engine.map);
         panel.on("close", () => {
             button.setAttribute("aria-expanded", "false");
             popup = undefined;
             selectedId = undefined;
+            selectedCritical = undefined;
         });
         panel.getElement().addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
@@ -215,9 +225,17 @@ function enterDashboardMap(root) {
             const value = !result || result.consumptionError ? "Unavailable"
                 : kwh == null ? "No readings yet" : numbers.format(kwh) + " kWh";
             energy.textContent = `${label} consumption: ${value}`;
-            const count = result?.openCriticalAlerts;
-            alerts.textContent = "Open critical alerts: " + (count == null ? "Unavailable" : numbers.format(count));
         });
+    }
+
+    function updatePin(entry) {
+        const { zone, button } = entry;
+        const count = zone.unresolvedCriticalAlerts;
+        const label = count > 0 ? `${zone.point.name} · ${numbers.format(count)} unresolved critical alerts` : zone.point.name;
+        if (count > 0) button.dataset.criticalCount = numbers.format(count);
+        else delete button.dataset.criticalCount;
+        button.title = label;
+        button.setAttribute("aria-label", label);
     }
 
     function renderMarkers() {
@@ -231,7 +249,7 @@ function enterDashboardMap(root) {
             rendered.delete(id);
         }
         for (const zone of nextZones) {
-            const { id, name } = zone.point;
+            const { id } = zone.point;
             let entry = rendered.get(id);
             if (!entry) {
                 const button = document.createElement("button");
@@ -252,8 +270,7 @@ function enterDashboardMap(root) {
                 rendered.set(id, entry);
             }
             entry.zone = zone;
-            entry.button.title = name;
-            entry.button.setAttribute("aria-label", name);
+            updatePin(entry);
             entry.marker.setLngLat(lngLat(zone.point));
         }
         if (previous !== undefined && ids.has(previous)) select(previous, false);
@@ -269,7 +286,7 @@ function enterDashboardMap(root) {
         directory.hidden = !hasZones;
         list.replaceChildren(...nextZones.map((zone) => {
             const item = document.createElement("li");
-            item.append(detailLink(zone, zone.point.name));
+            item.append(mapLink(zone.detailsUrl, zone.point.name));
             return item;
         }));
         if (hasZones && !engine && !starting) {
@@ -290,8 +307,23 @@ function enterDashboardMap(root) {
         positions = nextPosition;
     }
 
+    root.addEventListener("mdms:zone-rollup", ({ detail: { counts, requestedAt } }) => {
+        if (refreshing || requestedAt < manualAt) return;
+        for (const zone of nextZones) {
+            const id = zone.point.id;
+            const count = counts[id];
+            if (count == null || count === zone.unresolvedCriticalAlerts) continue;
+            zone.unresolvedCriticalAlerts = count;
+            const entry = rendered.get(id);
+            if (entry) updatePin(entry);
+            if (selectedId === id && selectedCritical) selectedCritical.textContent = criticalAlertsLabel(count);
+        }
+    });
+
     fit.addEventListener("click", fitZones);
     refresh.addEventListener("click", async () => {
+        manualAt = performance.now();
+        refreshing = true;
         refresh.disabled = true;
         message(zoneMessage, "Refreshing zones…");
         try {
@@ -302,6 +334,7 @@ function enterDashboardMap(root) {
         } catch (error) {
             message(zoneMessage, error.message);
         } finally {
+            refreshing = false;
             refresh.disabled = false;
         }
     });
@@ -370,7 +403,7 @@ export function enterLocationPicker(root) {
     return dispose;
 }
 
-function meterPopup(meter) {
+export function meterPopup(meter) {
     const content = document.createElement("div");
     content.className = "mdms-map__info";
     const title = document.createElement("strong");
@@ -412,8 +445,37 @@ function meterPopup(meter) {
         line(content, alert.message);
         line(content, [alert.severity, alert.status, alert.createdAt].join(" · ")).className = "muted";
     }
-    content.append(detailLink(meter, "View meter details"));
+    content.append(mapLink(meter.criticalAlertsUrl, "View unresolved critical alerts"),
+        mapLink(meter.detailsUrl, "View meter details"));
     return content;
+}
+
+export function unmappedMeterItem(meter) {
+    const item = document.createElement("li");
+    item.append(mapLink(meter.detailsUrl, meter.meterNumber), document.createTextNode(" · " + meter.owner + " · "),
+        mapLink(meter.criticalAlertsUrl, criticalAlertsLabel(meter.unresolvedCriticalAlerts)));
+    return item;
+}
+
+export function meterWithAlerts(meter, alerts) {
+    const { openCritical = 0, acknowledgedCritical = 0, warnings = 0, latestAlert = null } = alerts ?? {};
+    const mapStatus = meter.meterStatus === "Deactivated" ? "Deactivated"
+        : openCritical > 0 || acknowledgedCritical > 0 ? "Critical"
+            : warnings > 0 ? "Warning"
+                : meter.meterStatus === "Pending" ? "Pending"
+                    : meter.meterStatus === "Active" ? "Healthy" : "Unknown";
+    if (meter.openCritical === openCritical && meter.acknowledgedCritical === acknowledgedCritical &&
+        meter.warnings === warnings && meter.mapStatus === mapStatus &&
+        JSON.stringify(meter.latestAlert ?? null) === JSON.stringify(latestAlert)) return meter;
+    return { ...meter, openCritical, acknowledgedCritical, warnings, latestAlert, mapStatus };
+}
+
+export function updateMeterPin(pin, meter, previousStatus) {
+    if (previousStatus && previousStatus !== meter.mapStatus)
+        pin.classList.remove("meter-map--" + previousStatus.toLowerCase());
+    pin.classList.add("mdms-map__pin", "meter-map__pin", "meter-map--" + meter.mapStatus.toLowerCase());
+    pin.title = meter.meterNumber + " · " + meter.mapStatus;
+    pin.setAttribute("aria-label", pin.title);
 }
 
 function enterMeterMap(root) {
@@ -426,11 +488,14 @@ function enterMeterMap(root) {
     const center = cameraCenter(root);
     const fallback = validPoint(center) ? { center: lngLat(center), zoom: 10 } : defaultView;
     let markers = [];
-    let pins = [];
+    const pins = new Map();
+    const unmappedLinks = new Map();
     let engine;
     let popup;
     let selectedId;
     let positions;
+    let manualAt = -Infinity;
+    let refreshing = false;
 
     const visible = () => markers.filter((meter) => !filter.value || meter.mapStatus === filter.value);
     const closePopup = () => popup?.remove();
@@ -455,34 +520,62 @@ function enterMeterMap(root) {
 
     function render() {
         const showing = visible();
-        find("[data-meter-visible]").textContent = numbers.format(showing.length) + " of " + numbers.format(markers.length) + " mapped shown";
+        const visibleText = numbers.format(showing.length) + " of " + numbers.format(markers.length) + " mapped shown";
+        const visibleLabel = find("[data-meter-visible]");
+        if (visibleLabel.textContent !== visibleText) visibleLabel.textContent = visibleText;
         fitButton.textContent = showing.length ? "Fit to meters" : "Reset view";
         const total = markers.length + directory.querySelectorAll("li").length;
         message(find("[data-meter-empty]"), total === 0 ? "No meters are registered in this zone."
             : markers.length === 0 ? "Meter locations will appear after installation coordinates are saved."
                 : showing.length === 0 ? "No mapped meters match the selected status." : "");
         if (!engine) return;
-        closePopup();
-        pins.forEach((pin) => pin.remove());
-        pins = showing.map((meter) => {
-            const pin = document.createElement("button");
-            pin.type = "button";
-            pin.className = "mdms-map__pin meter-map__pin meter-map--" + meter.mapStatus.toLowerCase();
-            pin.title = meter.meterNumber + " · " + meter.mapStatus;
-            pin.setAttribute("aria-label", pin.title);
-            pin.setAttribute("aria-expanded", "false");
-            pin.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg>';
-            pin.addEventListener("click", (event) => { event.stopPropagation(); openPopup(meter, pin); });
-            pin.addEventListener("keydown", (event) => { if (event.key === "Escape") closePopup(); });
-            return new engine.lib.Marker({ element: pin }).setLngLat(lngLat(meter)).addTo(engine.map);
-        });
+        const visibleIds = new Set(showing.map(meter => meter.id));
+        const meterIds = new Set(markers.map(meter => meter.id));
+        if (selectedId !== undefined && !visibleIds.has(selectedId)) closePopup();
+        for (const [id, entry] of pins) {
+            if (meterIds.has(id)) continue;
+            entry.marker.remove();
+            pins.delete(id);
+        }
+        for (const meter of markers) {
+            let entry = pins.get(meter.id);
+            if (!entry) {
+                const pin = document.createElement("button");
+                pin.type = "button";
+                pin.setAttribute("aria-expanded", "false");
+                pin.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg>';
+                updateMeterPin(pin, meter);
+                entry = { pin, meter, marker: new engine.lib.Marker({ element: pin }).setLngLat(lngLat(meter)).addTo(engine.map) };
+                pin.addEventListener("click", (event) => { event.stopPropagation(); openPopup(entry.meter, pin); });
+                pin.addEventListener("keydown", (event) => { if (event.key === "Escape") closePopup(); });
+                pins.set(meter.id, entry);
+            }
+            const hidden = !visibleIds.has(meter.id);
+            if (entry.pin.hidden !== hidden) entry.pin.hidden = hidden;
+            if (entry.meter === meter) continue;
+            if (entry.meter && (entry.meter.latitude !== meter.latitude || entry.meter.longitude !== meter.longitude))
+                entry.marker.setLngLat(lngLat(meter));
+            updateMeterPin(entry.pin, meter, entry.meter?.mapStatus);
+            entry.meter = meter;
+            if (selectedId === meter.id && popup) {
+                const focused = popup.getElement().contains(document.activeElement) ? document.activeElement : null;
+                const content = meterPopup(meter);
+                popup.setLngLat(lngLat(meter)).setDOMContent(content);
+                if (focused?.tagName === "A")
+                    Array.from(content.querySelectorAll("a")).find(link => link.href === focused.href)?.focus();
+            }
+        }
     }
 
-    async function refresh() {
+    async function refresh(snapshot) {
+        if (!snapshot) {
+            manualAt = performance.now();
+            refreshing = true;
+        }
         refreshButton.disabled = true;
         message(loading, positions === undefined ? "Loading meter locations…" : "Refreshing meter locations…");
         try {
-            const data = await getJson(root.dataset.refreshUrl);
+            const data = snapshot ?? await getJson(root.dataset.refreshUrl);
             markers = data.markers.filter(validPoint);
             const total = markers.length + data.unmapped.length;
             find("[data-meter-total]").textContent = numbers.format(total);
@@ -495,9 +588,10 @@ function enterMeterMap(root) {
             find("[data-meter-alert-error]").hidden = data.alertsAvailable;
             directory.hidden = data.unmapped.length === 0;
             directory.querySelector("summary").textContent = numbers.format(data.unmapped.length) + (data.unmapped.length === 1 ? " meter without a location" : " meters without a location");
-            directory.querySelector("ul").replaceChildren(...data.unmapped.map((meter) => {
-                const item = document.createElement("li");
-                item.append(detailLink(meter, meter.meterNumber), document.createTextNode(" · " + meter.owner));
+            unmappedLinks.clear();
+            directory.querySelector("ul").replaceChildren(...data.unmapped.map(meter => {
+                const item = unmappedMeterItem(meter);
+                unmappedLinks.set(meter.id, item.lastElementChild);
                 return item;
             }));
             if (!engine) {
@@ -514,14 +608,29 @@ function enterMeterMap(root) {
         } catch (error) {
             message(loading, "Could not refresh meter locations. " + error.message);
         } finally {
+            refreshing = false;
             refreshButton.disabled = false;
         }
     }
 
-    refreshButton.addEventListener("click", refresh);
+    root.addEventListener("mdms:meter-rollup", ({ detail: { alerts, requestedAt } }) => {
+        if (refreshing || requestedAt < manualAt) return;
+        markers = markers.map(meter => meterWithAlerts(meter, alerts[meter.id]));
+        for (const [id, link] of unmappedLinks) {
+            const group = alerts[id];
+            const label = criticalAlertsLabel(group ? group.openCritical + group.acknowledgedCritical : 0);
+            if (link.textContent !== label) link.textContent = label;
+        }
+        find("[data-meter-alert-error]").hidden = true;
+        render();
+    });
+
+    refreshButton.addEventListener("click", () => refresh());
     fitButton.addEventListener("click", () => fitPoints(engine.map, visible(), 14, fallback));
     filter.addEventListener("change", render);
-    refresh();
+    const snapshot = JSON.parse(find("[data-meter-snapshot]").textContent);
+    if (snapshot) refresh(snapshot);
+    else refreshButton.disabled = false;
 }
 
 document.querySelectorAll("[data-zone-map]").forEach(enterDashboardMap);

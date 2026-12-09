@@ -21,15 +21,11 @@ public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
         var start = IstMidnightUtc(from);
         var end = IstMidnightUtc(to.AddDays(1));
 
-        var rows = await db.MeterReadings
+        // Keep the existing IST day and rounding rules while returning only daily aggregates from SQL.
+        var days = await db.MeterReadings
             .AsNoTracking()
             .Where(r => r.Meter.ZoneId == zoneId && r.ReadAt >= start && r.ReadAt < end)
-            .OrderBy(r => r.ReadAt)
-            .Select(r => new { r.ReadAt, r.RegisterKwh, r.ConsumptionKwh, r.MeterId })
-            .ToListAsync(ct);
-
-        return rows
-            .GroupBy(r => DateOnly.FromDateTime(r.ReadAt.ToOffset(Ist).DateTime))
+            .GroupBy(r => DateOnly.FromDateTime(r.ReadAt.UtcDateTime.AddMinutes(Ist.TotalMinutes)))
             .Select(g => new
             {
                 Date = g.Key,
@@ -37,6 +33,9 @@ public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
                 Meters = g.Select(r => r.MeterId).Distinct().Count(),
             })
             .OrderBy(d => d.Date)
+            .ToListAsync(ct);
+
+        return days
             .Select(d => new ZoneDailyConsumptionDto
             {
                 Date = d.Date,

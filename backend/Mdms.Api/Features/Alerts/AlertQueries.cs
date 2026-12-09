@@ -21,7 +21,7 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         ["zoneName"] = a => a.ZoneName,
         ["createdAt"] = a => a.CreatedAt
     };
-    public IQueryable<AlertDto> Project()
+    internal IQueryable<Alert> InScope()
     {
         IQueryable<Alert> alerts = db.Alerts.AsNoTracking();
 
@@ -36,7 +36,20 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             alerts = alerts.Where(a => a.Meter.OwnerId == userId);
         }
 
-                return alerts.Select(a => new AlertDto
+        return alerts;
+    }
+
+    internal IQueryable<Alert> Unresolved() =>
+        InScope().Where(a => a.Status == AlertStatus.Open || a.Status == AlertStatus.Acknowledged);
+
+    internal IQueryable<Alert> UnresolvedCritical() => Unresolved().Where(a => a.Severity == AlertSeverity.Critical);
+
+    public IQueryable<AlertDto> Project() => Project(InScope());
+
+    internal IQueryable<AlertDto> Project(IQueryable<Alert> source)
+    {
+        bool isAdministrator = user.IsInRole(Roles.Enterprise) || user.IsInRole(Roles.ZoneAdmin);
+        return source.Select(a => new AlertDto
         {
             Id = a.AlertId,
             MeterId = a.MeterId,
@@ -47,6 +60,9 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             Message = a.Message,
             CreatedAt = a.CreatedAt,
             ResolvedAt = a.ResolvedAt,
+            StatusChangedBy = isAdministrator ? a.StatusChangedBy : null,
+            StatusChangedAt = isAdministrator ? a.StatusChangedAt : null,
+            StatusChangeNote = isAdministrator ? a.StatusChangeNote : null,
             ZoneId = a.Meter.ZoneId,
             ZoneName = a.Meter.Zone.Name
         });
@@ -54,7 +70,7 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
 
     public async Task<PagedResult<AlertDto>> ListAsync(AlertListQuery q, CancellationToken ct)
     {
-        var query = Project();
+        var query = Project(q.Unresolved == true ? Unresolved() : InScope());
 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
@@ -65,9 +81,9 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         {
             query = query.Where(a => a.ZoneId == q.ZoneId);
         }
-        if(q.Unresolved == true)
+        if (q.MeterId is { } meterId)
         {
-            query = query.Where(a => a.Status != AlertStatus.Resolved);
+            query = query.Where(a => a.MeterId == meterId);
         }
         if(q.Severity is not null)
         {
@@ -76,6 +92,11 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
         if(q.Status is not null)
         {
             query = query.Where(a => a.Status == q.Status);
+        }
+        if (!string.IsNullOrWhiteSpace(q.Type))
+        {
+            string type = q.Type.Trim();
+            query = query.Where(a => a.Type == type);
         }
         
         int total = await query.CountAsync(ct);

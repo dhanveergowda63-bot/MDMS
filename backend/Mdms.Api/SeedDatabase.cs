@@ -19,7 +19,8 @@ internal static class SeedDatabase
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
         var hash = hasher.Hash(password);
-        bool seeded = await DbJsonSeeder.SeedAsync(db, path, new SeedPassword(hash.Hash, hash.Salt, hash.Iterations));
+        var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        bool seeded = await DbJsonSeeder.SeedAsync(db, path, new SeedPassword(hash.Hash, hash.Salt, hash.Iterations), clock);
         app.Logger.LogInformation(seeded ? "Seed done." : "Database already has data; seed skipped.");
     }
 }

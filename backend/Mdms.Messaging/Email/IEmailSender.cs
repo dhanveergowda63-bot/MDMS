@@ -35,4 +35,13 @@ public interface IEmailSender
         string title,
         string message,
         CancellationToken cancellationToken = default);
+
+    Task SendNotificationAsync(
+        string toEmail,
+        string toName,
+        string title,
+        string message,
+        string destinationPath,
+        CancellationToken cancellationToken) =>
+        SendNotificationAsync(toEmail, toName, title, message, cancellationToken);
 }

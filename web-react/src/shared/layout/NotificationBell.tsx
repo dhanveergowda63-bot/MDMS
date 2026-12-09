@@ -118,6 +118,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
                   <div className="bell__text">
                     <span className="bell__title">{translateServerText(n.title)}</span>
                     <span className="bell__message">{translateServerText(n.message)}</span>
+                    {n.link && <Link to={n.link} onClick={() => setOpen(false)}>{t("View alert details")}</Link>}
                     <span className="bell__time">{formatDateTime(n.createdAt)}</span>
                   </div>
                   {!n.read && (

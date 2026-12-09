@@ -3,6 +3,8 @@
     ViewData["Title"] = "Enterprise dashboard";
 }
 <partial name="_PageHeader" model='("Enterprise dashboard", "Overview of all zones")' />
+<partial name="_DashboardSync" model='new DashboardSyncViewModel(Url.Action("Enterprise", "DashboardRefresh")!,
+    "enterprise", Model.RecentCriticalError is null ? DateTimeOffset.UtcNow : null)' />
 
 <partial name="_StatCards" model="Model.Cards" />
 <partial name="_StatCards" model="Model.BillingCards" />
@@ -13,29 +15,22 @@
 
     <section class="card">
         <div class="card__head">
-            <h2 class="card__title">Recent critical alerts</h2>
-            <a class="link" href="/enterprise/alerts?severity=Critical">View all</a>
+            <h2 class="card__title">Recent unresolved critical alerts</h2>
+            <a class="link" href="@AlertLinks.EnterpriseCritical()">View all</a>
         </div>
-        @if (Model.RecentCriticalError is { } alertError)
-        {
-            <p class="muted" role="status">@alertError</p>
-        }
-        else if (Model.RecentCritical.Count == 0)
-        {
+        <p class="muted" role="status" data-recent-critical-error hidden="@(Model.RecentCriticalError is null)">@Model.RecentCriticalError</p>
+        <div data-recent-critical-empty hidden="@(Model.RecentCriticalError is not null || Model.RecentCritical.Count > 0)">
             <partial name="_EmptyState" model='new EmptyStateViewModel("No critical alerts", "Nothing needs attention right now.", "bell")' />
-        }
-        else
-        {
-            <ul class="list">
+        </div>
+        <ul class="list" data-recent-critical hidden="@(Model.RecentCritical.Count == 0)">
                 @foreach (var a in Model.RecentCritical)
                 {
-                    <li class="list__item list__item--stack">
-                        <span><partial name="_StatusBadge" model="a.Severity" /> <strong>@a.Type</strong></span>
-                        <span class="muted">@a.MeterNumber · @a.ZoneName · @Format.DateTime(a.CreatedAt)</span>
+                    <li class="list__item list__item--stack" data-alert-id="@a.Id">
+                        <span><partial name="_StatusBadge" model="a.Severity" /> <strong data-alert-type>@a.Type</strong></span>
+                        <span class="muted" data-alert-detail>@a.MeterNumber · @a.ZoneName · @Format.DateTime(a.CreatedAt)</span>
                     </li>
                 }
             </ul>
-        }
     </section>
 </div>
 
@@ -46,7 +41,7 @@
     </div>
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th scope="col">Zone</th><th scope="col">Admin</th><th scope="col" class="num">Meters</th><th scope="col" class="num">Users</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Zone</th><th scope="col">Admin</th><th scope="col" class="num">Meters</th><th scope="col" class="num">Users</th><th scope="col" class="num">Unresolved critical alerts</th><th scope="col">Status</th></tr></thead>
             <tbody>
                 @foreach (var z in Model.Zones)
                 {
@@ -55,6 +50,12 @@
                         <td>@(z.AdminName ?? Format.Empty)</td>
                         <td class="num">@z.TotalMeters</td>
                         <td class="num">@z.TotalUsers</td>
+                        <td class="num" data-zone-critical="@z.Id" data-zone-name="@z.Name">
+                            @{ int? count = Model.UnresolvedCriticalByZone?.TryGetValue(z.Id, out int value) == true ? value : null; }
+                            <a class="link" href="@AlertLinks.EnterpriseCritical(z.Id)" hidden="@(count is null)"
+                               aria-label="View @count unresolved critical alerts for @z.Name">@Format.Number(count)</a>
+                            <span class="muted" hidden="@(count is not null)">Unavailable</span>
+                        </td>
                         <td><partial name="_StatusBadge" model="z.Status" /></td>
                     </tr>
                 }

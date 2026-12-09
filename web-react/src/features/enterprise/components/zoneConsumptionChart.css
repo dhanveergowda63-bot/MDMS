@@ -1,0 +1,45 @@
+.enterprise-dashboard__charts > .chart-card {
+  align-self: start;
+}
+
+.zone-consumption-chart {
+  container-type: inline-size;
+  max-height: 336px;
+  overflow-y: auto;
+}
+
+.zone-consumption-chart__grid {
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr) fit-content(34%);
+  grid-auto-rows: minmax(28px, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.zone-consumption-chart__labels,
+.zone-consumption-chart__row {
+  display: contents;
+}
+
+.zone-consumption-chart__row dt {
+  grid-column: 1;
+  padding-block: 4px;
+  font-weight: 500;
+}
+
+.zone-consumption-chart__row dd {
+  grid-column: 3;
+  margin: 0;
+  padding-block: 4px;
+  text-align: end;
+}
+
+.zone-consumption-chart__plot {
+  grid-column: 2;
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}

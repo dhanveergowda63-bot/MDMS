@@ -1,4 +1,4 @@
-@model (decimal? Latitude, decimal? Longitude)
+@model (decimal? Latitude, decimal? Longitude, Mdms.Web.ViewModels.Zone.MeterMapViewModel? Snapshot, string? Error)
 @using System.Globalization
 @inject IConfiguration Configuration
 @{
@@ -35,7 +35,7 @@
             <span class="muted" data-meter-visible role="status"></span>
         </div>
     </div>
-    <p class="mdms-map__message" data-meter-message role="status" hidden></p>
+    <p class="mdms-map__message" data-meter-message role="status" hidden="@(Model.Error is null)">@Model.Error</p>
     <p class="mdms-map__message" data-meter-alert-error role="status" hidden>Alert information unavailable. Use Refresh map to try again.</p>
     <p class="mdms-map__message muted" data-meter-empty role="status" hidden></p>
     <div class="mdms-map" data-map-canvas role="region" aria-label="Zone meter map" hidden></div>
@@ -46,10 +46,19 @@
             <li><span class="meter-map--@status.ToLowerInvariant()" aria-hidden="true"></span>@status</li>
         }
     </ul>
-    <details class="mdms-map__directory" data-map-directory hidden>
+    <details class="mdms-map__directory" data-map-directory hidden="@(Model.Snapshot?.Unmapped.Count is not > 0)">
         <summary>Unmapped meters</summary>
-        <p class="muted">Choose a meter to edit its installation location.</p>
-        <ul></ul>
+        <p class="muted">Choose a meter to edit its installation location or view its critical alerts.</p>
+        <ul>
+            @foreach (var meter in Model.Snapshot?.Unmapped ?? [])
+            {
+                <li>
+                    <a class="link" href="@meter.DetailsUrl">@meter.MeterNumber</a> · @meter.Owner ·
+                    <a class="link" href="@meter.CriticalAlertsUrl">Unresolved critical alerts: @(meter.UnresolvedCriticalAlerts is { } count ? Format.Number(count) : "Unavailable")</a>
+                </li>
+            }
+        </ul>
     </details>
+    <script type="application/json" data-meter-snapshot>@Json.Serialize(Model.Snapshot)</script>
     <noscript><p>Enable JavaScript to view locations, or open <a href="/zone/meters">Meter Management</a>.</p></noscript>
 </section>

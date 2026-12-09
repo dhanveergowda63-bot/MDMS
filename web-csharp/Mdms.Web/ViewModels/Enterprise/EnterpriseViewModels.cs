@@ -16,7 +16,8 @@ public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<AlertDto> RecentCritical,
     IReadOnlyList<ZoneDto> Zones,
     ZoneMapViewModel ZoneMap,
-    string? RecentCriticalError);
+    string? RecentCriticalError,
+    IReadOnlyDictionary<int, int>? UnresolvedCriticalByZone);
 
 public sealed record ZonesViewModel(PagedResult<ZoneDto> Zones, string? Search, string? Status, string? Sort);
 
@@ -46,7 +47,7 @@ public sealed record EnterpriseReportsViewModel(
 
 public sealed record EnterpriseAlertsViewModel(
     PagedResult<AlertDto> Alerts, IReadOnlyList<SelectOption> Zones,
-    string? Search, int? ZoneId, string? Severity, string? Status, string? Sort);
+    string? Search, int? ZoneId, string? Severity, string? Status, string? Sort, string? Type, bool AlertsUnavailable);
 
 /// <summary>One billing month: "2026-11", its label, the month options and the summary cards.</summary>
 public sealed record EnterpriseBillingViewModel(

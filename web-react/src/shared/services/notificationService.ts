@@ -11,6 +11,7 @@ export interface BellNotification {
   type: string;
   title: string;
   message: string;
+  link?: string | null;
   createdAt: string;
   read: boolean;
 }

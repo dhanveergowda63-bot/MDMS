@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Bills;
 using Mdms.Contracts.Meters;
@@ -26,6 +27,7 @@ public sealed class EndUserController(
     MetersApiClient meters,
     BillsApiClient bills,
     NotificationsApiClient notifications,
+    AlertsApiClient alerts,
     TimeProvider clock,
     ConsumptionCharts consumption,
     AuditLogsApiClient auditLogs) : Controller
@@ -119,8 +121,10 @@ public sealed class EndUserController(
     /// daily readings of one bill month (?bill=), taken from that month's bill rows.
     /// </summary>
     [HttpGet("meter-data")]
-    public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null, CancellationToken ct = default)
+    public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null,
+        CancellationToken ct = default, DateOnly? date = null)
     {
+        if (date is { Year: < 2 or > 9998 }) return BadRequest();
         int me = User.Id();
         var monthsTask = bills.ListAsync(new BillListQuery { CustomerId = me, Sort = "-month", PageSize = 12 }, ct);
         var metersTask = meters.ListAsync(new MeterListQuery { OwnerId = me, PageSize = 20 }, ct);
@@ -129,15 +133,23 @@ public sealed class EndUserController(
         var myMeters = metersTask.Result.Items;
 
         // Only the customer's own meters can be chosen (the API checks this again).
-        MeterDto? chartMeter = myMeters.FirstOrDefault(m => m.Id == meter) ?? myMeters.FirstOrDefault();
-        TimeChartViewModel? usage = null;
-        if (chartMeter is not null)
+        MeterDto? chartMeter = myMeters.FirstOrDefault(m => m.Id == meter);
+        if (chartMeter is null && meter is > 0)
         {
-            var period = ConsumptionPeriod.Create(range, ConsumptionCharts.AnchorDay(chartMeter.LastReadingAt));
-            decimal[] values = await consumption.MeterAsync(chartMeter.Id, period, ct);
-            usage = new TimeChartViewModel("Consumption", $"Meter {chartMeter.MeterNumber}", period, "bar",
-                [new ChartSeries(chartMeter.MeterNumber, values)]);
+            // An alert can link to a meter beyond the first page of the selector.
+            try
+            {
+                var requested = await meters.GetAsync(meter.Value, ct);
+                if (requested.OwnerId == me)
+                {
+                    chartMeter = requested;
+                    myMeters = [requested, .. myMeters];
+                }
+            }
+            catch (ApiNotFoundException) { /* Keep the default selection for inaccessible meters. */ }
         }
+        chartMeter ??= myMeters.FirstOrDefault();
+        var usage = chartMeter is null ? null : await consumption.MeterAsync(chartMeter, range, date, ct);
 
         int? selectedId = bill is int wanted && months.Any(m => m.Id == wanted) ? wanted : months.FirstOrDefault()?.Id;
         if (selectedId is null)
@@ -160,14 +172,22 @@ public sealed class EndUserController(
     }
 
     [HttpGet("alerts")]
-    public async Task<IActionResult> Alerts(int page = 1, string? show = null, CancellationToken ct = default)
+    public async Task<IActionResult> Alerts(int page = 1, string? show = null, int alertPage = 1, CancellationToken ct = default)
     {
         int me = User.Id();
         bool unreadOnly = show == "unread";
         var listTask = notifications.ListAsync(
             new NotificationListQuery { UserId = me, Unread = unreadOnly ? true : null, Page = Math.Max(1, page), PageSize = PageSize }, ct);
         var unreadTask = notifications.UnreadCountAsync(me, ct);
-        await Task.WhenAll(listTask, unreadTask);
-        return View(new AlertsViewModel(listTask.Result, unreadOnly, unreadTask.Result));
+        var meterAlertsTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(
+            new AlertListQuery { Page = Math.Clamp(alertPage, 1, 10_000), PageSize = PageSize }, ct));
+        await Task.WhenAll(listTask, unreadTask, meterAlertsTask);
+        var meterAlerts = meterAlertsTask.Result.Data;
+        if (meterAlerts is not null)
+        {
+            int lastPage = new PagerViewModel(meterAlerts.Page, meterAlerts.PageSize, meterAlerts.TotalCount).TotalPages;
+            if (alertPage > lastPage) return LocalRedirect(UrlState.With(Request, ("alertPage", lastPage.ToString())));
+        }
+        return View(new AlertsViewModel(listTask.Result, unreadOnly, unreadTask.Result, meterAlerts));
     }
 }

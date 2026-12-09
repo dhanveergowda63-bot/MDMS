@@ -26,6 +26,6 @@ internal static class GenerateBillsCli
         }
 
         app.Logger.LogInformation("Bills for {Month:yyyy-MM}: {Created} created, {Skipped} skipped", month, result.Value!.Created, result.Value.Skipped);
-        return 0;        
+        return 0;
     }
 }

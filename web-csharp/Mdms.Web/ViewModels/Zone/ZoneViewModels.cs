@@ -14,7 +14,9 @@ public sealed record ZoneDashboardViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
     TrendChartViewModel Consumption,
     bool Monthly,
-    string? ConsumptionError);
+    string? ConsumptionError,
+    MeterMapViewModel? MeterMap,
+    string? MeterMapError);
 
 public sealed record ZoneMetersViewModel(
     string ZoneName, PagedResult<MeterDto> Meters, string? Search, string? Status, string? Tariff, string? Sort);
@@ -49,7 +51,8 @@ public sealed record ZoneConsumptionReportViewModel(
 }
 
 public sealed record ZoneAlertsViewModel(
-    string ZoneName, PagedResult<AlertDto> Alerts, string? Search, string? Severity, string? Status, string? Sort);
+    string ZoneName, PagedResult<AlertDto> Alerts, string? Search, string? Severity, string? Status, string? Sort,
+    string? Type, bool AlertsUnavailable, int? MeterId);
 
 /// <summary>The Settings form. Rules match the React app's zone settings validation.</summary>
 public sealed class ZoneSettingsForm : IValidatableObject

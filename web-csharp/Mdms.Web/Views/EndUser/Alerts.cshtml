@@ -6,9 +6,29 @@
 <partial name="_PageHeader" model='("Alerts & Notifications", "Bills, payments, usage and maintenance updates.")' />
 
 <section class="card">
+    <h2 class="card__title">Meter alerts</h2>
+    @if (Model.MeterAlerts is not { } meterAlerts)
+    {
+        <p class="form-error" role="status">Meter alerts could not be loaded. <a class="link" href="@UrlState.With(Context.Request)">Try again</a>.</p>
+    }
+    else if (meterAlerts.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No meter alerts", "There are no alerts on this page.", "bell")' />
+    }
+    else
+    {
+        <partial name="_AlertTable" model='new AlertTableViewModel(meterAlerts.Items, false, Workspace: "user")' />
+    }
+    @if (Model.MeterAlerts is { } page)
+    {
+        <partial name="_Pager" model='new PagerViewModel(page.Page, page.PageSize, page.TotalCount) { PageKey = "alertPage" }' />
+    }
+</section>
+
+<section class="card">
     <nav class="tabs" aria-label="Show notifications">
-        <a class="tabs__tab @(Model.UnreadOnly ? "" : "tabs__tab--active")" href="/user/alerts" aria-current="@(Model.UnreadOnly ? null : "page")">All</a>
-        <a class="tabs__tab @(Model.UnreadOnly ? "tabs__tab--active" : "")" href="/user/alerts?show=unread" aria-current="@(Model.UnreadOnly ? "page" : null)">
+        <a class="tabs__tab @(Model.UnreadOnly ? "" : "tabs__tab--active")" href="@UrlState.With(Context.Request, ("show", null), ("page", null))" aria-current="@(Model.UnreadOnly ? null : "page")">All</a>
+        <a class="tabs__tab @(Model.UnreadOnly ? "tabs__tab--active" : "")" href="@UrlState.With(Context.Request, ("show", "unread"), ("page", null))" aria-current="@(Model.UnreadOnly ? "page" : null)">
             Unread @(Model.UnreadCount > 0 ? $"({Model.UnreadCount})" : "")
         </a>
     </nav>
@@ -29,6 +49,10 @@
                     <div class="notification__body">
                         <p class="notification__title">@n.Title @if (!n.Read) { <span class="sr-only">(unread)</span> }</p>
                         <p class="notification__message">@n.Message</p>
+                        @if (n.Link is { } link)
+                        {
+                            <a href="@link">View alert details</a>
+                        }
                         <p class="notification__meta">@n.Type · @Format.DateTime(n.CreatedAt)</p>
                     </div>
                     @if (!n.Read) { <span class="notification__dot" aria-hidden="true"></span> }

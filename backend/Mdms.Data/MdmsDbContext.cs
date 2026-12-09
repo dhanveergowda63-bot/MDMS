@@ -14,6 +14,7 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
     public DbSet<Meter> Meters => Set<Meter>();
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
     public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<AutomaticAlertOccurrence> AutomaticAlertOccurrences => Set<AutomaticAlertOccurrence>();
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Message> Messages => Set<Message>();
@@ -45,6 +46,16 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
         // Refresh tokens have no meaning without their user.
         modelBuilder.Entity<RefreshToken>()
             .HasOne(t => t.User).WithMany(u => u.RefreshTokens)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Keep alert history when the administrator who changed its status is deleted.
+        modelBuilder.Entity<Alert>()
+            .HasOne<User>().WithMany().HasForeignKey(a => a.StatusChangedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Occurrences must outlive alert and audit cleanup, but need not outlive their meter.
+        modelBuilder.Entity<AutomaticAlertOccurrence>()
+            .HasOne<Meter>().WithMany().HasForeignKey(occurrence => occurrence.MeterId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

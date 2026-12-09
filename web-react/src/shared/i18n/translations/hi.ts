@@ -984,4 +984,7 @@ export const hi: Record<string, string> = {
   "Pay {amount} · bank approves": "{amount} का भुगतान करें · बैंक स्वीकार करता है",
   "Bank declines": "बैंक अस्वीकार करता है",
   "Demo build: choose how the mock bank answers.": "डेमो बिल्ड: चुनें कि नकली बैंक क्या जवाब देगा।",
+  "View alert details": "अलर्ट विवरण देखें",
+  "Zones will appear here as they are added.": "ज़ोन जोड़े जाने पर यहाँ दिखाई देंगे।",
+  "<0.1 kWh": "<0.1 kWh",
 };

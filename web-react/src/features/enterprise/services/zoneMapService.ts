@@ -29,19 +29,34 @@ export async function getOpenCriticalCounts(signal: AbortSignal): Promise<Map<st
   return counts;
 }
 
+export interface DashboardZoneConsumption {
+  zoneId: string;
+  zone: string;
+  kwh: number | null;
+}
+
 export async function getDashboardConsumption(zones: Zone[], chartDays: number, signal: AbortSignal) {
-  const latest = zones.some((zone) => zone.totalMeters > 0) ? await findLatestReadingDay(signal) : null;
-  const month = latest?.slice(0, 7);
   const monthly = new Map<string, number | null>();
   const unavailable = new Map<string, unknown>();
-  const chart: { zone: string; kwh: number }[] = [];
-  if (!latest) {
-    return {
-      month, monthly, unavailable,
-      chart: zones.map(({ name }) => ({ zone: name, kwh: 0 })).sort((a, b) => a.zone.localeCompare(b.zone)),
-    };
-  }
+  const averages = new Map<string, number>();
+  const summarize = (month?: string) => ({
+    month, monthly, unavailable,
+    chart: zones.map(({ id, name }): DashboardZoneConsumption => ({ zoneId: id, zone: name, kwh: averages.get(id) ?? null }))
+      .sort((a, b) => a.zone.localeCompare(b.zone)),
+  });
 
+  const meteredZones = zones.filter((zone) => zone.totalMeters > 0);
+  let latest: string | null;
+  try {
+    latest = meteredZones.length ? await findLatestReadingDay(signal) : null;
+  } catch (error) {
+    signal.throwIfAborted();
+    for (const zone of meteredZones) unavailable.set(zone.id, error);
+    return summarize();
+  }
+  if (!latest) return summarize();
+
+  const month = latest.slice(0, 7);
   const monthStart = `${month}-01`;
   const chartStart = shiftDate(latest, 1 - chartDays);
   const from = monthStart < chartStart ? monthStart : chartStart;
@@ -53,15 +68,17 @@ export async function getDashboardConsumption(zones: Zone[], chartDays: number, 
         const readings = zone.totalMeters > 0 ? await getZoneDaily(zone.id, from, latest, signal) : [];
         const monthRows = readings.filter((row) => row.date >= monthStart);
         monthly.set(zone.id, monthRows.length ? monthRows.reduce((sum, row) => sum + row.totalKwh, 0) : null);
-        const total = readings.filter((row) => row.date >= chartStart).reduce((sum, row) => sum + row.totalKwh, 0);
-        chart.push({ zone: zone.name, kwh: Math.round(total / chartDays * 10) / 10 });
+        const chartRows = readings.filter((row) => row.date >= chartStart);
+        if (chartRows.length) {
+          averages.set(zone.id, chartRows.reduce((sum, row) => sum + row.totalKwh, 0) / chartDays);
+        }
       } catch (error) {
         signal.throwIfAborted();
         unavailable.set(zone.id, error);
       }
     }));
   }
-  return { month, monthly, unavailable, chart: chart.sort((a, b) => a.zone.localeCompare(b.zone)) };
+  return summarize(month);
 }
 
 export type DashboardConsumption = Awaited<ReturnType<typeof getDashboardConsumption>>;

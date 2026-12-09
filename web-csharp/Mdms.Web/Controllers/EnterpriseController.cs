@@ -47,25 +47,29 @@ public sealed class EnterpriseController(
     {
         var zonesTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
         var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
-        var activeMetersTask = ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
         var customersTask = ApiSnapshot.ReadAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
         var billingTask = ApiSnapshot.ReadAsync(() => LatestBillSummaryAsync(ct));
-        await Task.WhenAll(zonesTask, summaryTask, activeMetersTask, customersTask, billingTask);
+        await Task.WhenAll(zonesTask, summaryTask, customersTask, billingTask);
 
         var (zoneRows, zoneError) = zonesTask.Result;
         var allZones = zoneRows ?? [];
         var (summary, summaryError) = summaryTask.Result;
-        var (activeMeters, activeMeterError) = activeMetersTask.Result;
+        var (activeMeters, activeMeterError) = summary?.ActiveMeters is { } active
+            ? (active, null)
+            : await ApiSnapshot.ReadAsync(() => meters.CountAsync(status: "Active", ct: ct));
         var (customerCount, customerError) = customersTask.Result;
         int? criticalCount = summary?.CriticalAlerts;
         var cards = new List<StatCardViewModel>
         {
             new("Total zones", summary is null ? CountLabel(allZones.Count, zoneError) : Format.Number(summary.TotalZones),
-                zoneError ?? $"{allZones.Count(z => z.Status == "Active")} active", "primary", "map"),
-            new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active", "neutral", "gauge"),
+                zoneError ?? $"{Format.Number(summary?.ActiveZones ?? allZones.Count(z => z.Status == "Active"))} active",
+                "primary", "map") { RefreshKey = "zones" },
+            new("Total meters", Format.Number(summary?.TotalMeters), activeMeterError ?? $"{Format.Number(activeMeters)} active",
+                "neutral", "gauge") { RefreshKey = "meters" },
             new("Total customers", CountLabel(customerCount, customerError), customerError ?? "Across all zones", "neutral", "users"),
-            new("Critical alerts", Format.Number(criticalCount), summaryError ?? "Open or acknowledged",
-                criticalCount > 0 ? "danger" : "neutral", "alert"),
+            new("Unresolved critical alerts", Format.Number(criticalCount), summaryError ?? (summary?.UnresolvedAlerts is { } unresolved
+                ? $"{Format.Number(unresolved)} unresolved across all severities" : "Open or acknowledged"),
+                criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical(), RefreshKey = "critical" },
         };
         var (bill, billError) = billingTask.Result;
         var billingCards = new List<StatCardViewModel>
@@ -78,17 +82,24 @@ public sealed class EnterpriseController(
                 bill is { Overdue: > 0 } ? "danger" : bill is { Outstanding: > 0 } ? "warning" : "neutral", "clock"),
         };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
-            summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError);
+            summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError)
+        {
+            LiveKey = "enterprise"
+        };
+        var criticalByZone = summary?.UnresolvedCriticalByZone;
         return View(new EnterpriseDashboardViewModel(cards, billingCards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
-            ZoneMapViewModel.FromZones(allZones, zoneError), summaryError));
+            ZoneMapViewModel.FromZones(allZones, criticalByZone, zoneError), summaryError, criticalByZone));
     }
 
     [HttpGet("dashboard/map-zones")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> MapZones(CancellationToken ct)
     {
-        var (rows, error) = await ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
-        return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? []).Markers)
+        var zoneTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
+        var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct, includeConsumption: false));
+        await Task.WhenAll(zoneTask, summaryTask);
+        var (rows, error) = await zoneTask;
+        return error is null ? Json(ZoneMapViewModel.FromZones(rows ?? [], (await summaryTask).Data?.UnresolvedCriticalByZone).Markers)
             : Problem(detail: error, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
@@ -97,15 +108,8 @@ public sealed class EnterpriseController(
     public async Task<IActionResult> MapStatistics(int zoneId, CancellationToken ct)
     {
         if (zoneId < 1) return BadRequest();
-        var consumptionTask = ApiSnapshot.ReadAsync(() => MapConsumptionAsync(zoneId, ct));
-        var alertsTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
-        {
-            ZoneId = zoneId, Severity = "Critical", Status = "Open", PageSize = 1
-        }, ct));
-        await Task.WhenAll(consumptionTask, alertsTask);
-        var (consumption, consumptionError) = consumptionTask.Result;
-        var (openAlerts, alertsError) = alertsTask.Result;
-        return Json(new ZoneMapStatisticsViewModel(consumption, consumptionError, openAlerts?.TotalCount, alertsError));
+        var (consumption, consumptionError) = await ApiSnapshot.ReadAsync(() => MapConsumptionAsync(zoneId, ct));
+        return Json(new ZoneMapStatisticsViewModel(consumption, consumptionError));
     }
 
     private async Task<ZoneMapConsumptionViewModel> MapConsumptionAsync(int zoneId, CancellationToken ct)
@@ -268,21 +272,32 @@ public sealed class EnterpriseController(
 
     [HttpGet("alerts")]
     public async Task<IActionResult> Alerts(int page = 1, string? search = null, int? zoneId = null, string? severity = null,
-        string? status = null, string? sort = null, CancellationToken ct = default)
+        string? status = null, string? sort = null, string? type = null, CancellationToken ct = default)
     {
         severity = UrlState.Allowed(severity, FilterOptions.Values(FilterOptions.Severity));
         status = UrlState.Allowed(status, FilterOptions.Values(FilterOptions.AlertStatus));
+        type = UrlState.Allowed(type, FilterOptions.Values(FilterOptions.AlertType));
         sort = UrlState.Allowed(sort, "createdAt", "-createdAt") ?? "-createdAt";
         search = Trim(search);
+        page = Math.Clamp(page, 1, 10_000);
 
         var zonesTask = ZoneOptionsAsync(ct);
-        var listTask = alerts.ListAsync(new AlertListQuery
+        bool unresolved = status == AlertLinks.Unresolved;
+        var listTask = ApiSnapshot.ReadAsync(() => alerts.ListAsync(new AlertListQuery
         {
-            ZoneId = zoneId, Severity = severity, Status = status, Search = search, Sort = sort,
-            Page = Math.Max(1, page), PageSize = PageSize,
-        }, ct);
+            ZoneId = zoneId, Severity = severity, Status = unresolved ? null : status, Unresolved = unresolved ? true : null,
+            Type = type, Search = search, Sort = sort,
+            Page = page, PageSize = PageSize,
+        }, ct));
         await Task.WhenAll(zonesTask, listTask);
-        return View(new EnterpriseAlertsViewModel(listTask.Result, zonesTask.Result, search, zoneId, severity, status, sort));
+        var (list, error) = listTask.Result;
+        if (list is not null)
+        {
+            int lastPage = new PagerViewModel(page, PageSize, list.TotalCount).TotalPages;
+            if (page > lastPage) return LocalRedirect(UrlState.With(Request, ("page", lastPage.ToString())));
+        }
+        return View(new EnterpriseAlertsViewModel(list ?? new([], page, PageSize, 0),
+            zonesTask.Result, search, zoneId, severity, status, sort, type, error is not null));
     }
 
     [HttpGet("audit-logs")]

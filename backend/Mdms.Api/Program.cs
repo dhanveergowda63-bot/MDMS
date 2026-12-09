@@ -39,12 +39,29 @@ builder.Services.AddOptions<TariffOptions>()
     .Validate(t => t.IsValid(), "Tariff: check Slabs (ascending limits, last one without a limit), TaxRate and DueDay.")
     .ValidateOnStart();
 builder.Services.AddScoped<AlertQueries>();
+builder.Services.AddScoped<AlertCommands>();
+builder.Services.AddOptions<HighConsumptionOptions>()
+    .BindConfiguration(HighConsumptionOptions.SectionName)
+    .ValidateDataAnnotations()
+    .Validate(settings => settings.LowConsumptionBoundaryGapSeconds <= settings.LowConsumptionMaxGapSeconds,
+        "Set the low-consumption boundary gap at or below the maximum gap.")
+    .Validate(settings => settings.ReadingIntervalToleranceSeconds < settings.MinimumReadingIntervalSeconds,
+        "Set the reading interval tolerance below the minimum reading interval.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<HighConsumptionWorkQueue>();
+builder.Services.AddScoped<AutomaticAlertWriter>();
+builder.Services.AddScoped<HighConsumptionEvaluator>();
+builder.Services.AddScoped<AbnormalReadingEvaluator>();
+builder.Services.AddScoped<ScheduledAlertEvaluator>();
+builder.Services.AddHostedService<HighConsumptionWorker>();
 builder.Services.AddScoped<NotificationQueries>();
 builder.Services.AddScoped<AuditLogQueries>();
 builder.Services.AddScoped<SettingsQueries>();
 builder.Services.AddScoped<SettingsCommands>();
 builder.Services.AddScoped<UserCommands>();
 builder.Services.AddScoped<ReadingQueries>();
+builder.Services.AddScoped<ReadingCommands>();
+builder.Services.AddScoped<SimulatorMeterQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 builder.Services.AddScoped<AuditWriter>();
@@ -56,6 +73,7 @@ builder.Services.AddScoped<UserManagementCommands>();
 builder.Services.AddScoped<ProfileCommands>();
 builder.Services.AddScoped<NotificationCommands>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddSingleton<AutomaticAlertNotifications>();
 builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection(PaymentGatewayOptions.SectionName));
 builder.Services.AddSingleton<IPaymentGateway, MockPaymentGateway>();
 builder.Services.AddScoped<PaymentCommands>();

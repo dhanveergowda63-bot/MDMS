@@ -11,10 +11,10 @@ using Microsoft.Extensions.Options;
 namespace Mdms.Api.Features.Bills;
 
 public sealed class BillGenerator (
-    MdmsDbContext db, 
-    IOptions<TariffOptions> tariffOptions, 
-    AuditWriter audit, 
-    NotificationService notifications, 
+    MdmsDbContext db,
+    IOptions<TariffOptions> tariffOptions,
+    AuditWriter audit,
+    NotificationService notifications,
     TimeProvider clock)
 {
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);

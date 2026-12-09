@@ -63,6 +63,19 @@ namespace Mdms.Data.Migrations
                         .HasDefaultValue("Open")
                         .HasColumnName("status");
 
+                    b.Property<string>("StatusChangeNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("status_change_note");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<int?>("StatusChangedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_changed_by");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text")
@@ -73,6 +86,14 @@ namespace Mdms.Data.Migrations
 
                     b.HasIndex("MeterId")
                         .HasDatabaseName("ix_alerts_meter_id");
+
+                    b.HasIndex("StatusChangedBy")
+                        .HasDatabaseName("ix_alerts_status_changed_by");
+
+                    b.HasIndex("MeterId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ux_alerts_meter_type_unresolved")
+                        .HasFilter("status <> 'Resolved' AND type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_alerts_status_created_at");
@@ -154,6 +175,35 @@ namespace Mdms.Data.Migrations
                     b.ToTable("audit_logs", null, t =>
                         {
                             t.HasCheckConstraint("ck_audit_logs_status", "status IN ('Success', 'Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.AutomaticAlertOccurrence", b =>
+                {
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meter_id");
+
+                    b.Property<string>("AlertType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("alert_type");
+
+                    b.Property<string>("OccurrenceKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("occurrence_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("MeterId", "AlertType", "OccurrenceKey")
+                        .HasName("pk_automatic_alert_occurrences");
+
+                    b.ToTable("automatic_alert_occurrences", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_automatic_alert_occurrences_type", "alert_type IN ('High consumption', 'Low consumption', 'Abnormal reading', 'Inactive meter')");
                         });
                 });
 
@@ -389,6 +439,10 @@ namespace Mdms.Data.Migrations
                         .HasColumnName("meter_id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("MeterId"));
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
 
                     b.Property<string>("Address")
                         .IsRequired()
@@ -1058,6 +1112,12 @@ namespace Mdms.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_alerts_meters_meter_id");
 
+                    b.HasOne("Mdms.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StatusChangedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_alerts_users_status_changed_by");
+
                     b.Navigation("Meter");
                 });
 
@@ -1078,6 +1138,16 @@ namespace Mdms.Data.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.AutomaticAlertOccurrence", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.Meter", null)
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_automatic_alert_occurrences_meters_meter_id");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Bill", b =>
