@@ -27,7 +27,7 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
     public IActionResult Login(string? returnUrl)
     {
         if (User.Identity?.IsAuthenticated == true) return Redirect(Roles.HomePath(User.Role()));
-        return View(new LoginViewModel { ReturnUrl = returnUrl });
+        return View(new LoginViewModel { ReturnUrl = LoginReturnUrl(returnUrl) });
     }
 
     [AllowAnonymous]
@@ -63,7 +63,8 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
             CookieAuthenticationDefaults.AuthenticationScheme,
             CurrentUser.Create(login, DateTimeOffset.UtcNow),
             new AuthenticationProperties { ExpiresUtc = login.RefreshExpiresAt, AllowRefresh = false, IsPersistent = model.RememberMe });
-        return Url.IsLocalUrl(model.ReturnUrl) ? LocalRedirect(model.ReturnUrl) : Redirect(Roles.HomePath(user.Role));
+        string? returnUrl = LoginReturnUrl(model.ReturnUrl);
+        return returnUrl is null ? Redirect(Roles.HomePath(user.Role)) : LocalRedirect(returnUrl);
     }
 
     [HttpPost("/logout")]
@@ -82,8 +83,15 @@ public sealed class AccountController(AuthApiClient auth, ILogger<AccountControl
     public IActionResult SessionExpired(string? returnUrl)
     {
         if (User.Identity?.IsAuthenticated == true) return Redirect(Roles.HomePath(User.Role()));
-        string login = Url.IsLocalUrl(returnUrl) ? $"/login?returnUrl={Uri.EscapeDataString(returnUrl)}" : "/login";
-        return View(model: login);
+        return View(model: Url.Action(nameof(Login), new { returnUrl = LoginReturnUrl(returnUrl) }));
+    }
+
+    private string? LoginReturnUrl(string? returnUrl)
+    {
+        if (!Url.IsLocalUrl(returnUrl)) return null;
+        // A session opened before the redirect fix can still carry the POST-only logout URL.
+        string path = Url.Content(returnUrl).Split('?', '#')[0].TrimEnd('/');
+        return path.Equals(Url.Action(nameof(Logout)), StringComparison.OrdinalIgnoreCase) ? null : returnUrl;
     }
 
     // Activity on a page that sends no requests (a long form): mdms.js calls this, so the server

@@ -11,10 +11,17 @@ public sealed class ErrorsController : Controller
     [Route("/error/{code:int}")]
     public IActionResult Status(int code) => code switch
     {
-        404 => View("NotFound"),
-        403 => View("AccessDenied"),
-        _ => View("ServerError"),
-    };
+        var result = code switch
+        {
+            403 => View("AccessDenied"),
+            404 => View("NotFound"),
+            500 => View("ServerError"),
+            503 => View("ApiUnavailable"),
+            _ => View("Status", code),
+        };
+        result.StatusCode = code;
+        return result;
+    }
 
     [Route("/error")]
     public IActionResult ServerError() => View("ServerError");

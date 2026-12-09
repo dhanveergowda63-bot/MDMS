@@ -13,6 +13,11 @@
         <partial name="_Search" model='(Model.Search, "Meter number or owner")' />
     </form>
 
+    @if (errors.Count > 0)
+    {
+        <div class="form-error" role="alert">@string.Join(" ", errors)</div>
+    }
+
     @if (list.Items.Count == 0)
     {
         <partial name="_EmptyState" model='new EmptyStateViewModel("No active meters found", "Only active meters can receive commands.", "gauge")' />

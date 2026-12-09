@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Mdms.Api\Mdms.Api.csproj" />
     <ProjectReference Include="..\Mdms.Worker\Mdms.Worker.csproj" />
     <ProjectReference Include="..\..\tools\Mdms.Simulator\Mdms.Simulator.csproj" />
+    <ProjectReference Include="..\..\web-csharp\Mdms.Web\Mdms.Web.csproj" />
   </ItemGroup>
 
 </Project>
