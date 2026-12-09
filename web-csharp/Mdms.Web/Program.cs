@@ -39,12 +39,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         var toLogin = options.Events.OnRedirectToLogin;
         options.Events.OnRedirectToLogin = context =>
         {
-            if (context.HttpContext.Items.ContainsKey(ApiSessionRefresher.IdleExpiredItem))
-            {
-                var request = context.Request;
-                context.RedirectUri = "/session-expired?returnUrl="
-                    + Uri.EscapeDataString(request.PathBase + request.Path + request.QueryString);
-            }
+            context.RedirectUri = ApiSessionRefresher.LoginRedirectUri(context);
             return toLogin(context);
         };
     });

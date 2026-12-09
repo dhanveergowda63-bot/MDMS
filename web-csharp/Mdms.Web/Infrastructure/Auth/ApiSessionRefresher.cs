@@ -35,6 +35,21 @@ public static class ApiSessionRefresher
 
     private sealed record SharedSwap(Lazy<Task<LoginResponse?>> Swap, DateTimeOffset Until);
 
+    public static string LoginRedirectUri(RedirectContext<CookieAuthenticationOptions> context)
+    {
+        var request = context.Request;
+        // The browser resumes a login redirect with GET, so only keep a page that was requested with GET.
+        bool returnToPage = HttpMethods.IsGet(request.Method) &&
+            context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<DashboardRefreshAttribute>() is null;
+        if (!context.HttpContext.Items.ContainsKey(IdleExpiredItem))
+            return returnToPage ? context.RedirectUri : (request.PathBase + context.Options.LoginPath).ToUriComponent();
+
+        string expiredPage = (request.PathBase + new PathString("/session-expired")).ToUriComponent();
+        return returnToPage
+            ? expiredPage + QueryString.Create("returnUrl", request.PathBase + request.Path + request.QueryString).ToUriComponent()
+            : expiredPage;
+    }
+
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
         ClaimsPrincipal? user = context.Principal;

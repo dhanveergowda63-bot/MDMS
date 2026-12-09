@@ -1,0 +1,11 @@
+@model int
+@{
+    var (title, message) = Model switch
+    {
+        400 => ("Request could not be completed", "Reload the page and try again."),
+        405 => ("Method not allowed", "Open the page and use its controls to submit your request."),
+        _ => ("Request failed", "MDMS could not complete this request."),
+    };
+    ViewData["Title"] = title;
+}
+<partial name="_ErrorPage" model='(Model.ToString(System.Globalization.CultureInfo.InvariantCulture), title, message, "alert")' />

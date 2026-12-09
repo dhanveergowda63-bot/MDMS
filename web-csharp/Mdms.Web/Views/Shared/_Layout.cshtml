@@ -49,7 +49,7 @@
                         <span class="muted">@Roles.Label(role)</span>
                     </div>
                     <a class="menu__item" href="/profile">@Icons.Svg("user", 16) Profile &amp; Settings</a>
-                    <form method="post" action="/logout" asp-antiforgery="true">
+                    <form method="post" asp-controller="Account" asp-action="Logout" asp-antiforgery="true">
                         <button class="menu__item" type="submit">@Icons.Svg("logout", 16) Log out</button>
                     </form>
                 </div>
