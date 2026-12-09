@@ -106,3 +106,20 @@ public static class PaymentStatus
     public const string Failed = "Failed";
     public static readonly string[] All = [Success, Failed];
 }
+
+public static class CommandType
+{
+    public const string Ping = "Ping";
+    public const string LatestReading = "LatestReading";
+    public static readonly string[] All = [Ping, LatestReading];
+}
+
+public static class CommandStatus
+{
+    public const string Pending = "Pending";
+    public const string Queued = "Queued";
+    public const string Processing = "Processing";
+    public const string Succeeded = "Succeeded";
+    public const string Failed = "Failed";
+    public static readonly string[] All = [Pending, Queued, Processing, Succeeded, Failed];
+}

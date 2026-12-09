@@ -22,6 +22,8 @@ public class MdmsDbContext(DbContextOptions<MdmsDbContext> options) : DbContext(
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ZoneSettings> ZoneSettings => Set<ZoneSettings>();
     public DbSet<EnterpriseSettings> EnterpriseSettings => Set<EnterpriseSettings>();
+    public DbSet<BulkCommandRequest> BulkCommandRequests => Set<BulkCommandRequest>();
+    public DbSet<MeterCommand> MeterCommands => Set<MeterCommand>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
