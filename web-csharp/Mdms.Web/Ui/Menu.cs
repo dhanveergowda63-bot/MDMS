@@ -11,6 +11,7 @@ public static class Menu
     [
         new("Dashboard", "/user/dashboard", "dashboard"),
         new("Bills & Payments", "/user/bills", "receipt"),
+        new("Payment History", "/user/payments", "receipt"),
         new("Meter Data", "/user/meter-data", "gauge"),
         new("Alerts & Notifications", "/user/alerts", "bell"),
     ];

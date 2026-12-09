@@ -40,7 +40,13 @@
                             <td class="num">@Format.Money(b.Amount, 2)</td>
                             <td>@Format.Date(b.DueDate)</td>
                             <td><partial name="_StatusBadge" model="b.Status" /></td>
-                            <td class="actions"><a class="btn btn--secondary btn--sm" href="/user/bills/@b.Id">View</a></td>
+                            <td class="actions">
+                                <a class="btn btn--secondary btn--sm" href="/user/bills/@b.Id">View</a>
+                                @if (b.Status != "Paid")
+                                {
+                                    <a class="btn btn--primary btn--sm" href="/user/bills/@b.Id/pay">Pay now</a>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

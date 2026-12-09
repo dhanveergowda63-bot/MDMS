@@ -1,0 +1,38 @@
+@model Mdms.Web.ViewModels.EndUser.PayBillViewModel
+@{
+    var b = Model.Bill;
+    ViewData["Title"] = $"Pay bill for {Format.Month(b.Month)}";
+}
+<a class="btn btn--ghost back-link" href="/user/bills/@b.Id">@Icons.Svg("arrow-left", 16) Back to bill</a>
+
+<partial name="_PageHeader" model='($"Pay bill for {Format.Month(b.Month)}", $"Bill #{b.Id} · due {Format.Date(b.DueDate)}")' />
+
+<section class="card">
+    <h2 class="card__title">Amount to pay</h2>
+    <dl class="details">
+        <div><dt>Bill amount</dt><dd>@Format.Money(b.Amount, 2)</dd></div>
+        @if (b.AmountDue > b.Amount)
+        {
+            <div><dt>Late fee</dt><dd>@Format.Money(b.AmountDue - b.Amount, 2)</dd></div>
+        }
+        <div><dt>Total</dt><dd><strong>@Format.Money(b.AmountDue, 2)</strong></dd></div>
+    </dl>
+</section>
+
+<section class="card">
+    <h2 class="card__title">Payment method</h2>
+    <form method="post" action="/user/bills/@b.Id/pay">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="idempotencyKey" value="@Model.IdempotencyKey" />
+        <fieldset>
+            <legend class="field__label">Choose how to pay</legend>
+            <div class="row">
+                <label><input type="radio" name="method" value="UPI" checked /> UPI</label>
+                <label><input type="radio" name="method" value="Card" /> Debit / credit card</label>
+                <label><input type="radio" name="method" value="NetBanking" /> Net banking</label>
+            </div>
+        </fieldset>
+        <p>This is a simulated payment: no real money is moved and no card details are asked.</p>
+        <button type="submit" class="btn btn--primary">Pay @Format.Money(b.AmountDue, 2)</button>
+    </form>
+</section>

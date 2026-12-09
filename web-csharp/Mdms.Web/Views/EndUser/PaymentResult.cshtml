@@ -1,0 +1,35 @@
+@model Mdms.Contracts.Payments.PaymentDto
+@{
+    bool ok = Model.Status == "Success";
+    ViewData["Title"] = ok ? "Payment successful" : "Payment failed";
+}
+<a class="btn btn--ghost back-link" href="/user/payments">@Icons.Svg("arrow-left", 16) Payment history</a>
+
+<partial name="_PageHeader" model='(ok ? "Payment successful" : "Payment failed", $"Bill for {Format.Month(Model.BillMonth)}")' />
+
+<section class="card">
+    <p><partial name="_StatusBadge" model="Model.Status" /></p>
+    <p>
+        @if (ok)
+        {
+            <text>Your bill is now marked Paid.</text>
+        }
+        else
+        {
+            <text>@(Model.Message ?? "The payment did not go through.") No money was taken and your bill is still unpaid.</text>
+        }
+    </p>
+    <dl class="details">
+        <div><dt>Amount</dt><dd>@Format.Money(Model.Amount, 2)</dd></div>
+        <div><dt>Method</dt><dd>@Model.Method</dd></div>
+        <div><dt>Transaction ID</dt><dd>@(Model.TransactionId ?? "—")</dd></div>
+        <div><dt>Time</dt><dd>@Format.DateTime(Model.CreatedAt)</dd></div>
+    </dl>
+    <div class="row">
+        @if (!ok)
+        {
+            <a class="btn btn--primary" href="/user/bills/@Model.BillId/pay">Try again</a>
+        }
+        <a class="btn btn--secondary" href="/user/bills/@Model.BillId">View bill</a>
+    </div>
+</section>
