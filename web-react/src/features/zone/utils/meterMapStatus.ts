@@ -19,7 +19,7 @@ export interface MeterAlertSummary {
   openCritical: number;
   acknowledgedCritical: number;
   warning: number;
-  latest?: Alert;
+  latest?: Pick<Alert, "type" | "message" | "severity" | "status" | "createdAt">;
 }
 
 export const noMeterAlerts: Readonly<MeterAlertSummary> = { openCritical: 0, acknowledgedCritical: 0, warning: 0 };

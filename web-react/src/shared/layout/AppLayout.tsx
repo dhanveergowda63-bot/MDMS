@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useNavigation } from "react-router-dom";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
@@ -7,6 +7,8 @@ import type { AppRole } from "./menuConfig";
 import type { LayoutContext } from "./layout-context";
 import { useCurrentUser } from "../auth/auth-context";
 import { appRoleOf } from "../auth/types";
+import { usePollingApi } from "../hooks/usePollingApi";
+import { getUnreadNotificationCount, onNotificationsChanged } from "../services/notificationService";
 import { useLocalisation } from "../hooks/useLocalisation";
 import Loader from "../components/feedback/Loader";
 import { useTranslation } from "../i18n/useTranslation";
@@ -44,6 +46,14 @@ export default function AppLayout({ role }: AppLayoutProps) {
   const { t } = useTranslation();
   // Enterprise time zone and currency for every date and amount on the pages.
   const localisationReady = useLocalisation();
+  const [notificationRevision, setNotificationRevision] = useState(0);
+  useEffect(() => onNotificationsChanged(() => setNotificationRevision((value) => value + 1)), []);
+  const unread = usePollingApi(
+    (signal) => getUnreadNotificationCount(user.id, signal),
+    `bell-count:${user.id}`,
+    notificationRevision,
+  );
+  const unreadNotifications = unread.data ?? 0;
 
   const toggleMenu = () => {
     if (window.matchMedia(MOBILE_QUERY).matches) {
@@ -58,7 +68,7 @@ export default function AppLayout({ role }: AppLayoutProps) {
   return (
     <div className={`app ${collapsed ? "app--collapsed" : ""}`}>
       {navigation.state === "loading" && <div className="app-progress" role="progressbar" aria-label={t("Loading page")} />}
-      <Header role={activeRole} onMenuClick={toggleMenu} />
+      <Header role={activeRole} onMenuClick={toggleMenu} unreadNotifications={unreadNotifications} />
       <Sidebar
         items={menuConfig[activeRole]}
         collapsed={collapsed}
@@ -68,7 +78,7 @@ export default function AppLayout({ role }: AppLayoutProps) {
       <main className="app-main">
         {/* Pages read the role with useLayoutContext() (see layout-context.ts). */}
         {localisationReady ? (
-          <Outlet context={{ role: activeRole } satisfies LayoutContext} />
+          <Outlet context={{ role: activeRole, unreadNotifications } satisfies LayoutContext} />
         ) : (
           <Loader label={t("Loading settings…")} />
         )}

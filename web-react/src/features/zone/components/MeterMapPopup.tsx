@@ -26,8 +26,8 @@ export default function MeterMapPopup({ meter, status, alerts, alertsLoading }: 
         <dt>{t("Installed on")}</dt><dd>{formatDate(meter.installedDate)}</dd>
         <dt>{t("Last register reading")}</dt>
         <dd>
-          {meter.lastReadingKwh == null ? t("No readings yet.") : formatKwh(meter.lastReadingKwh, 2)}
-          {meter.lastReadingAt && <small>{formatDateTime(meter.lastReadingAt)}</small>}
+          {meter.lastReadingKwh == null ? t("No readings yet.") : formatKwh(meter.lastReadingKwh, 3)}
+          {meter.lastReadingAt && <small>{formatDateTime(meter.lastReadingAt, true)}</small>}
         </dd>
         {alerts && (
           <>

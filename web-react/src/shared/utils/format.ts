@@ -32,16 +32,13 @@ function safeCurrency(currency: string): string {
 }
 
 function buildFormatters({ timeZone, currency }: FormatSettings, locale = LOCALE) {
+  const timeOptions = {
+    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone,
+  } as const;
   return {
     date: new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric", timeZone }),
-    dateTime: new Intl.DateTimeFormat(locale, {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone,
-    }),
+    dateTime: new Intl.DateTimeFormat(locale, timeOptions),
+    dateTimeWithSeconds: new Intl.DateTimeFormat(locale, { ...timeOptions, second: "2-digit" }),
     shortDate: new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", timeZone }),
     // Date-only values ("2026-12-12": due dates, bill days) are calendar days, not moments,
     // so they are shown as they are, whatever the time zone.
@@ -92,8 +89,8 @@ export const formatDate = (iso: string | null | undefined): string => {
   return DATE_ONLY.test(iso) ? formatters.dayOnly.format(utcDay(iso)) : formatters.date.format(new Date(iso));
 };
 
-export const formatDateTime = (iso: string | null | undefined): string =>
-  iso ? formatters.dateTime.format(new Date(iso)) : EMPTY;
+export const formatDateTime = (iso: string | null | undefined, seconds = false): string =>
+  iso ? (seconds ? formatters.dateTimeWithSeconds : formatters.dateTime).format(new Date(iso)) : EMPTY;
 
 export const formatShortDate = (iso: string): string =>
   DATE_ONLY.test(iso) ? formatters.shortDayOnly.format(utcDay(iso)) : formatters.shortDate.format(new Date(iso));
@@ -142,7 +139,10 @@ export const formatFileKwh = (value: number | null | undefined, maxDigits = 1): 
 export const formatPercent = (value: number): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 
+export const REQUEST_TIMEOUT_MESSAGE = "The request timed out.";
+
 export function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message === REQUEST_TIMEOUT_MESSAGE) return REQUEST_TIMEOUT_MESSAGE;
   if (isAxiosError(error)) {
     // No response: the API is down, or it failed with a 500 (in Development the error page drops the CORS headers).
     if (!error.response)

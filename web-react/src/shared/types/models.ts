@@ -36,6 +36,7 @@ export type MeterStatus = "Active" | "Pending" | "Deactivated";
 export type TariffCategory = "Domestic" | "Commercial" | "Industrial";
 
 export interface Meter {
+  apiId?: number;
   id: string;
   ownerId: string;
   ownerName: string;
@@ -75,4 +76,8 @@ export interface Alert {
   observedValue: number | null; // what the rule measured; null on older alerts
   threshold: number | null;
   createdAt: string;
+  resolvedAt?: string | null;
+  statusChangedAt?: string;
+  statusChangedBy?: number;
+  statusChangeNote?: string;
 }

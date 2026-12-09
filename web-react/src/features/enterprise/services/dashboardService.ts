@@ -1,19 +1,24 @@
-import { getCount, getJson } from "../../../services/api";
-import type { PagedResult } from "../../../services/api";
+import { getJson } from "../../../services/api";
 import { mapAlert } from "../../../services/mdms";
 import type { AlertDto } from "../../../services/mdms";
-import type { Alert } from "../../../shared/types/models";
-export const countAllMeters = (signal?: AbortSignal) => getCount("/meters", {}, signal);
 
-// Critical alerts that are Open or Acknowledged.
-export const countCriticalAlerts = (signal?: AbortSignal) =>
-  getCount("/alerts", { severity: "Critical", unresolved: true }, signal);
+interface EnterpriseSummary {
+  totalZones: number;
+  totalMeters: number;
+  criticalAlerts: number;
+  unresolvedCriticalByZone?: Record<string, number>;
+  averageDailyByZone: { zoneId: number; zoneName: string; avgDailyKwh: number }[];
+  recentCriticalAlerts: AlertDto[];
+}
 
-export const getRecentCriticalAlerts = async (limit: number, signal?: AbortSignal): Promise<Alert[]> =>
-  (
-    await getJson<PagedResult<AlertDto>>(
-      "/alerts",
-      { severity: "Critical", unresolved: true, sort: "-createdAt", pageSize: limit },
-      signal,
-    )
-  ).items.map(mapAlert);
+export async function getEnterpriseDashboard(signal: AbortSignal) {
+  const summary = await getJson<EnterpriseSummary>("/dashboards/enterprise", undefined, signal);
+  return {
+    ...summary,
+    criticalByZone: new Map(Object.entries(summary.unresolvedCriticalByZone ?? {})),
+    chart: summary.averageDailyByZone.map((zone) => ({
+      zoneId: String(zone.zoneId), zone: zone.zoneName, kwh: zone.avgDailyKwh,
+    })),
+    recent: summary.recentCriticalAlerts.map(mapAlert),
+  };
+}

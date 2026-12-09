@@ -59,6 +59,7 @@ export default function MeterManagementPage() {
 
   // The enterprise edits and (de)activates meters but does not add them (zone admins do).
   const rowActions: RowAction<Meter>[] = [
+    { label: "View meter details", onClick: (m) => navigate(`/enterprise/meters/${encodeURIComponent(m.id)}`) },
     { label: "View zone", onClick: (m) => navigate(`/enterprise/zones/${m.zoneId}`) },
     { label: "Edit", onClick: setEditing },
     {

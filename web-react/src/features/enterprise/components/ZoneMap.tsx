@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
+import { Bell, MapPin } from "lucide-react";
 import { Marker, Popup } from "react-map-gl/maplibre";
 import type { MapRef } from "react-map-gl/maplibre";
 import Button from "../../../shared/components/ui/Button";
 import EmptyState from "../../../shared/components/feedback/EmptyState";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
+import { usePollingApi } from "../../../shared/hooks/usePollingApi";
 import type { ApiResult } from "../../../shared/hooks/useApi";
 import MapSurface from "../../../shared/maps/MapSurface";
 import { DEFAULT_MAP_VIEW, markerBounds } from "../../../shared/maps/geography";
 import type { Zone } from "../../../shared/types/models";
 import { errorMessage } from "../../../shared/utils/format";
-import { getZoneMarkers } from "../services/zoneMapService";
-import type { DashboardConsumption, ZoneMarker } from "../services/zoneMapService";
+import { getZoneMarkers, getZoneMonthlyConsumption } from "../services/zoneMapService";
+import type { ZoneMarker } from "../services/zoneMapService";
 import ZoneMapPopup from "./ZoneMapPopup";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 
@@ -20,7 +21,6 @@ const ZONE_ZOOM = 10;
 
 interface Props {
   zones: ApiResult<{ zones: Zone[] }>;
-  consumption: ApiResult<DashboardConsumption>;
   alerts: ApiResult<Map<string, number>>;
   onRefresh: () => void;
 }
@@ -37,7 +37,7 @@ function fitZones(map: MapRef, zones: ZoneMarker[]) {
   }
 }
 
-export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props) {
+export default function ZoneMap({ zones, alerts, onRefresh }: Props) {
   const [map, setMap] = useState<MapRef | null>(null);
   const { t } = useTranslation();
   const fitted = useRef<{ map: MapRef; positions: string } | null>(null);
@@ -46,6 +46,10 @@ export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props
   const records = zones.data?.zones;
   const markers = useMemo(() => getZoneMarkers(records ?? []), [records]);
   const selected = markers.find((zone) => zone.id === selection?.id);
+  const consumption = usePollingApi(
+    (signal) => getZoneMonthlyConsumption(selected!.id, signal),
+    selected && selected.totalMeters > 0 ? selected.id : null,
+  );
   const activeCount = records?.filter((zone) => zone.status === "Active").length ?? 0;
   const missingCoordinates = activeCount - markers.length;
   if (selection && !selected) select(null);
@@ -96,7 +100,9 @@ export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props
               <button
                 type="button"
                 className="mdms-map__pin"
-                aria-label={zone.name}
+                aria-label={alerts.data?.get(zone.id)
+                  ? `${zone.name} · ${t("Unresolved critical alerts")}: ${alerts.data.get(zone.id)}`
+                  : zone.name}
                 aria-expanded={selected?.id === zone.id}
                 onPointerEnter={(event) => {
                   if (event.pointerType !== "mouse") return;
@@ -110,7 +116,7 @@ export default function ZoneMap({ zones, consumption, alerts, onRefresh }: Props
                   select((current) => current?.id === zone.id && current.pinned ? null : { id: zone.id, pinned: true });
                 }}
               >
-                <MapPin size={18} aria-hidden="true" />
+                {alerts.data?.get(zone.id) ? <Bell size={18} aria-hidden="true" /> : <MapPin size={18} aria-hidden="true" />}
               </button>
             </Marker>
           ))}

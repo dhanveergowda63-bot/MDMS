@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import Select from "../../../shared/components/forms/Select";
 import MeterTable from "../../../shared/components/meters/MeterTable";
 import { useApi } from "../../../shared/hooks/useApi";
@@ -13,6 +14,7 @@ const statusOptions = [
 ];
 
 export default function ZoneMetersTab({ zoneId }: { zoneId: string }) {
+  const navigate = useNavigate();
   const table = useTableState({
     urlPrefix: "meters.",
     sort: { field: "id", direction: "asc" },
@@ -34,6 +36,7 @@ export default function ZoneMetersTab({ zoneId }: { zoneId: string }) {
   return (
     <MeterTable
       caption="Meters in this zone"
+      rowActions={[{ label: "View meter details", onClick: (m) => navigate(`/enterprise/meters/${encodeURIComponent(m.id)}`) }]}
       rows={meters.data?.data ?? []}
       loading={meters.loading}
       error={meters.error ? errorMessage(meters.error) : undefined}

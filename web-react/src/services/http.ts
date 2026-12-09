@@ -21,9 +21,11 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 // Adds the signed-in user's token to every request. An expired access token is swapped
 // for a new one first, so the request does not have to fail and be sent again.
 API.interceptors.request.use(async (config) => {
+  if (config.signal?.aborted) throw new axios.CanceledError();
   let session = loadSession();
   if (session?.token && session.refreshToken && accessTokenExpired(session)) {
     session = await refreshSession(session.token);
+    if (config.signal?.aborted) throw new axios.CanceledError();
     if (!session) onUnauthorized?.();
   }
   if (session?.token) config.headers.Authorization = `Bearer ${session.token}`;
@@ -44,6 +46,7 @@ API.interceptors.response.use(
       return Promise.reject(error);
     }
     const config: RetriableConfig = error.config;
+    if (config.signal?.aborted) return Promise.reject(error);
     // Login answers 401 for a wrong password; that is not a lost session.
     if (config.url?.includes("/auth/")) return Promise.reject(error);
 
@@ -57,6 +60,7 @@ API.interceptors.response.use(
         // Offline or API down: fail this request but keep the user signed in.
         return Promise.reject(error);
       }
+      if (config.signal?.aborted) return Promise.reject(error);
       if (next?.token) {
         config.headers.Authorization = `Bearer ${next.token}`;
         return API(config);
