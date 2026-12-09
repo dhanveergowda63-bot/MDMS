@@ -7,15 +7,16 @@ import type { MapRef } from "react-map-gl/maplibre";
 import Skeleton from "../../../shared/components/feedback/Skeleton";
 import Select from "../../../shared/components/forms/Select";
 import Button from "../../../shared/components/ui/Button";
+import { usePollingApi } from "../../../shared/hooks/usePollingApi";
 import { useApi } from "../../../shared/hooks/useApi";
+import type { ApiResult } from "../../../shared/hooks/useApi";
 import MapSurface from "../../../shared/maps/MapSurface";
 import { DEFAULT_MAP_VIEW, mapLatitude, markerBounds } from "../../../shared/maps/geography";
 import type { Coordinates } from "../../../shared/maps/geography";
 import { errorMessage, formatNumber } from "../../../shared/utils/format";
-import { getUnresolvedZoneAlerts } from "../services/alertService";
-import { getAllZoneMeters } from "../services/meterService";
-import { classifyMeter, getMeterLocations, meterMapColors, noMeterAlerts, summarizeMeterAlerts } from "../utils/meterMapStatus";
-import type { MeterMapStatus } from "../utils/meterMapStatus";
+import { getAllZoneMeters, getMeter } from "../services/meterService";
+import { classifyMeter, getMeterLocations, meterMapColors, noMeterAlerts } from "../utils/meterMapStatus";
+import type { MeterAlertSummary, MeterMapStatus } from "../utils/meterMapStatus";
 import MeterMapPopup from "./MeterMapPopup";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./meterMap.css";
@@ -28,6 +29,7 @@ interface Props {
   zoneId: string;
   zoneCenter?: Coordinates;
   version: number;
+  alerts: ApiResult<Map<number, MeterAlertSummary>>;
   onRefresh: () => void;
 }
 
@@ -48,9 +50,8 @@ function fitMeters(map: MapRef, points: readonly Coordinates[], zoneCenter?: Coo
   }
 }
 
-export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Props) {
+export default function MeterMap({ zoneId, zoneCenter, version, alerts, onRefresh }: Props) {
   const meters = useApi((signal) => getAllZoneMeters(zoneId, meterQuery, signal), `map-meters:${zoneId}:${version}`);
-  const alerts = useApi((signal) => getUnresolvedZoneAlerts(zoneId, signal), `map-alerts:${zoneId}:${version}`);
   const [map, setMap] = useState<MapRef | null>(null);
   const { t } = useTranslation();
   const [filter, setFilter] = useState<MeterMapStatus | "">("");
@@ -58,14 +59,17 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
   const fitted = useRef<{ map: MapRef; positions: string } | null>(null);
 
   const { total, coverage, mapped, unmapped } = useMemo(() => getMeterLocations(meters.data ?? [], zoneId), [meters.data, zoneId]);
-  const alertsByMeter = useMemo(() => alerts.data && summarizeMeterAlerts(alerts.data, zoneId), [alerts.data, zoneId]);
-  const alertsReady = !alerts.loading && !alerts.error && alertsByMeter;
   const markers = mapped.map((meter) => {
-    const summary = alertsReady ? alertsReady.get(meter.id) ?? noMeterAlerts : undefined;
+    const summary = alerts.data && meter.apiId !== undefined ? alerts.data.get(meter.apiId) ?? noMeterAlerts : undefined;
     return { meter, summary, status: classifyMeter(meter.status, summary) };
   });
   const visible = markers.filter(({ status }) => !filter || status === filter);
   const selected = visible.find(({ meter }) => meter.id === selectedId);
+  const selectedMeter = usePollingApi(
+    (signal) => getMeter(selected!.meter.id, signal),
+    selected ? `map-meter:${selected.meter.id}` : null,
+    version,
+  );
   if (selectedId && !selected) setSelectedId(null);
 
   useEffect(() => {
@@ -126,7 +130,7 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
       )}
 
       {Boolean(meters.error) && <p className="mdms-map__message" role="alert">{t("Could not refresh meter locations.")} {t(errorMessage(meters.error))}</p>}
-      {Boolean(alerts.error) && <p className="mdms-map__message" role="alert">{t("Alert information unavailable. Use Refresh map to try again.")}</p>}
+      {Boolean(alerts.error && !alerts.data) && <p className="mdms-map__message" role="alert">{t("Alert information unavailable. Use Refresh map to try again.")}</p>}
       {coordinateFieldsMissing && <p className="mdms-map__message" role="status">{t("The meter API did not return coordinate fields. Meter coordinates require a compatible API deployment.")}</p>}
       {meters.loading && !meters.data && <Skeleton height={380} radius={8} />}
 
@@ -167,7 +171,7 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
                 closeOnClick={false}
                 onClose={() => setSelectedId(null)}
               >
-                <MeterMapPopup meter={selected.meter} status={selected.status} alerts={selected.summary} alertsLoading={alerts.loading} />
+                <MeterMapPopup meter={selectedMeter.data ?? selected.meter} status={selected.status} alerts={selected.summary} alertsLoading={alerts.loading} />
               </Popup>
             )}
           </MapSurface>

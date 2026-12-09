@@ -1,6 +1,6 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PageHeader from "../../../shared/components/ui/PageHeader";
-import Select from "../../../shared/components/forms/Select";
 import DataTable from "../../../shared/components/data/DataTable";
 import type { Column, RowAction } from "../../../shared/components/data/DataTable";
 import StatusBadge from "../../../shared/components/data/StatusBadge";
@@ -9,20 +9,13 @@ import { useTableState } from "../../../shared/hooks/useTableState";
 import { errorMessage, formatDateTime } from "../../../shared/utils/format";
 import type { Alert, AlertSeverity, AlertStatus } from "../../../shared/types/models";
 import { useCurrentZone } from "../hooks/useCurrentZone";
-import { getZoneAlerts } from "../services/alertService";
 import { translate } from "../../../shared/i18n/i18n";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 
-const severityOptions = [
-  { value: "Critical", label: "Critical" },
-  { value: "Warning", label: "Warning" },
-  { value: "Info", label: "Info" },
-];
-const statusOptions = [
-  { value: "Open", label: "Open" },
-  { value: "Acknowledged", label: "Acknowledged" },
-  { value: "Resolved", label: "Resolved" },
-];
+import AlertDialog from "../components/AlertDialog";
+import type { AlertDialogTarget } from "../components/AlertDialog";
+import AlertFilters from "../components/AlertFilters";
+import { canTransition, getZoneAlerts } from "../services/alertService";
 
 const columns: Column<Alert>[] = [
   { key: "id", header: "Alert ID", sortable: true, render: (a) => <strong>{a.id}</strong> },
@@ -32,7 +25,7 @@ const columns: Column<Alert>[] = [
     header: "Meter",
     sortable: true,
     render: (a) => (
-      <Link to={`/zone/meters/${a.meterId}`} className="link">
+      <Link to={`/zone/meters/${encodeURIComponent(a.meterId)}`} className="link">
         {a.meterId}
       </Link>
     ),
@@ -44,11 +37,13 @@ const columns: Column<Alert>[] = [
 
 export default function Alerts() {
   const navigate = useNavigate();
+  const [target, setTarget] = useState<AlertDialogTarget>();
+  const [revision, setRevision] = useState(0);
   const { zoneId, zoneName } = useCurrentZone();
   const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "createdAt", direction: "desc" },
-    filters: { severity: "" as AlertSeverity | "", status: "" as AlertStatus | "" },
+    filters: { severity: "" as AlertSeverity | "", status: "" as AlertStatus | "Unresolved" | "", type: "", meterId: "" },
   });
 
   const params = {
@@ -58,11 +53,18 @@ export default function Alerts() {
     search: table.debouncedSearch,
     severity: table.filters.severity,
     status: table.filters.status,
+    type: table.filters.type,
+    meterId: table.filters.meterId,
   };
-  const alerts = useApi((s) => getZoneAlerts(zoneId, params, s), `alerts:${zoneId}:${JSON.stringify(params)}`);
+  const alerts = useApi((s) => getZoneAlerts(zoneId, params, s), `alerts:${zoneId}:${revision}:${JSON.stringify(params)}`);
 
   const rowActions: RowAction<Alert>[] = [
-    { label: "View meter", onClick: (a) => navigate(`/zone/meters/${a.meterId}`) },
+    { label: "Alert details", onClick: (alert) => setTarget({ alert }) },
+    { label: "Acknowledge alert", hidden: (alert) => !canTransition(alert.status, "acknowledge"),
+      onClick: (alert) => setTarget({ alert, transition: "acknowledge" }) },
+    { label: "Resolve alert", hidden: (alert) => !canTransition(alert.status, "resolve"),
+      onClick: (alert) => setTarget({ alert, transition: "resolve" }) },
+    { label: "View meter", onClick: (a) => navigate(`/zone/meters/${encodeURIComponent(a.meterId)}`) },
   ];
 
   return (
@@ -79,22 +81,7 @@ export default function Alerts() {
         search={{ value: table.search, onChange: table.setSearch, placeholder: "Search by alert ID, meter or type" }}
         toolbar={
           <>
-            <Select
-              compact
-              label="Severity"
-              placeholder="All severities"
-              options={severityOptions}
-              value={table.filters.severity}
-              onChange={(e) => table.setFilter("severity", e.target.value as AlertSeverity | "")}
-            />
-            <Select
-              compact
-              label="Status"
-              placeholder="All statuses"
-              options={statusOptions}
-              value={table.filters.status}
-              onChange={(e) => table.setFilter("status", e.target.value as AlertStatus | "")}
-            />
+            <AlertFilters zoneId={zoneId} filters={table.filters} setFilters={table.setFilters} />
           </>
         }
         pagination={{
@@ -107,6 +94,12 @@ export default function Alerts() {
         emptyTitle="No alerts"
         emptyMessage="No alerts match these filters."
       />
+      {target && (
+        <AlertDialog target={target} onClose={() => setTarget(undefined)} onSaved={() => {
+          setTarget(undefined);
+          setRevision((value) => value + 1);
+        }} />
+      )}
     </div>
   );
 }

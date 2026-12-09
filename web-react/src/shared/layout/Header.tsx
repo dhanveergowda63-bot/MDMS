@@ -12,9 +12,10 @@ import { useTranslation } from "../i18n/useTranslation";
 interface HeaderProps {
   role: AppRole;
   onMenuClick: () => void;
+  unreadNotifications: number;
 }
 
-export default function Header({ role, onMenuClick }: HeaderProps) {
+export default function Header({ role, onMenuClick, unreadNotifications }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const account = useCurrentUser();
   // The chosen language is kept in localStorage and applies to every page (shared/i18n).
@@ -37,7 +38,7 @@ export default function Header({ role, onMenuClick }: HeaderProps) {
       </div>
 
       <div className="app-header__right">
-        <NotificationBell userId={account.id} alertsPath={alertsPath[role]} />
+        <NotificationBell userId={account.id} alertsPath={alertsPath[role]} unread={unreadNotifications} />
         <button
           type="button"
           className="icon-btn"

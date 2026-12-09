@@ -44,6 +44,7 @@ export interface HourlyReading {
 }
 
 export type NotificationType =
+  | "Alert"
   | "Bill generated"
   | "Payment received"
   | "Payment due soon"

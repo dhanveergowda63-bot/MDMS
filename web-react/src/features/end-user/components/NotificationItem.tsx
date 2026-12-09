@@ -13,6 +13,7 @@ const looks: Record<NotificationType, { icon: ReactNode; tone: string }> = {
   "Payment received": { icon: <CreditCard size={18} />, tone: "success" },
   "Payment due soon": { icon: <CircleAlert size={18} />, tone: "warning" },
   "Payment overdue": { icon: <CircleAlert size={18} />, tone: "danger" },
+  Alert: { icon: <CircleAlert size={18} />, tone: "warning" },
   "High consumption": { icon: <TrendingUp size={18} />, tone: "warning" },
   Maintenance: { icon: <Wrench size={18} />, tone: "neutral" },
 };

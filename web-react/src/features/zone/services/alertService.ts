@@ -1,6 +1,7 @@
-import { getAll, getCount, getPage, sortFields, toSort } from "../../../services/api";
+import { getAll, getPage, sortFields, toSort, V1 } from "../../../services/api";
+import API from "../../../services/http";
 import { mapAlert } from "../../../services/mdms";
-import type { AlertDto } from "../../../services/mdms";
+import type { AlertDto, MeterDto } from "../../../services/mdms";
 import type { SortState } from "../../../shared/types/api";
 import type { AlertSeverity, AlertStatus } from "../../../shared/types/models";
 
@@ -10,7 +11,9 @@ export interface AlertListParams {
   sort: SortState;
   search: string;
   severity: AlertSeverity | "";
-  status: AlertStatus | "";
+  status: AlertStatus | "Unresolved" | "";
+  type: string;
+  meterId: string;
 }
 
 export const ALERT_SORTS = sortFields({
@@ -29,7 +32,10 @@ export const getZoneAlerts = (zoneId: string, p: AlertListParams, signal?: Abort
     {
       zoneId,
       severity: p.severity,
-      status: p.status,
+      status: p.status === "Unresolved" ? undefined : p.status,
+      unresolved: p.status === "Unresolved" ? true : undefined,
+      type: p.type,
+      meterId: p.meterId,
       search: p.search.trim(),
       sort: toSort(p.sort, ALERT_SORTS),
       page: p.page,
@@ -39,9 +45,27 @@ export const getZoneAlerts = (zoneId: string, p: AlertListParams, signal?: Abort
     signal,
   );
 
-// Open and Acknowledged alerts.
-export const countPendingAlerts = (zoneId: string, signal?: AbortSignal) =>
-  getCount("/alerts", { zoneId, unresolved: true }, signal);
+export const getAlertMeterOptions = async (zoneId: string, signal: AbortSignal) =>
+  (await getAll<MeterDto>("/meters", { zoneId, sort: "meterNumber" }, signal))
+    .map((meter) => ({ value: String(meter.id), label: meter.meterNumber }));
 
-export const getUnresolvedZoneAlerts = async (zoneId: string, signal: AbortSignal) =>
-  (await getAll<AlertDto>("/alerts", { zoneId, unresolved: true, sort: "id" }, signal)).map(mapAlert);
+// The API scopes customer alert reads to meters owned by the signed-in customer.
+export const getCustomerMeterAlerts = (page: number, pageSize: number, signal: AbortSignal) =>
+  getPage("/alerts", { page, pageSize, sort: "-createdAt" }, mapAlert, signal);
+
+export type AlertTransition = "acknowledge" | "resolve";
+
+export function canTransition(status: AlertStatus, transition: AlertTransition) {
+  return status === "Open" || (status === "Acknowledged" && transition === "resolve");
+}
+
+export function validateAlertNote(transition: AlertTransition, note: string) {
+  if (transition === "resolve" && !note.trim()) return "Enter a resolution note.";
+  if (note.trim().length > 500) return "Enter a note of at most 500 characters.";
+}
+
+export async function changeAlertStatus(id: string, transition: AlertTransition, note: string) {
+  const error = validateAlertNote(transition, note);
+  if (error) throw new Error(error);
+  await API.post(`${V1}/alerts/${encodeURIComponent(id)}/${transition}`, { note: note.trim() || null });
+}

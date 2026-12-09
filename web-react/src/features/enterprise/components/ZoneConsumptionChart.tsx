@@ -7,13 +7,12 @@ import "./zoneConsumptionChart.css";
 
 interface Props {
   data: DashboardZoneConsumption[];
-  unavailable: ReadonlyMap<string, unknown>;
 }
 
-export default function ZoneConsumptionChart({ data, unavailable }: Props) {
+export default function ZoneConsumptionChart({ data }: Props) {
   const { t } = useTranslation();
-  const valueLabel = (kwh: number | null, failed: boolean, detailed = false) => {
-    if (kwh === null) return t(failed ? "Unavailable" : "No readings");
+  const valueLabel = (kwh: number | null, detailed = false) => {
+    if (kwh === null) return t("No readings");
     if (kwh > 0 && kwh < 0.1) return detailed ? formatKwh(kwh, 5) : t("<0.1 kWh");
     return formatKwh(kwh);
   };
@@ -29,7 +28,7 @@ export default function ZoneConsumptionChart({ data, unavailable }: Props) {
             <div key={row.zoneId} className="zone-consumption-chart__row">
               <dt style={{ gridRow: index + 1 }}>{row.zone}</dt>
               <dd className={row.kwh === null ? "muted" : undefined} style={{ gridRow: index + 1 }}>
-                {valueLabel(row.kwh, unavailable.has(row.zoneId))}
+                {valueLabel(row.kwh)}
               </dd>
             </div>
           ))}
@@ -46,8 +45,8 @@ export default function ZoneConsumptionChart({ data, unavailable }: Props) {
                 wrapperStyle={{ maxWidth: "min(220px, 48cqw)" }}
                 contentStyle={{ ...tooltipProps.contentStyle, whiteSpace: "normal", overflowWrap: "anywhere" }}
                 labelFormatter={(label) => labels.get(String(label))}
-                formatter={(value, name, item) => [
-                  valueLabel(typeof value === "number" ? value : null, unavailable.has(item.payload.zoneId), true),
+                formatter={(value, name) => [
+                  valueLabel(typeof value === "number" ? value : null, true),
                   name,
                 ]}
               />

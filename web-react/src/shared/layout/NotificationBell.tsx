@@ -2,48 +2,41 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { useToast } from "../components/feedback/toast-context";
-import { useApi } from "../hooks/useApi";
+import { usePollingApi } from "../hooks/usePollingApi";
 import { formatDateTime } from "../utils/format";
 import { useTranslation } from "../i18n/useTranslation";
 import { translateServerText } from "../i18n/serverText";
 import {
   getLatestNotifications,
-  getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
   onNotificationsChanged,
 } from "../services/notificationService";
 
 const LATEST_COUNT = 8;
-const REFRESH_MS = 60_000; // check for new notifications every minute
 
 interface NotificationBellProps {
   userId: string;
   alertsPath: string;
+  unread: number;
 }
 
-export default function NotificationBell({ userId, alertsPath }: NotificationBellProps) {
+export default function NotificationBell({ userId, alertsPath, unread }: NotificationBellProps) {
   const { showToast } = useToast();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Changing this number makes the requests run again (after a change, or every minute).
+  // Reload immediately when notifications are marked read.
   const [version, setVersion] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const count = useApi((s) => getUnreadNotificationCount(userId, s), `bell-count:${userId}:${version}`);
   // The list is loaded only while the dropdown is open (null key = don't fetch).
-  const latest = useApi(
+  const latest = usePollingApi(
     (s) => getLatestNotifications(userId, LATEST_COUNT, s),
-    open ? `bell-list:${userId}:${version}` : null,
+    open ? `bell-list:${userId}` : null,
+    version,
   );
-  const unread = count.data ?? 0;
   const items = latest.data ?? [];
-
-  useEffect(() => {
-    const timer = setInterval(() => setVersion((v) => v + 1), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
 
   // Reload when notifications are marked read anywhere, e.g. on the Alerts page.
   useEffect(() => onNotificationsChanged(() => setVersion((v) => v + 1)), []);
@@ -69,7 +62,6 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
     setBusy(true);
     try {
       await action();
-      setVersion((v) => v + 1); // reload the count and the list
     } catch {
       showToast("Could not update notifications. Please try again.", "error");
     } finally {
@@ -107,7 +99,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
 
           {latest.loading && items.length === 0 ? (
             <p className="bell__empty">{t("Loading…")}</p>
-          ) : latest.error ? (
+          ) : latest.error && !latest.data ? (
             <p className="bell__empty">{t("Could not load notifications.")}</p>
           ) : items.length === 0 ? (
             <p className="bell__empty">{t("You have no notifications.")}</p>

@@ -73,6 +73,9 @@ export interface AlertDto {
   message: string;
   createdAt: string;
   resolvedAt: string | null;
+  statusChangedAt?: string;
+  statusChangedBy?: number;
+  statusChangeNote?: string;
   zoneId: number;
   zoneName: string;
 }
@@ -132,6 +135,7 @@ export function mapMeter(m: MeterDto): Meter {
   meterIds.set(m.meterNumber, m.id);
   return {
     id: m.meterNumber,
+    apiId: m.id,
     ownerId: str(m.ownerId),
     ownerName: m.ownerName,
     zoneId: str(m.zoneId),
@@ -159,6 +163,10 @@ export function mapAlert(a: AlertDto): Alert {
     status: a.status as AlertStatus,
     message: a.message,
     createdAt: a.createdAt,
+    resolvedAt: a.resolvedAt,
+    statusChangedAt: a.statusChangedAt,
+    statusChangedBy: a.statusChangedBy,
+    statusChangeNote: a.statusChangeNote,
   };
 }
 
@@ -200,18 +208,21 @@ export async function getMeterDailyReadings(
   to: string,
   signal?: AbortSignal,
   zoneId = "",
+  through?: string,
 ): Promise<MeterReading[]> {
   if (from > to) return [];
   const id = await resolveMeterId(meterNumber, signal);
   const rows = await getInChunks(from, to, (f, t) =>
-    getJson<DailyReadingDto[]>(`/meters/${id}/readings`, { from: f, to: t }, signal),
+    getJson<DailyReadingDto[]>(`/meters/${id}/readings`, { from: f, to: t, through }, signal),
   );
   return rows.map(mapReading(meterNumber, zoneId));
 }
 
-export async function getMeterHourlyReadings(meterNumber: string, date: string, signal?: AbortSignal) {
+export async function getMeterHourlyReadings(
+  meterNumber: string, date: string, signal?: AbortSignal, options?: { through: string; aggregate: boolean },
+) {
   const id = await resolveMeterId(meterNumber, signal);
-  return getJson<HourlyReadingDto[]>(`/meters/${id}/readings/hourly`, { date }, signal);
+  return getJson<HourlyReadingDto[]>(`/meters/${id}/readings/hourly`, { date, ...options }, signal);
 }
 
 // Newest day with a reading of this meter (India time), or null.

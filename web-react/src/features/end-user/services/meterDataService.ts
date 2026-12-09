@@ -1,11 +1,8 @@
 import { shiftDate } from "../../../services/api";
 import { getMeterDailyReadings, meterLastDate } from "../../../services/mdms";
-import type { Meter, MeterReading } from "../../../shared/types/models";
-import { addDays, daysInRange } from "../utils/dates";
-import { getCustomerMeters, getDailyReadings } from "./meterService";
+import type { Meter } from "../../../shared/types/models";
 
 export interface MeterDataContext {
-  meter: Meter;
   firstDate: string | null; // oldest reading, "YYYY-MM-DD"
   lastDate: string | null; // newest reading
 }
@@ -19,42 +16,18 @@ const firstReadingDate = async (meter: Meter, last: string, signal?: AbortSignal
   return rows[0]?.date ?? null;
 };
 
-// The customer's meter and the dates its readings cover (limits for the date pickers).
+export function selectCustomerMeter(meters: readonly Meter[], meterNumber: string | null) {
+  return meters.find((meter) => meter.id === meterNumber)
+    ?? meters.find((meter) => meter.status === "Active")
+    ?? meters[0];
+}
+
+// The available date bounds for a meter already selected from the customer's meters.
 export async function getMeterDataContext(
-  customerId: string,
+  meter: Meter,
   signal?: AbortSignal,
 ): Promise<MeterDataContext> {
-  const meters = await getCustomerMeters(customerId, signal);
-  const meter = meters.find((m) => m.status === "Active") ?? meters[0];
-  if (!meter) throw new Error("This customer has no meter yet.");
   const lastDate = meterLastDate(meter);
   const firstDate = lastDate ? await firstReadingDate(meter, lastDate, signal) : null;
-  return { meter, firstDate, lastDate };
-}
-
-export interface PeriodReadings {
-  current: MeterReading[];
-  previous: MeterReading[]; // the same number of days just before `from`
-  previousFrom: string;
-  previousTo: string;
-}
-
-// Readings for the chosen range and for the period of equal length before it,
-// fetched in one request and split here.
-export async function getPeriodReadings(
-  meterId: string,
-  from: string,
-  to: string,
-  signal?: AbortSignal,
-): Promise<PeriodReadings> {
-  const length = daysInRange(from, to);
-  const previousFrom = addDays(from, -length);
-  const previousTo = addDays(from, -1);
-  const readings = await getDailyReadings(meterId, previousFrom, to, signal);
-  return {
-    current: readings.filter((r) => r.date >= from),
-    previous: readings.filter((r) => r.date < from),
-    previousFrom,
-    previousTo,
-  };
+  return { firstDate, lastDate };
 }

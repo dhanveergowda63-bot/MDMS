@@ -1,4 +1,4 @@
-import { getAll, getCount } from "../../../services/api";
+import { getAll } from "../../../services/api";
 import type { NotificationType, UserNotification } from "../types/endUser";
 
 export interface NotificationDto {
@@ -31,8 +31,3 @@ export const getNotifications = async (userId: string, unreadOnly: boolean, sign
   (await getAll<NotificationDto>("/notifications", { userId, unread: unreadOnly || undefined }, signal)).map(
     mapNotification(userId),
   );
-
-// How many notifications the customer has not read (for the Unread tab label).
-// The server counts them; no notifications are downloaded.
-export const getUnreadCount = (userId: string, signal?: AbortSignal) =>
-  getCount("/notifications", { userId, unread: true }, signal);

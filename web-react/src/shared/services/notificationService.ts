@@ -42,13 +42,11 @@ export function onNotificationsChanged(onChange: () => void): () => void {
 }
 
 // Saves the read state on the server, so it stays read after a refresh.
-// Agreed contract (write endpoints, not in the API yet): POST /notifications/{id}/read -> 204.
 export async function markNotificationRead(id: string): Promise<void> {
   await API.post(`${V1}/notifications/${encodeURIComponent(id)}/read`);
   announceChange();
 }
 
-// Agreed contract: POST /notifications/read-all?userId= -> { updated: number }.
 export async function markAllNotificationsRead(userId: string): Promise<number> {
   const res = await API.post<{ updated: number }>(`${V1}/notifications/read-all`, null, { params: { userId } });
   announceChange();

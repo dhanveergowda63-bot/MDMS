@@ -79,6 +79,10 @@ export function useTableState<F extends Record<string, string>>({
       update({ q: value.trim() ? value : null }, true);
     },
     filters,
+    setFilters: (values: Partial<F>) => update(
+      Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === initialFilters[key] ? null : value])),
+      true,
+    ),
     setFilter: <K extends keyof F>(key: K, value: F[K]) =>
       update({ [key as string]: value === initialFilters[key] ? null : value }, true),
   };

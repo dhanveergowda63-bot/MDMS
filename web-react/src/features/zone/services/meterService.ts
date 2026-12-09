@@ -1,8 +1,8 @@
 import API from "../../../services/http";
-import { V1, getAll, getCount, getPage, shiftDate, sortFields, toPaginated, toSort } from "../../../services/api";
+import { V1, getAll, getPage, shiftDate, sortFields, toSort } from "../../../services/api";
 import { getMeterByNumber, getMeterDailyReadings, mapMeter, meterLastDate, resolveMeterId } from "../../../services/mdms";
 import type { MeterDto } from "../../../services/mdms";
-import type { Paginated, SortState } from "../../../shared/types/api";
+import type { SortState } from "../../../shared/types/api";
 import type { Meter, MeterReading, MeterStatus } from "../../../shared/types/models";
 
 export interface MeterListParams {
@@ -52,9 +52,6 @@ export const getAllZoneMeters = async (
     )
   ).map(mapMeter);
 
-export const countZoneMeters = (zoneId: string, status?: MeterStatus, signal?: AbortSignal) =>
-  getCount("/meters", { zoneId, status }, signal);
-
 export const getMeter = (meterId: string, signal?: AbortSignal) => getMeterByNumber(meterId, signal);
 
 export const getMetersByOwner = async (ownerId: string, signal?: AbortSignal): Promise<Meter[]> =>
@@ -63,60 +60,13 @@ export const getMetersByOwner = async (ownerId: string, signal?: AbortSignal): P
 export const getZoneActiveMeters = async (zoneId: string, signal?: AbortSignal): Promise<Meter[]> =>
   (await getAll<MeterDto>("/meters", { zoneId, status: "Active", sort: "meterNumber" }, signal)).map(mapMeter);
 
-// All readings of a meter (up to two years back from the newest one), cached so that
-// paging and sorting the readings table does not reload them.
-const readingsCache = new Map<string, Promise<MeterReading[]>>();
-
-// No AbortSignal here: the promise is shared through the cache (see getLatestDataDate).
-async function loadAllReadings(meterId: string): Promise<MeterReading[]> {
-  const meter = await getMeterByNumber(meterId);
+// One bounded archive for the readings table. The live feed supplies newer daily totals.
+export async function getMeterReadingHistory(meter: Meter, signal: AbortSignal): Promise<MeterReading[]> {
   const last = meterLastDate(meter);
   if (!last) return [];
   const twoYearsBack = shiftDate(last, -730);
   const from = meter.installedDate > twoYearsBack ? meter.installedDate : twoYearsBack;
-  return getMeterDailyReadings(meterId, from, last, undefined, meter.zoneId);
-}
-
-function allReadings(meterId: string) {
-  let rows = readingsCache.get(meterId);
-  if (!rows) {
-    rows = loadAllReadings(meterId);
-    readingsCache.set(meterId, rows);
-    rows.catch(() => readingsCache.delete(meterId));
-  }
-  return rows;
-}
-
-// The readings table pages in the browser: the API returns a date range, not pages.
-export async function getMeterReadingsPage(
-  meterId: string,
-  page: number,
-  pageSize: number,
-  sort: SortState,
-  signal?: AbortSignal,
-): Promise<Paginated<MeterReading>> {
-  const rows = [...(await allReadings(meterId))];
-  signal?.throwIfAborted(); // the shared load is not cancelled; this caller just stops here
-  const key = sort.field as keyof MeterReading;
-  const dir = sort.direction === "desc" ? -1 : 1;
-  rows.sort((a, b) => (a[key] < b[key] ? -dir : a[key] > b[key] ? dir : 0));
-  const start = (page - 1) * pageSize;
-  return toPaginated(
-    { items: rows.slice(start, start + pageSize), page, pageSize, totalCount: rows.length },
-    (r) => r,
-  );
-}
-
-// The last `days` days up to the meter's newest reading, oldest first.
-export async function getLatestMeterReadings(
-  meterId: string,
-  days: number,
-  signal?: AbortSignal,
-): Promise<MeterReading[]> {
-  const meter = await getMeterByNumber(meterId, signal);
-  const last = meterLastDate(meter);
-  if (!last) return [];
-  return getMeterDailyReadings(meterId, shiftDate(last, -(days - 1)), last, signal, meter.zoneId);
+  return getMeterDailyReadings(meter.id, from, last, signal, meter.zoneId, meter.lastReadingAt ?? undefined);
 }
 
 export const getMeterReadingsInRange = (meterId: string, from: string, to: string, signal?: AbortSignal) =>

@@ -26,6 +26,7 @@ interface ConsumptionChartProps<T> {
   series: ChartSeries<T>[];
   type?: "line" | "bar";
   unit?: string;
+  animate?: boolean;
 }
 
 const defaultColors = [chartColors.primary, chartColors.secondary];
@@ -37,6 +38,7 @@ export default function ConsumptionChart<T>({
   series,
   type = "line",
   unit = "kWh",
+  animate,
 }: ConsumptionChartProps<T>) {
   const { t } = useTranslation();
   // Plain strings: Recharts would otherwise infer a generic row type from the
@@ -52,11 +54,11 @@ export default function ConsumptionChart<T>({
       <YAxis
         {...axisProps}
         width={64}
-        tickFormatter={(v: number) => formatNumber(v, Math.abs(v) < 10 ? 2 : 0)}
+        tickFormatter={(v: number) => formatNumber(v, Math.abs(v) < 0.1 ? 5 : Math.abs(v) < 10 ? 2 : 0)}
       />
       <Tooltip
         {...tooltipProps}
-        formatter={(value, name) => [`${formatNumber(Number(value), 1)} ${t(unit)}`, name]}
+        formatter={(value, name) => [`${formatNumber(Number(value), Math.abs(Number(value)) < 10 ? 3 : 1)} ${t(unit)}`, name]}
       />
       {series.length > 1 && (
         <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="muted">{label}</span>} />
@@ -79,6 +81,7 @@ export default function ConsumptionChart<T>({
                 fill={color(i)}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={48}
+                isAnimationActive={animate}
               />
             ))}
           </BarChart>
@@ -96,6 +99,7 @@ export default function ConsumptionChart<T>({
                 strokeDasharray={i % 2 > 0 ? "5 4" : undefined}
                 dot={data.length <= 31 ? { r: 2.5, fill: "var(--surface)", strokeWidth: 1.5 } : false}
                 activeDot={{ r: 4 }}
+                isAnimationActive={animate}
               />
             ))}
           </LineChart>
