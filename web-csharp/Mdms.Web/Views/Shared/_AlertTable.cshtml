@@ -17,6 +17,8 @@
                 <th scope="col">Alert</th>
                 <th scope="col">Meter</th>
                 @if (Model.ShowZone) { <th scope="col">Zone</th> }
+                <th scope="col" class="num">Measured</th>
+                <th scope="col" class="num">Threshold</th>
                 <th scope="col">Severity</th>
                 <th scope="col">Status</th>
                 @if (Model.CanManage) { <th scope="col">Actions</th> }
@@ -47,6 +49,8 @@
                         }
                     </td>
                     @if (Model.ShowZone) { <td>@a.ZoneName</td> }
+                    <td class="num">@AlertValues.Text(a.Type, a.ObservedValue)</td>
+                    <td class="num">@AlertValues.Text(a.Type, a.Threshold)</td>
                     <td><partial name="_StatusBadge" model="a.Severity" /></td>
                     <td>
                         <partial name="_StatusBadge" model="a.Status" />

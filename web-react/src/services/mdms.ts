@@ -71,6 +71,8 @@ export interface AlertDto {
   severity: string;
   status: string;
   message: string;
+  observedValue: number | null;
+  threshold: number | null;
   createdAt: string;
   resolvedAt: string | null;
   zoneId: number;
@@ -158,6 +160,8 @@ export function mapAlert(a: AlertDto): Alert {
     severity: a.severity as AlertSeverity,
     status: a.status as AlertStatus,
     message: a.message,
+    observedValue: a.observedValue ?? null,
+    threshold: a.threshold ?? null,
     createdAt: a.createdAt,
   };
 }

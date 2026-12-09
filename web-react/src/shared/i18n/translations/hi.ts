@@ -987,4 +987,8 @@ export const hi: Record<string, string> = {
   "View alert details": "अलर्ट विवरण देखें",
   "Zones will appear here as they are added.": "ज़ोन जोड़े जाने पर यहाँ दिखाई देंगे।",
   "<0.1 kWh": "<0.1 kWh",
+  "Measured": "मापा गया",
+  "Threshold": "सीमा",
+  "{count} events": "{count} घटनाएँ",
+  "{count} h": "{count} घंटे",
 };

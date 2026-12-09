@@ -72,5 +72,7 @@ export interface Alert {
   severity: AlertSeverity;
   status: AlertStatus;
   message: string;
+  observedValue: number | null; // what the rule measured; null on older alerts
+  threshold: number | null;
   createdAt: string;
 }
