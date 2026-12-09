@@ -10,7 +10,9 @@ public sealed class CreateBulkCommandRequest
     public string CommandType { get; set; } = string.Empty;
 
     /// The meters to send the command to.
-    [Required, MinLength(1), MaxLength(100)]
+    [Required]
+    [MinLength(1, ErrorMessage = "Pick at least one meter.")]
+    [MaxLength(100, ErrorMessage = "Pick at most 100 meters.")]
     public List<int> MeterIds { get; set; } = [];
 }
 

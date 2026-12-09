@@ -19,6 +19,7 @@ public static class Menu
     [
         new("Dashboard", "/zone/dashboard", "dashboard"),
         new("Meter Management", "/zone/meters", "gauge"),
+        new("Meter Commands", "/zone/meter-commands", "zap"),
         new("User Management", "/zone/users", "users"),
         new("Reports & Analytics", "/zone/reports", "chart"),
         new("Alerts", "/zone/alerts", "bell"),
@@ -30,6 +31,7 @@ public static class Menu
         new("Dashboard", "/enterprise/dashboard", "dashboard"),
         new("Zone Management", "/enterprise/zones", "map"),
         new("Meter Management", "/enterprise/meters", "gauge"),
+        new("Meter Commands", "/enterprise/meter-commands", "zap"),
         new("User & Role Management", "/enterprise/users", "users"),
         new("Reports & Analytics", "/enterprise/reports", "chart"),
         new("Billing", "/enterprise/billing", "receipt"),

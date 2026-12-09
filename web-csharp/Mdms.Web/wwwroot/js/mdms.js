@@ -169,6 +169,27 @@
     updateSelection();
   }
 
+  // Meter commands: "select all" ticks every meter on the page; Send stays off until one is ticked.
+  document.querySelectorAll("[data-pick-form]").forEach(function (form) {
+    var boxes = Array.from(form.querySelectorAll('input[name="MeterIds"]'));
+    var all = form.querySelector("[data-pick-all]");
+    var hint = form.querySelector("[data-pick-hint]");
+    var send = form.querySelector('button[type="submit"]');
+    function updatePicked() {
+      var picked = boxes.filter(function (box) { return box.checked; }).length;
+      all.checked = boxes.length > 0 && picked === boxes.length;
+      all.indeterminate = picked > 0 && picked < boxes.length;
+      hint.textContent = picked ? picked + " selected" : "";
+      send.disabled = picked === 0;
+    }
+    boxes.forEach(function (box) { box.addEventListener("change", updatePicked); });
+    all.addEventListener("change", function () {
+      boxes.forEach(function (box) { box.checked = all.checked; });
+      updatePicked();
+    });
+    updatePicked();
+  });
+
   // Toasts close by themselves after a few seconds.
   document.querySelectorAll("[data-toast]").forEach(function (toast) {
     var close = function () { toast.remove(); };
