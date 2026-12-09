@@ -7,9 +7,9 @@ namespace Mdms.Web.Controllers;
 [AllowAnonymous]
 public sealed class ErrorsController : Controller
 {
-    // Error middleware re-executes with the original HTTP method. These actions only render a view.
-    [Route("/error/{code:int:range(400,599)}")]
-    public IActionResult Status(int code)
+    // Route, not HttpGet: a failed POST is re-executed here as a POST too (it showed 405).
+    [Route("/error/{code:int}")]
+    public IActionResult Status(int code) => code switch
     {
         var result = code switch
         {
@@ -24,12 +24,7 @@ public sealed class ErrorsController : Controller
     }
 
     [Route("/error")]
-    public IActionResult ServerError()
-    {
-        var result = View("ServerError");
-        result.StatusCode = StatusCodes.Status500InternalServerError;
-        return result;
-    }
+    public IActionResult ServerError() => View("ServerError");
 
     [HttpGet("/not-found")]
     public IActionResult NotFoundPage() => View("NotFound");

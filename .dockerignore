@@ -1,0 +1,20 @@
+# Keeps secrets and build output out of the Docker build context.
+.env
+.env.*
+**/*.local
+**/secrets.json
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+.git
+.github
+.vs
+.vscode
+.claude
+**/bin
+**/obj
+**/node_modules
+docs
+
+# Of the React app only the seed data is needed (the API image copies it).
+web-react/*
+!web-react/db.json
