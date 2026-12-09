@@ -1,0 +1,72 @@
+@model MeterCommandStatusViewModel
+@{
+    var s = Model.Summary;
+    ViewData["Title"] = $"Command request #{s.Id}";
+    var cards = new List<StatCardViewModel>
+    {
+        new("Meters", Format.Number(s.Total), CommandTypes.Label(s.CommandType), "primary", "gauge"),
+        new("Succeeded", Format.Number(s.Succeeded), null, "success", "check"),
+        new("Failed", Format.Number(s.Failed), null, s.Failed > 0 ? "danger" : "neutral", "alert"),
+        new("Waiting", Format.Number(s.Waiting), "Pending, queued or processing", s.Waiting > 0 ? "warning" : "neutral", "clock"),
+    };
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Command request #@s.Id</h1>
+        <p class="page-header__subtitle">@CommandTypes.Label(s.CommandType) · sent @Format.DateTime(s.CreatedAt) by @s.RequestedBy</p>
+    </div>
+    <div class="page-header__actions no-print row">
+        <a class="btn btn--secondary" href="/@Model.Workspace/meter-commands">@Icons.Svg("arrow-left", 16) New command</a>
+        <a class="btn btn--primary" href="/@Model.Workspace/meter-commands/@s.Id">@Icons.Svg("clock", 16) Refresh</a>
+    </div>
+</div>
+
+<partial name="_StatCards" model="cards" />
+
+<section class="card">
+    <h2 class="card__title">Request</h2>
+    <dl class="details">
+        <div><dt>Status</dt><dd><partial name="_StatusBadge" model="s.Status" /></dd></div>
+        <div><dt>Command</dt><dd>@CommandTypes.Label(s.CommandType)</dd></div>
+        <div><dt>Zone</dt><dd>@(s.ZoneName ?? "All zones")</dd></div>
+        <div><dt>Requested by</dt><dd>@s.RequestedBy</dd></div>
+        <div><dt>Sent</dt><dd>@Format.DateTime(s.CreatedAt)</dd></div>
+    </dl>
+</section>
+
+<section class="card">
+    <h2 class="card__title">Meters</h2>
+    @if (Model.Commands.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No commands", "This request has no meter commands.", "gauge")' />
+    }
+    else
+    {
+        <div class="table-wrap" role="region" aria-label="Meter commands" tabindex="0">
+            <table class="table">
+                <caption class="sr-only">Result per meter</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Meter</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Result</th>
+                        <th scope="col" class="num">Attempts</th>
+                        <th scope="col">Finished</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Commands)
+                    {
+                        <tr>
+                            <td class="mono">@c.MeterNumber</td>
+                            <td><partial name="_StatusBadge" model="c.Status" /></td>
+                            <td>@(c.Result ?? "—")</td>
+                            <td class="num">@c.Attempts</td>
+                            <td>@Format.DateTime(c.CompletedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

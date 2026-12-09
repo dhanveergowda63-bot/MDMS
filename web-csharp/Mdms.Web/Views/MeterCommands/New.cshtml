@@ -1,0 +1,74 @@
+@model MeterCommandFormViewModel
+@{
+    ViewData["Title"] = "Meter Commands";
+    var list = Model.Meters;
+    var picked = Model.Request.MeterIds.ToHashSet();
+    var errors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
+    bool showZone = Model.Workspace == "enterprise";
+}
+<partial name="_PageHeader" model='("Meter Commands", "Send Ping or Request latest reading to many meters; a background worker runs them")' />
+
+<section class="card">
+    <form method="get" class="filters">
+        <partial name="_Search" model='(Model.Search, "Meter number or owner")' />
+    </form>
+
+    @if (list.Items.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No active meters found", "Only active meters can receive commands.", "gauge")' />
+    }
+    else
+    {
+        <form method="post" action="/@Model.Workspace/meter-commands@(Context.Request.QueryString)" data-pick-form>
+            @if (errors.Count > 0)
+            {
+                <div class="form-error" role="alert">@string.Join(" ", errors)</div>
+            }
+            <div class="filters">
+                <label class="field field--compact">
+                    <span class="field__label">Command</span>
+                    <select class="field__input" name="CommandType">
+                        @foreach (var type in CommandTypes.All)
+                        {
+                            <option value="@type.Value" selected="@(type.Value == Model.Request.CommandType)">@type.Label</option>
+                        }
+                    </select>
+                </label>
+                <div class="row filters__actions">
+                    <span class="muted" data-pick-hint aria-live="polite"></span>
+                    <button type="submit" class="btn btn--primary" data-busy-text="Sending…">@Icons.Svg("zap", 16) Send command</button>
+                </div>
+            </div>
+
+            <div class="table-wrap" role="region" aria-label="Meters" tabindex="0">
+                <table class="table">
+                    <caption class="sr-only">Active meters</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col"><input type="checkbox" data-pick-all aria-label="Select meters on this page" /></th>
+                            <th scope="col">Meter</th>
+                            <th scope="col">Owner</th>
+                            @if (showZone) { <th scope="col">Zone</th> }
+                            <th scope="col">Last read</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in list.Items)
+                        {
+                            <tr>
+                                <td><input type="checkbox" name="MeterIds" value="@m.Id" checked="@picked.Contains(m.Id)" aria-label="Select @m.MeterNumber" /></td>
+                                <td class="mono">@m.MeterNumber</td>
+                                <td>@m.OwnerName</td>
+                                @if (showZone) { <td>@m.ZoneName</td> }
+                                <td>@Format.DateTime(m.LastReadingAt)</td>
+                                <td><partial name="_StatusBadge" model="m.Status" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+        <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
+    }
+</section>
