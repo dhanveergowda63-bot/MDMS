@@ -1,4 +1,5 @@
 import { formatShortDate } from "../../../shared/utils/format";
+import { translate } from "../../../shared/i18n/i18n";
 import type { ConsumptionPoint } from "../types/zone";
 
 export interface DailyValue {
@@ -22,7 +23,7 @@ export function monthByWeek(days: DailyValue[]): ConsumptionPoint[] {
     const week = Math.ceil(Number(d.date.slice(8, 10)) / 7);
     weeks.set(week, (weeks.get(week) ?? 0) + d.kwh);
   }
-  return [...weeks.entries()].map(([week, kwh]) => ({ label: `Week ${week}`, kwh: round(kwh) }));
+  return [...weeks.entries()].map(([week, kwh]) => ({ label: translate("Week {n}", { n: week }), kwh: round(kwh) }));
 }
 
 export interface SeriesSummary {

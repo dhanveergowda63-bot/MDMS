@@ -9,12 +9,16 @@ public sealed class PayBillRequest
     [Required, MaxLength(20)]
     public string Method { get; set; } = string.Empty;
 
-
     /// A new random value (e.g. a GUID) each time the Pay screen opens, and a new one for Retry.
     /// Sending the same key again returns the first result instead of paying twice.
 
     [Required, MaxLength(64)]
     public string IdempotencyKey { get; set; } = string.Empty;
+
+    /// Demo only: "Success" or "Failure" decides the mock bank's answer.
+    /// Refused with 400 unless PaymentGateway:AllowTestOutcome is on.
+    [AllowedValues(null, "Success", "Failure")]
+    public string? TestOutcome { get; set; }
 }
 
 /// One payment attempt, as returned by Pay and by the payment history.

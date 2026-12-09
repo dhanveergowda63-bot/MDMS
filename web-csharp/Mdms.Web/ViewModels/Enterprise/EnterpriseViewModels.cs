@@ -11,6 +11,7 @@ namespace Mdms.Web.ViewModels.Enterprise;
 
 public sealed record EnterpriseDashboardViewModel(
     IReadOnlyList<StatCardViewModel> Cards,
+    IReadOnlyList<StatCardViewModel> BillingCards,
     BarChartViewModel ConsumptionByZone,
     IReadOnlyList<AlertDto> RecentCritical,
     IReadOnlyList<ZoneDto> Zones,
@@ -47,6 +48,11 @@ public sealed record EnterpriseReportsViewModel(
 public sealed record EnterpriseAlertsViewModel(
     PagedResult<AlertDto> Alerts, IReadOnlyList<SelectOption> Zones,
     string? Search, int? ZoneId, string? Severity, string? Status, string? Sort, string? Type, bool AlertsUnavailable);
+
+/// <summary>One billing month: "2026-11", its label, the month options and the summary cards.</summary>
+public sealed record EnterpriseBillingViewModel(
+    string Month, string MonthLabel, IReadOnlyList<SelectOption> Months,
+    IReadOnlyList<StatCardViewModel> Cards, string? Error);
 
 public sealed record AuditLogsViewModel(
     PagedResult<AuditLogDto> Logs, AuditLogListQuery Filters);

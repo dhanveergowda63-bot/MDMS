@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import Input from "../../../shared/components/forms/Input";
 import { requestPasswordReset } from "../services/passwordResetService";
 import { validateEmail } from "../utils/validation";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./auth.css";
 
 interface ForgotPasswordFormProps {
@@ -17,6 +18,7 @@ export default function ForgotPasswordForm({
   const [error, setError] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { t } = useTranslation();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -51,16 +53,16 @@ export default function ForgotPasswordForm({
         error={error}
       />
       <button type="submit" className="auth-btn" disabled={sending}>
-        {sending ? "Sending…" : "Send reset link"}
+        {sending ? t("Sending…") : t("Send reset link")}
       </button>
       {failed && (
         <p className="auth-error" role="alert">
-          We couldn't send the link right now. Please try again.
+          {t("We couldn't send the link right now. Please try again.")}
         </p>
       )}
       <div className="auth-center">
         <Link to="/login" className="auth-link">
-          Back to Login
+          {t("Back to Login")}
         </Link>
       </div>
     </form>

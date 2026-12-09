@@ -12,6 +12,7 @@ import { useForm } from "../../../shared/hooks/useForm";
 import type { EnterpriseSettings } from "../types/enterprise";
 import { validateSettings } from "../utils/settingsValidation";
 import type { SettingsFormValues } from "../utils/settingsValidation";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const timeZones: SelectOption[] = [
   { value: "Asia/Kolkata", label: "India Standard Time (Asia/Kolkata)" },
@@ -52,16 +53,16 @@ const toFormValues = (s: EnterpriseSettings): SettingsFormValues => ({
   inApp: s.notificationDefaults.inApp,
 });
 
-const unit = (text: string) => (
-  <span className="field__adornment field__unit">{text}</span>
-);
-
 export default function SettingsForm({
   settings,
 }: {
   settings: EnterpriseSettings;
 }) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
+  const unit = (text: string) => (
+    <span className="field__adornment field__unit">{t(text)}</span>
+  );
   // The last saved values: "Reset changes" goes back to these.
   const [initial, setInitial] = useState(() => toFormValues(settings));
   const [saving, setSaving] = useState(false);
@@ -88,7 +89,7 @@ export default function SettingsForm({
   return (
     <form className="page" onSubmit={submit} noValidate>
       <section className="card">
-        <h2 className="card__title">Data retention</h2>
+        <h2 className="card__title">{t("Data retention")}</h2>
         <div className="form-grid">
           <Input
             label="Keep meter readings for"
@@ -114,7 +115,7 @@ export default function SettingsForm({
       </section>
 
       <section className="card">
-        <h2 className="card__title">Policies and rules</h2>
+        <h2 className="card__title">{t("Policies and rules")}</h2>
         <div className="form-grid">
           <Input
             label="Auto-logout after inactivity"
@@ -140,7 +141,7 @@ export default function SettingsForm({
       </section>
 
       <section className="card">
-        <h2 className="card__title">Localisation</h2>
+        <h2 className="card__title">{t("Localisation")}</h2>
         <div className="form-grid">
           <Select
             label="Time zone"
@@ -170,7 +171,7 @@ export default function SettingsForm({
       </section>
 
       <section className="card">
-        <h2 className="card__title">Notification defaults</h2>
+        <h2 className="card__title">{t("Notification defaults")}</h2>
         <Toggle
           label="Email"
           description="Default for new zones: send alerts by email."
@@ -191,7 +192,7 @@ export default function SettingsForm({
         />
         {errors.inApp && (
           <p className="field__error" role="alert">
-            {errors.inApp}
+            {t(errors.inApp)}
           </p>
         )}
       </section>

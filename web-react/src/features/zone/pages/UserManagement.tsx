@@ -17,6 +17,7 @@ import CustomerFormModal from "../components/CustomerFormModal";
 import CsvImportModal from "../components/CsvImportModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const statusOptions = [
   { value: "Active", label: "Active" },
@@ -35,6 +36,7 @@ const columns: Column<User>[] = [
 // About the person (customer account). Devices are on Meter Management.
 export default function UserManagement() {
   const { zoneId, zoneName } = useCurrentZone();
+  const { t } = useTranslation();
   const table = useTableState({
     sort: { field: "name", direction: "asc" },
     filters: { status: "" as UserStatus | "" },
@@ -74,7 +76,7 @@ export default function UserManagement() {
     <div className="page">
       <PageHeader
         title="User management"
-        subtitle={`Customers in zone ${zoneName}`}
+        subtitle={t("Customers in zone {zone}", { zone: zoneName })}
         actions={
           <>
             <Button variant="primary" icon={<UserPlus size={16} />} onClick={() => setAdding(true)}>
@@ -109,13 +111,13 @@ export default function UserManagement() {
             {selected.size > 0 && (
               <>
                 <Button onClick={() => setStatusTarget({ kind: "customer", ids: [...selected], activate: true })}>
-                  Activate {selected.size}
+                  {t("Activate {count}", { count: selected.size })}
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => setStatusTarget({ kind: "customer", ids: [...selected], activate: false })}
                 >
-                  Deactivate {selected.size}
+                  {t("Deactivate {count}", { count: selected.size })}
                 </Button>
               </>
             )}

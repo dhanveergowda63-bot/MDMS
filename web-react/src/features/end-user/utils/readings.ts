@@ -1,6 +1,7 @@
 // Turns daily meter readings into the rows and chart points of the Meter Data page.
 import type { MeterReading } from "../../../shared/types/models";
 import { formatShortDate } from "../../../shared/utils/format";
+import { translate } from "../../../shared/i18n/i18n";
 import { addDays, daysInRange, weekday } from "./dates";
 
 export type Granularity = "day" | "week" | "month";
@@ -91,12 +92,12 @@ function addNotes(buckets: ReadingBucket[], granularity: Granularity) {
   for (const b of buckets) {
     const notes: string[] = [];
     const change = ((perDay(b) - average) / average) * 100;
-    if (perDay(b) === highest) notes.push("Highest usage in this period");
-    else if (perDay(b) === lowest) notes.push("Lowest usage in this period");
-    else if (change >= 20) notes.push(`Above average (+${change.toFixed(0)}%)`);
-    else if (change <= -20) notes.push(`Below average (${change.toFixed(0)}%)`);
-    if (granularity === "day" && [0, 6].includes(weekday(b.startDate))) notes.push("Weekend");
-    if (granularity !== "day" && b.days < (granularity === "week" ? 7 : 28)) notes.push(`${b.days} days only`);
+    if (perDay(b) === highest) notes.push(translate("Highest usage in this period"));
+    else if (perDay(b) === lowest) notes.push(translate("Lowest usage in this period"));
+    else if (change >= 20) notes.push(translate("Above average (+{change}%)", { change: change.toFixed(0) }));
+    else if (change <= -20) notes.push(translate("Below average ({change}%)", { change: change.toFixed(0) }));
+    if (granularity === "day" && [0, 6].includes(weekday(b.startDate))) notes.push(translate("Weekend"));
+    if (granularity !== "day" && b.days < (granularity === "week" ? 7 : 28)) notes.push(translate("{days} days only", { days: b.days }));
     b.notes = notes.join(" · ");
   }
 }

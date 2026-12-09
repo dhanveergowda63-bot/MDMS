@@ -1,6 +1,7 @@
 import { getAll, getJson, getPage, sortFields, toSort } from "../../../services/api";
 import type { PagedResult } from "../../../services/api";
 import type { Paginated, SortState } from "../../../shared/types/api";
+import { formatMonth } from "../../../shared/utils/format";
 import type { Bill, BillDay, BillStatus } from "../types/endUser";
 
 export interface BillListQuery {
@@ -17,6 +18,10 @@ interface BillDto {
   month: string; // first day of the month, "YYYY-MM-01"
   unitsKwh: number;
   amount: number;
+  energyCharge: number | null;
+  fixedCharge: number | null;
+  taxAmount: number | null;
+  lateFee: number;
   amountDue?: number;
   generatedOn: string;
   dueDate: string;
@@ -39,8 +44,7 @@ const BILL_SORTS = sortFields({
 });
 
 // "2026-11-01" -> "Nov 2026"
-export const monthLabel = (month: string) =>
-  new Date(`${month}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+export const monthLabel = formatMonth;
 
 const mapBill = (b: BillDto): Bill => ({
   id: String(b.id),
@@ -50,6 +54,10 @@ const mapBill = (b: BillDto): Bill => ({
   label: monthLabel(b.month),
   unitsKwh: b.unitsKwh,
   amount: b.amount,
+  energyCharge: b.energyCharge ?? null,
+  fixedCharge: b.fixedCharge ?? null,
+  taxAmount: b.taxAmount ?? null,
+  lateFee: b.lateFee ?? 0,
   amountDue: b.amountDue ?? b.amount,
   generatedOn: b.generatedOn,
   dueDate: b.dueDate,

@@ -1,5 +1,7 @@
+using System.Globalization;
 using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
+using Mdms.Contracts.Bills;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Users;
@@ -30,7 +32,8 @@ public sealed class EnterpriseController(
     SettingsApiClient settings,
     TimeProvider clock,
     DashboardsApiClient dashboards,
-    ConsumptionCharts consumption) : Controller
+    ConsumptionCharts consumption,
+    BillsApiClient bills) : Controller
 {
     private const int PageSize = 10;
     // Exports page through the API 100 rows at a time; these keep one download reasonable.
@@ -45,7 +48,8 @@ public sealed class EnterpriseController(
         var zonesTask = ApiSnapshot.ReadAsync(() => zones.AllAsync(ct));
         var summaryTask = ApiSnapshot.ReadAsync(() => dashboards.EnterpriseAsync(ct));
         var customersTask = ApiSnapshot.ReadAsync(() => users.CountAsync(role: Roles.Customer, ct: ct));
-        await Task.WhenAll(zonesTask, summaryTask, customersTask);
+        var billingTask = ApiSnapshot.ReadAsync(() => LatestBillSummaryAsync(ct));
+        await Task.WhenAll(zonesTask, summaryTask, customersTask, billingTask);
 
         var (zoneRows, zoneError) = zonesTask.Result;
         var allZones = zoneRows ?? [];
@@ -67,13 +71,23 @@ public sealed class EnterpriseController(
                 ? $"{Format.Number(unresolved)} unresolved across all severities" : "Open or acknowledged"),
                 criticalCount > 0 ? "danger" : "neutral", "alert") { Link = AlertLinks.EnterpriseCritical(), RefreshKey = "critical" },
         };
+        var (bill, billError) = billingTask.Result;
+        var billingCards = new List<StatCardViewModel>
+        {
+            new(bill is null ? "Billed" : $"Billed for {Format.Month(bill.Month)}", Format.Money(bill?.Billed),
+                billError ?? (bill!.Bills == 0 ? "Not generated yet" : $"{Format.Number(bill.Bills)} bills"), "primary", "receipt"),
+            new("Collected", Format.Money(bill?.Collected), bill is null ? null : $"{Format.Number(bill.Paid)} paid bills", "success", "check"),
+            new("Outstanding", Format.Money(bill?.Outstanding),
+                bill is null ? null : $"{Format.Number(bill.Pending)} pending · {Format.Number(bill.Overdue)} overdue",
+                bill is { Overdue: > 0 } ? "danger" : bill is { Outstanding: > 0 } ? "warning" : "neutral", "clock"),
+        };
         var chart = new BarChartViewModel("Average consumption per zone", "kWh per day, last 30 days",
             summary?.AverageDailyByZone.Select(z => new ChartPoint(z.ZoneName, z.AvgDailyKwh)).ToList() ?? [], Error: summaryError)
         {
             LiveKey = "enterprise"
         };
         var criticalByZone = summary?.UnresolvedCriticalByZone;
-        return View(new EnterpriseDashboardViewModel(cards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
+        return View(new EnterpriseDashboardViewModel(cards, billingCards, chart, summary?.RecentCriticalAlerts ?? [], allZones,
             ZoneMapViewModel.FromZones(allZones, criticalByZone, zoneError), summaryError, criticalByZone));
     }
 
@@ -183,6 +197,7 @@ public sealed class EnterpriseController(
     {
         (search, status, tariff, sort) = MeterFilters(search, status, tariff, sort);
         var rows = await meters.AllAsync(zoneId, null, status, tariff, search, sort, ct);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Meters, null, ct);
         return Csv(ExportTables.Meters(rows), "meters");
     }
 
@@ -217,6 +232,7 @@ public sealed class EnterpriseController(
     {
         (search, role, status, sort) = UserFilters(search, role, status, sort);
         var rows = await users.AllAsync(zoneId, role, status, ct, search, sort);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.Users, null, ct);
         return Csv(ExportTables.Users(rows), "users");
     }
 
@@ -298,6 +314,7 @@ public sealed class EnterpriseController(
         DateOnly? from = null, DateOnly? to = null, string? sort = null, int? userId = null, int? zoneId = null, CancellationToken ct = default)
     {
         var (rows, _) = await auditLogs.AllAsync(AuditFilters(search, status, from, to, sort, userId, zoneId), AuditCsvLimit, ct);
+        await auditLogs.RecordExportAsync("Csv", ExportResources.AuditLogs, null, ct);
         return Csv(ExportTables.AuditLogs(rows), "audit-logs");
     }
 
@@ -316,9 +333,93 @@ public sealed class EnterpriseController(
         if (filters.ZoneId is int auditZone) parts.Add($"zone #{auditZone}");
 
         var now = clock.GetUtcNow();
+        await auditLogs.RecordExportAsync("Pdf", ExportResources.AuditLogs, null, ct);
         return File(PdfReports.AuditLog(rows, total, filters.From, filters.To, string.Join(" · ", parts), now),
             "application/pdf", PdfReports.FileName("audit-logs", now));
     }
+
+    [HttpGet("billing")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Billing(string? month, CancellationToken ct)
+    {
+        var months = FinishedMonths(12);
+        string selected = months.Any(m => m.Value == month) ? month! : months[0].Value;
+        string label = months.First(m => m.Value == selected).Label;
+        var (year, number) = ParseMonth(selected);
+
+        var (s, error) = await ApiSnapshot.ReadAsync(() => bills.SummaryAsync(year, number, ct));
+        var cards = new List<StatCardViewModel>
+        {
+            new($"Bills for {label}", s is null ? Format.Empty : Format.Number(s.Bills),
+                error ?? (s!.Bills == 0 ? "Not generated yet" : $"{s.Pending} pending · {s.Overdue} overdue · {s.Paid} paid"),
+                "primary", "receipt"),
+            new("Billed", Format.Money(s?.Billed), "Bill amounts plus late fees", "neutral", "receipt"),
+            new("Collected", Format.Money(s?.Collected), "Paid bills", "success", "check"),
+            new("Outstanding", Format.Money(s?.Outstanding), "Pending and overdue bills",
+                s is { Overdue: > 0 } ? "danger" : s is { Outstanding: > 0 } ? "warning" : "neutral", "clock"),
+        };
+        return View(new EnterpriseBillingViewModel(selected, label, months, cards, error));
+    }
+
+    [HttpPost("billing/generate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateBills(string month, CancellationToken ct)
+    {
+        var months = FinishedMonths(12);
+        if (months.FirstOrDefault(m => m.Value == month) is not { } chosen)
+        {
+            return Toast("Choose a finished month to bill.", "error", null);
+        }
+        var (year, number) = ParseMonth(chosen.Value);
+        try
+        {
+            var r = await bills.GenerateAsync(year, number, ct);
+            return Toast($"{chosen.Label}: {r.Created} bills created, {r.Skipped} already billed.", "success", chosen.Value);
+        }
+        catch (ApiException ex) when (ex is ApiValidationException or ApiConflictException)
+        {
+            string message = ex is ApiValidationException v ? string.Join(" ", v.Errors.Values.SelectMany(e => e)) : ex.Message;
+            return Toast(message, "error", chosen.Value);
+        }
+    }
+
+    [HttpPost("billing/process-due")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProcessDueBills(string? month, CancellationToken ct)
+    {
+        var r = await bills.ProcessDueAsync(ct);
+        return Toast($"{r.Overdue} bills marked overdue, {r.Reminded} due-date reminders sent.", "success", month);
+    }
+
+    // Post/redirect/get back to the billing page of that month, with the result as a toast.
+    private RedirectToActionResult Toast(string message, string tone, string? month)
+    {
+        TempData["Toast"] = message;
+        TempData["ToastTone"] = tone;
+        return RedirectToAction(nameof(Billing), new { month });
+    }
+
+    // The last `count` finished months in India time, newest first: ("2026-11", "November 2026").
+    private List<SelectOption> FinishedMonths(int count)
+    {
+        var today = DateOnly.FromDateTime(Format.ToIndia(clock.GetUtcNow()).DateTime);
+        var first = new DateOnly(today.Year, today.Month, 1);
+        return Enumerable.Range(1, count)
+            .Select(i => first.AddMonths(-i))
+            .Select(m => new SelectOption(m.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.ToString("MMMM yyyy", CultureInfo.InvariantCulture)))
+            .ToList();
+    }
+
+    // The dashboard shows the last finished month, or the month before it while the last one is not billed yet.
+    private async Task<BillMonthSummaryDto> LatestBillSummaryAsync(CancellationToken ct)
+    {
+        var months = FinishedMonths(2).Select(m => ParseMonth(m.Value)).ToList();
+        var last = await bills.SummaryAsync(months[0].Year, months[0].Month, ct);
+        return last.Bills > 0 ? last : await bills.SummaryAsync(months[1].Year, months[1].Month, ct);
+    }
+
+    private static (int Year, int Month) ParseMonth(string value) =>
+        (int.Parse(value[..4], CultureInfo.InvariantCulture), int.Parse(value[5..], CultureInfo.InvariantCulture));
 
     [HttpGet("settings")]
     public async Task<IActionResult> Settings(CancellationToken ct)

@@ -12,6 +12,7 @@ import { createZone, updateZone } from "../services/zoneService";
 import { emptyZoneForm, validateZone } from "../utils/zoneValidation";
 import type { ZoneFormErrors, ZoneFormValues } from "../utils/zoneValidation";
 import type { Zone } from "../../../shared/types/models";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const FORM_ID = "zone-form";
 
@@ -23,6 +24,7 @@ interface ZoneFormProps {
 
 function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const creating = zone === null;
   const [values, setValues] = useState<ZoneFormValues>(
     zone
@@ -74,8 +76,8 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
         : await updateZone(zone.id, details);
       showToast(
         creating
-          ? `Zone ${saved.name} added. ${saved.adminName} gets an email to set a password.`
-          : `Zone ${saved.name} saved.`,
+          ? t("Zone {name} added. {admin} gets an email to set a password.", { name: saved.name, admin: saved.adminName })
+          : t("Zone {name} saved.", { name: saved.name }),
         "success",
       );
       onSaved();
@@ -141,7 +143,7 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
         </Button>
         {pickerOpen && (
           <>
-            <p className="field__hint">Click the map or drag the marker to set the coordinates.</p>
+            <p className="field__hint">{t("Click the map or drag the marker to set the coordinates.")}</p>
             <LocationPicker point={hasCoordinates(point) ? point : null} onPick={(selected) => {
               setValues((previous) => ({
                 ...previous,
@@ -155,7 +157,7 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
       </div>
       <div className="field">
         <label htmlFor="zone-description" className="field__label">
-          Description
+          {t("Description")}
         </label>
         <textarea
           id="zone-description"
@@ -168,7 +170,7 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
         />
         {errors.description && (
           <p className="field__error" role="alert">
-            {errors.description}
+            {t(errors.description)}
           </p>
         )}
       </div>
@@ -206,14 +208,13 @@ function ZoneForm({ zone, onSaving, onSaved }: ZoneFormProps) {
             />
           </div>
           <p className="field__hint">
-            A zone admin account is created with the zone. The admin sets a
-            password from an email link.
+            {t("A zone admin account is created with the zone. The admin sets a password from an email link.")}
           </p>
         </>
       ) : (
         <p className="field__hint">
-          Zone admin: <strong>{zone.adminName || "none"}</strong>. Edit the
-          admin's details in User &amp; role management.
+          {t("Zone admin:")} <strong>{zone.adminName || t("none")}</strong>.{" "}
+          {t("Edit the admin's details in User & role management.")}
         </p>
       )}
     </form>
@@ -235,6 +236,7 @@ export default function ZoneFormModal({
   onSaved,
 }: ZoneFormModalProps) {
   const [saving, setSaving] = useState(false);
+  const { t } = useTranslation();
 
   const close = () => {
     setSaving(false);
@@ -245,7 +247,7 @@ export default function ZoneFormModal({
     <Modal
       open={open}
       onClose={saving ? () => {} : close}
-      title={zone ? `Edit ${zone.name}` : "Add zone"}
+      title={zone ? t("Edit {name}", { name: zone.name }) : "Add zone"}
       footer={
         <>
           <Button onClick={close} disabled={saving}>

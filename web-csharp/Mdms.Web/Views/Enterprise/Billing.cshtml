@@ -1,0 +1,43 @@
+@model Mdms.Web.ViewModels.Enterprise.EnterpriseBillingViewModel
+@{
+    ViewData["Title"] = "Billing";
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Billing</h1>
+        <p class="page-header__subtitle">Generate monthly bills with the official tariff and follow what is paid</p>
+    </div>
+    <form class="page-header__actions no-print" method="get" action="/enterprise/billing">
+        <label class="field field--compact">
+            <span class="field__label">Billing month</span>
+            <select class="field__input" name="month" data-autosubmit>
+                @foreach (var m in Model.Months)
+                {
+                    <option value="@m.Value" selected="@(m.Value == Model.Month)">@m.Label</option>
+                }
+            </select>
+        </label>
+    </form>
+</div>
+
+<partial name="_StatCards" model="Model.Cards" />
+
+<div class="grid grid--2">
+    <section class="card">
+        <h2 class="card__title">Generate bills for @Model.MonthLabel</h2>
+        <p>Every customer with an active meter gets a bill for @Model.MonthLabel from their readings, due on the 12th of the next month, and is notified. Customers who already have a bill for this month are skipped, so running it again is safe.</p>
+        <form method="post" action="/enterprise/billing/generate" asp-antiforgery="true">
+            <input type="hidden" name="month" value="@Model.Month" />
+            <button type="submit" class="btn btn--primary" data-busy-text="Generating…">@Icons.Svg("receipt", 16) Generate bills</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2 class="card__title">Due-date check</h2>
+        <p>Unpaid bills past their due date become overdue with the late fee, and customers with a bill due in the next days get a reminder. Each bill is handled only once. The API also runs this on a schedule when it is turned on.</p>
+        <form method="post" action="/enterprise/billing/process-due" asp-antiforgery="true">
+            <input type="hidden" name="month" value="@Model.Month" />
+            <button type="submit" class="btn btn--secondary" data-busy-text="Checking…">@Icons.Svg("bell", 16) Run due-date check</button>
+        </form>
+    </section>
+</div>

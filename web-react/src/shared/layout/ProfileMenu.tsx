@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, LogOut, User } from "lucide-react";
 import { useAuth } from "../auth/auth-context";
+import { useTranslation } from "../i18n/useTranslation";
 
 interface ProfileMenuProps {
   account: { name: string; email: string };
@@ -20,6 +21,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { logout } = useAuth();
+  const { t } = useTranslation();
 
   // RequireAuth sends the signed-out user to Login.
   const handleLogout = () => {
@@ -46,7 +48,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
       <button
         type="button"
         className="profile-menu__trigger"
-        aria-label={`Profile menu for ${account.name}`}
+        aria-label={t("Profile menu for {name}", { name: account.name })}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -65,7 +67,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
             <span className="muted">{roleLabel}</span>
           </div>
           <Link to="/profile" role="menuitem" className="menu__item" onClick={() => setOpen(false)}>
-            <User size={16} /> Profile & Settings
+            <User size={16} /> {t("Profile & Settings")}
           </Link>
           <button
             type="button"
@@ -73,7 +75,7 @@ export default function ProfileMenu({ account, roleLabel }: ProfileMenuProps) {
             className="menu__item menu__item--danger"
             onClick={handleLogout}
           >
-            <LogOut size={16} /> Logout
+            <LogOut size={16} /> {t("Logout")}
           </button>
         </div>
       )}

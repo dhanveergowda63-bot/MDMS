@@ -22,6 +22,8 @@ import { getMeterDataContext, getPeriodReadings } from "../services/meterDataSer
 import { addDays, daysInRange } from "../utils/dates";
 import { compareBuckets, groupReadings } from "../utils/readings";
 import type { Granularity, ReadingBucket } from "../utils/readings";
+import { translate as t } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "../components/endUser.css";
 
 // This page is the detailed analysis: any date range, grouping, comparison with the
@@ -47,9 +49,9 @@ interface DateRange {
 function validateRange(range: DateRange, firstDate: string, lastDate: string) {
   const errors: Partial<Record<keyof DateRange, string>> = {};
   if (!range.from) errors.from = "Choose a start date.";
-  else if (range.from < firstDate) errors.from = `Readings start on ${formatDate(firstDate)}.`;
+  else if (range.from < firstDate) errors.from = t("Readings start on {date}.", { date: formatDate(firstDate) });
   if (!range.to) errors.to = "Choose an end date.";
-  else if (range.to > lastDate) errors.to = `The latest reading is from ${formatDate(lastDate)}.`;
+  else if (range.to > lastDate) errors.to = t("The latest reading is from {date}.", { date: formatDate(lastDate) });
   if (range.from && range.to && range.from > range.to) errors.to = "The end date must be after the start date.";
   return errors;
 }
@@ -59,6 +61,7 @@ export default function MeterDataPage() {
   const [granularity, setGranularity] = useState<Granularity>("day");
   const [chosenRange, setChosenRange] = useState<DateRange | null>(null);
   const [page, setPage] = useState(1);
+  useTranslation(); // re-render on a language change
 
   // 1. Which meter, and which dates have readings (limits for the date pickers).
   const context = useApi((signal) => getMeterDataContext(customerId, signal), `meter-data:${customerId}`);
@@ -124,7 +127,11 @@ export default function MeterDataPage() {
         title="Meter data"
         subtitle={
           ctx
-            ? `Detailed readings of smart meter ${ctx.meter.id} · data from ${formatDate(firstDate)} to ${formatDate(lastDate)}`
+            ? t("Detailed readings of smart meter {id} · data from {from} to {to}", {
+                id: ctx.meter.id,
+                from: formatDate(firstDate),
+                to: formatDate(lastDate),
+              })
             : "Detailed readings and usage analysis"
         }
       />
@@ -160,7 +167,7 @@ export default function MeterDataPage() {
           icon={<Zap size={18} />}
           loading={loading}
           value={formatKwh(data ? totalKwh : null)}
-          hint={data && `${days} days of readings`}
+          hint={data && t("{days} days of readings", { days })}
         />
         <StatCard
           label="Daily average"
@@ -178,7 +185,11 @@ export default function MeterDataPage() {
             data &&
             (change === null
               ? "No full previous period to compare with"
-              : `${formatKwh(previousKwh)} from ${formatShortDate(data.previousFrom)} to ${formatShortDate(data.previousTo)}`)
+              : t("{units} from {from} to {to}", {
+                  units: formatKwh(previousKwh),
+                  from: formatShortDate(data.previousFrom),
+                  to: formatShortDate(data.previousTo),
+                }))
           }
         />
         <StatCard
@@ -194,7 +205,12 @@ export default function MeterDataPage() {
         title="Current vs previous period"
         subtitle={
           data &&
-          `${formatShortDate(range.from)} – ${formatShortDate(range.to)} compared with ${formatShortDate(data.previousFrom)} – ${formatShortDate(data.previousTo)}`
+          t("{from} – {to} compared with {prevFrom} – {prevTo}", {
+            from: formatShortDate(range.from),
+            to: formatShortDate(range.to),
+            prevFrom: formatShortDate(data.previousFrom),
+            prevTo: formatShortDate(data.previousTo),
+          })
         }
         range={granularity}
         ranges={granularities}

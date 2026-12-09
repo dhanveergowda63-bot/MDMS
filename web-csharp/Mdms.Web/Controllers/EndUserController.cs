@@ -1,4 +1,6 @@
+using System.Globalization;
 using Mdms.Contracts.Alerts;
+using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Bills;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Notifications;
@@ -27,7 +29,8 @@ public sealed class EndUserController(
     NotificationsApiClient notifications,
     AlertsApiClient alerts,
     TimeProvider clock,
-    ConsumptionCharts consumption) : Controller
+    ConsumptionCharts consumption,
+    AuditLogsApiClient auditLogs) : Controller
 {
     private const int PageSize = 10;
 
@@ -108,6 +111,7 @@ public sealed class EndUserController(
         BillDetailsDto details = await bills.GetAsync(id, ct);
         if (details.Bill.CustomerId != User.Id()) return NotFound();
 
+        await auditLogs.RecordExportAsync("Pdf", ExportResources.Bill, id.ToString(CultureInfo.InvariantCulture), ct);
         return File(PdfReports.Bill(details, clock.GetUtcNow()), "application/pdf",
             $"MDMS-bill-{details.Bill.Id}-{details.Bill.Month:yyyy-MM}.pdf");
     }

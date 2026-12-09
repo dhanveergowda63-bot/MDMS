@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./data.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface PaginationProps {
   page: number;
@@ -22,14 +23,15 @@ function pageList(current: number, last: number): (number | "…")[] {
 }
 
 export default function Pagination({ page, pageSize, total, onPageChange }: PaginationProps) {
+  const { t } = useTranslation();
   const last = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
 
   return (
-    <nav className="pagination" aria-label="Pagination">
+    <nav className="pagination" aria-label={t("Pagination")}>
       <span className="pagination__info">
-        Showing {from}–{to} of {total}
+        {t("Showing {from}–{to} of {total}", { from, to, total })}
       </span>
       <div className="pagination__pages">
         <button
@@ -37,9 +39,9 @@ export default function Pagination({ page, pageSize, total, onPageChange }: Pagi
           className="pagination__btn"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          aria-label="Previous page"
+          aria-label={t("Previous page")}
         >
-          <ChevronLeft size={16} /> <span className="pagination__label">Previous</span>
+          <ChevronLeft size={16} /> <span className="pagination__label">{t("Previous")}</span>
         </button>
         {pageList(page, last).map((p, i) =>
           p === "…" ? (
@@ -63,9 +65,9 @@ export default function Pagination({ page, pageSize, total, onPageChange }: Pagi
           className="pagination__btn"
           disabled={page >= last}
           onClick={() => onPageChange(page + 1)}
-          aria-label="Next page"
+          aria-label={t("Next page")}
         >
-          <span className="pagination__label">Next</span> <ChevronRight size={16} />
+          <span className="pagination__label">{t("Next")}</span> <ChevronRight size={16} />
         </button>
       </div>
     </nav>

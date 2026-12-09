@@ -126,7 +126,7 @@ The default tariff lives in the API's `Tariff` configuration and is applied by `
 | Due date | 12th of the following month |
 | Late fee | ₹25 |
 
-The 256 kWh worked example is ₹1,276.80 before the late fee. On an approved test database, `dotnet run --project backend/Mdms.Api -- --generate-bills 2026-11` generates bills for a finished month. `--process-due-bills` runs the due processing job once, and `--reprice-seeded-bills` recalculates seeded bills. These commands and `--seed` write database records. The retention cleanup CLI is in upstream `main` and belongs to final integration. Keep its write mode out of the shared demo.
+The 256 kWh worked example is ₹1,276.80 before the late fee. On an approved test database, `dotnet run --project backend/Mdms.Api -- --generate-bills 2026-11` generates bills for a finished month. `--process-due-bills` runs the due processing job once, and `--reprice-seeded-bills` recalculates seeded bills. These commands and `--seed` write database records. Use `--retention-cleanup --dry-run` to preview retention counts during a shared demo.
 
 ---
 
@@ -640,7 +640,7 @@ dotnet run --file backend/scripts/latest-readings-smoke.cs --no-launch-profile
 dotnet ef migrations has-pending-model-changes --project backend/Mdms.Data --startup-project backend/Mdms.Data
 ```
 
-The latest-readings smoke fixture starts a loopback API and intercepts database commands. It checks HTTP authorization, cursor precision, cancellation, and snapshot cutoffs without connecting to PostgreSQL. From `web-react/`, run `npm run build`, `npm run lint`, and `node --test scripts/meter-map.test.mjs`.
+The latest-readings smoke fixture starts a loopback API and intercepts database commands. It checks HTTP authorization, cursor precision, cancellation, and snapshot cutoffs without connecting to PostgreSQL. From `web-react/`, run `npm run build`, `npm run lint`, `npm run i18n:check`, and `node --test scripts/meter-map.test.mjs`.
 
 For the shared Prisma demonstration, keep all three worker switches false and SMTP disabled. Verify the database target and sign in to MVC with an approved demo account. Show the persisted reading history, matching dashboard counts and map details, alert records `#41`, `#42`, and `#43`, the occurrence-backed replay result, and the audit and inbox entries. Use the simulator's dry-run mode to show the selected meter and proposed readings. Run live ingestion, lifecycle mutations, billing, or payment only in an approved test environment or a coordinated window with approval for the specific records. Rehearse the billing and payment portion on the integrated branch. This branch documents a local frontend demo against the approved API.
 
@@ -650,7 +650,7 @@ For the shared Prisma demonstration, keep all three worker switches false and SM
 - Database-free tests exercise rule logic and SQL construction. PostgreSQL locking, transaction handling, and persistence require database-backed tests.
 - Automatic evaluation uses bounded pages and has no strict meter allowlist. Shared database write tests need team coordination, approved records, and a preflight for every rule that can run.
 - Automatic notification delivery is best effort with no restart-safe retry. External SMTP delivery was untested in the controlled runs. SMS delivery is simulated.
-- Alert lifecycle and incremental live-chart parity in React is incomplete under the MVC-first implementation. The separate localisation, billing, payment, and retention changes on newer `main` still require integrated verification.
+- React has partial parity with the MVC alert lifecycle and incremental live charts.
 - The controlled synthetic readings and alert records remain in shared Prisma. The seed contains mostly daily readings, so its hourly chart has sparse data. The map requires network access to load OpenFreeMap tiles.
 - Authentication uses hashed passwords, short-lived JWT access tokens and rotating refresh tokens. Enterprise settings determine inactivity expiry. Specific failed-login messages can disclose whether an account exists.
 
@@ -746,3 +746,15 @@ A zone admin can import customers and meters from a CSV file, into **their own z
    - `dotnet build backend/Mdms.Api` and `dotnet build web-csharp/Mdms.Web`
    - in `web-react/`: `npx tsc -b` and `npx eslint src`
 5. Push and open a pull request. A teammate reviews it before it is merged.
+
+
+## Payments, notifications and localisation (Shefali)
+
+**Live React app:** <your Vercel link>
+
+- **Pay a bill** (Customer → Bills → Pay): choose UPI, card or net banking. The payment goes through a mock gateway (about 80% succeed). The amount always comes from the server: bill amount plus the late fee if the bill is overdue.
+- **Safe payments:** a paid bill cannot be paid again, the same request sent twice (double click, refresh) is charged once, a failed payment leaves the bill unpaid, and another customer's bill returns "not found".
+- **Receipts and history:** after paying, download a PDF receipt. Customer → Payment history lists every attempt (success and failed).
+- **Notifications:** bill generated, payment due soon, overdue, payment received/failed and alerts are saved in-app. Email (MailKit) and SMS (simulated) are sent only if the user turned that channel on in their profile.
+- **Language and formats:** choose English, हिन्दी or ಕನ್ನಡ in the header. Dates and amounts follow the Enterprise time zone and currency (Enterprise → Settings). Downloaded PDFs and CSVs stay in English.
+- **Tests:** `dotnet test backend/Mdms.Tests` — 11 tests in `Payments/` cover the payment rules and the notification preferences.

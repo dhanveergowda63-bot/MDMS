@@ -32,6 +32,7 @@ public static class Menu
         new("Meter Management", "/enterprise/meters", "gauge"),
         new("User & Role Management", "/enterprise/users", "users"),
         new("Reports & Analytics", "/enterprise/reports", "chart"),
+        new("Billing", "/enterprise/billing", "receipt"),
         new("Alerts", "/enterprise/alerts", "bell"),
         new("Audit Logs", "/enterprise/audit-logs", "list"),
         new("Settings", "/enterprise/settings", "settings"),

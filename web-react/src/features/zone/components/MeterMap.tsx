@@ -17,6 +17,7 @@ import { getAllZoneMeters } from "../services/meterService";
 import { classifyMeter, getMeterLocations, meterMapColors, noMeterAlerts, summarizeMeterAlerts } from "../utils/meterMapStatus";
 import type { MeterMapStatus } from "../utils/meterMapStatus";
 import MeterMapPopup from "./MeterMapPopup";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./meterMap.css";
 
 const LOCAL_ZOOM = 14;
@@ -51,6 +52,7 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
   const meters = useApi((signal) => getAllZoneMeters(zoneId, meterQuery, signal), `map-meters:${zoneId}:${version}`);
   const alerts = useApi((signal) => getUnresolvedZoneAlerts(zoneId, signal), `map-alerts:${zoneId}:${version}`);
   const [map, setMap] = useState<MapRef | null>(null);
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<MeterMapStatus | "">("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fitted = useRef<{ map: MapRef; positions: string } | null>(null);
@@ -83,8 +85,8 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
     <section className="card" aria-labelledby="meter-map-title">
       <div className="mdms-map__heading">
         <div>
-          <h2 id="meter-map-title" className="card__title">Meter locations</h2>
-          <p className="meter-map__subtitle muted">Monitor meter locations and alerts across your zone.</p>
+          <h2 id="meter-map-title" className="card__title">{t("Meter locations")}</h2>
+          <p className="meter-map__subtitle muted">{t("Monitor meter locations and alerts across your zone.")}</p>
         </div>
         <div className="row">
           <Button size="sm" onClick={onRefresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh map"}</Button>
@@ -96,11 +98,11 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
 
       {meters.data && (
         <div className="meter-map__toolbar">
-          <dl className="meter-map__coverage" aria-label="Location coverage">
-            <div><dt>Total meters</dt><dd>{formatNumber(total, 0)}</dd></div>
-            <div><dt>Mapped</dt><dd>{formatNumber(mapped.length, 0)}</dd></div>
-            <div><dt>Unmapped</dt><dd>{formatNumber(unmapped.length, 0)}</dd></div>
-            <div><dt>Coverage</dt><dd>{formatNumber(coverage)}%</dd></div>
+          <dl className="meter-map__coverage" aria-label={t("Location coverage")}>
+            <div><dt>{t("Total meters")}</dt><dd>{formatNumber(total, 0)}</dd></div>
+            <div><dt>{t("Mapped")}</dt><dd>{formatNumber(mapped.length, 0)}</dd></div>
+            <div><dt>{t("Unmapped")}</dt><dd>{formatNumber(unmapped.length, 0)}</dd></div>
+            <div><dt>{t("Coverage")}</dt><dd>{formatNumber(coverage)}%</dd></div>
           </dl>
           {mapped.length > 0 && (
             <div className="meter-map__filter">
@@ -112,25 +114,30 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
                 value={filter}
                 onChange={(event) => setFilter(event.target.value as MeterMapStatus | "")}
               />
-              <span className="muted" role="status">{formatNumber(visible.length, 0)} of {formatNumber(mapped.length, 0)} mapped shown</span>
+              <span className="muted" role="status">
+                {t("{shown} of {mapped} mapped shown", {
+                  shown: formatNumber(visible.length, 0),
+                  mapped: formatNumber(mapped.length, 0),
+                })}
+              </span>
             </div>
           )}
         </div>
       )}
 
-      {Boolean(meters.error) && <p className="mdms-map__message" role="alert">Could not refresh meter locations. {errorMessage(meters.error)}</p>}
-      {Boolean(alerts.error) && <p className="mdms-map__message" role="alert">Alert information unavailable. Use Refresh map to try again.</p>}
-      {coordinateFieldsMissing && <p className="mdms-map__message" role="status">The meter API did not return coordinate fields. Meter coordinates require a compatible API deployment.</p>}
+      {Boolean(meters.error) && <p className="mdms-map__message" role="alert">{t("Could not refresh meter locations.")} {t(errorMessage(meters.error))}</p>}
+      {Boolean(alerts.error) && <p className="mdms-map__message" role="alert">{t("Alert information unavailable. Use Refresh map to try again.")}</p>}
+      {coordinateFieldsMissing && <p className="mdms-map__message" role="status">{t("The meter API did not return coordinate fields. Meter coordinates require a compatible API deployment.")}</p>}
       {meters.loading && !meters.data && <Skeleton height={380} radius={8} />}
 
       {meters.data && (
         <>
-          {total === 0 && <p className="mdms-map__message muted">No meters are registered in this zone.</p>}
-          {total > 0 && !mapped.length && <p className="mdms-map__message muted">Meter locations will appear after installation coordinates are saved.</p>}
-          {mapped.length > 0 && !visible.length && <p className="mdms-map__message muted">No mapped meters match the selected status.</p>}
-          <MapSurface ref={setMap} label="Zone meter map" initialViewState={DEFAULT_MAP_VIEW} onClick={() => setSelectedId(null)}>
+          {total === 0 && <p className="mdms-map__message muted">{t("No meters are registered in this zone.")}</p>}
+          {total > 0 && !mapped.length && <p className="mdms-map__message muted">{t("Meter locations will appear after installation coordinates are saved.")}</p>}
+          {mapped.length > 0 && !visible.length && <p className="mdms-map__message muted">{t("No mapped meters match the selected status.")}</p>}
+          <MapSurface ref={setMap} label={t("Zone meter map")} initialViewState={DEFAULT_MAP_VIEW} onClick={() => setSelectedId(null)}>
             {visible.map(({ meter, status }) => {
-              const label = `${meter.id} · ${status}`;
+              const label = `${meter.id} · ${t(status)}`;
               return (
                 <Marker key={meter.id} longitude={meter.longitude} latitude={meter.latitude}>
                   <button
@@ -168,16 +175,16 @@ export default function MeterMap({ zoneId, zoneCenter, version, onRefresh }: Pro
       )}
 
       {mapped.length > 0 && (
-        <ul className="meter-map__legend" aria-label="Map status legend">
+        <ul className="meter-map__legend" aria-label={t("Map status legend")}>
           {statuses.map((status) => (
-            <li key={status}><span aria-hidden="true" style={{ backgroundColor: meterMapColors[status] }} />{status}</li>
+            <li key={status}><span aria-hidden="true" style={{ backgroundColor: meterMapColors[status] }} />{t(status)}</li>
           ))}
         </ul>
       )}
       {unmapped.length > 0 && (
         <details className="mdms-map__directory">
-          <summary>{formatNumber(unmapped.length, 0)} {unmapped.length === 1 ? "meter without a location" : "meters without a location"}</summary>
-          <p className="mdms-map__message muted">Open a meter in Meter Management and choose Edit to assign its location.</p>
+          <summary>{formatNumber(unmapped.length, 0)} {t(unmapped.length === 1 ? "meter without a location" : "meters without a location")}</summary>
+          <p className="mdms-map__message muted">{t("Open a meter in Meter Management and choose Edit to assign its location.")}</p>
           <ul className="meter-map__directory">
             {unmapped.map((meter) => (
               <li key={meter.id}><Link className="link" to={`/zone/meters?q=${encodeURIComponent(meter.id)}`}>{meter.id}</Link> · {meter.ownerName}</li>

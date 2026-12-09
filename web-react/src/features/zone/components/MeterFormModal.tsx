@@ -18,6 +18,8 @@ import { createCustomer, getZoneCustomerOptions } from "../services/customerServ
 import { createMeter, updateMeter } from "../services/meterService";
 import { normalizeMeterNumber, validateCustomerForm, validateMeterForm } from "../utils/validation";
 import type { CustomerFormValues, MeterFormValues } from "../types/zone";
+import { translate } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 import "./meterForm.css";
 
 const tariffOptions = [
@@ -33,7 +35,7 @@ function responseError(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined;
   if (status === 401) return "Your session has expired. Sign in again.";
   if (status === 403) return "You do not have permission to complete this operation.";
-  if (status && status >= 500) return `The server could not complete the save (${status}).`;
+  if (status && status >= 500) return translate("The server could not complete the save ({status}).", { status });
   return errorMessage(error);
 }
 
@@ -63,6 +65,7 @@ interface MeterFormModalProps {
 // Add meter: POST /meters. Edit: PUT /meters/{id}.
 export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, onClose, onSaved }: MeterFormModalProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const writeInFlight = useRef(false);
@@ -170,7 +173,7 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
         Object.keys(fieldErrors).length ? "Check the highlighted fields and retry." : responseError(error);
       const prefix = saveStage === "customer" ? "The customer could not be created." :
         customer ? "The customer was created, but the meter could not be saved." : "The meter could not be saved.";
-      setSaveError(`${prefix} ${detail}`);
+      setSaveError(`${t(prefix)} ${t(detail)}`);
       if (fieldErrors.ownerId || duplicateCustomer) refreshCustomers();
       focusError();
       return;
@@ -179,12 +182,16 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
       setStage(null);
     }
 
-    const action = editing ? "saved" : "added";
-    const message = `Meter ${saved.id} ${action}.`;
+    const message = t(editing ? "Meter {id} saved." : "Meter {id} added.", { id: saved.id });
     if (coordinates.latitude !== null && (saved.latitude !== coordinates.latitude || saved.longitude !== coordinates.longitude)) {
-      showToast(`${message} The API did not confirm the selected installation location.`, "info");
+      showToast(`${message} ${t("The API did not confirm the selected installation location.")}`, "info");
     } else {
-      showToast(customer && saved.ownerId === customer.id ? `${message} Customer ${customer.name} created.` : message, "success");
+      showToast(
+        customer && saved.ownerId === customer.id
+          ? `${message} ${t("Customer {name} created.", { name: customer.name })}`
+          : message,
+        "success",
+      );
     }
     onSaved(saved);
     onClose();
@@ -199,7 +206,7 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
     <Modal
       open
       onClose={close}
-      title={editing ? `Edit meter ${meter.id}` : "Add meter"}
+      title={editing ? t("Edit meter {id}", { id: meter.id }) : "Add meter"}
       footer={
         <>
           <Button onClick={close} disabled={saving}>Cancel</Button>
@@ -222,7 +229,7 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
           />
           {!editing && (
             <fieldset className="meter-form__assignment">
-              <legend className="field__label">Customer assignment</legend>
+              <legend className="field__label">{t("Customer assignment")}</legend>
               <div className="row">
                 <label>
                   <input
@@ -230,9 +237,9 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
                     name={`${formId}-owner`}
                     checked={values.ownerMode === "existing"}
                     onChange={() => setFields({ ownerMode: "existing", ownerId: values.ownerId || createdCustomer?.id || "" })}
-                  /> Existing customer
+                  /> {t("Existing customer")}
                 </label>
-                <label><input type="radio" name={`${formId}-owner`} checked={values.ownerMode === "new"} onChange={() => setField("ownerMode", "new")} /> Create a new customer</label>
+                <label><input type="radio" name={`${formId}-owner`} checked={values.ownerMode === "new"} onChange={() => setField("ownerMode", "new")} /> {t("Create a new customer")}</label>
               </div>
             </fieldset>
           )}
@@ -247,11 +254,15 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
                 error={errors.ownerId}
               />
               {Boolean(customers.error) && (
-                <p className="field__error" role="alert">Could not load customers. <Button size="sm" onClick={refreshCustomers}>Retry customers</Button></p>
+                <p className="field__error" role="alert">{t("Could not load customers.")} <Button size="sm" onClick={refreshCustomers}>Retry customers</Button></p>
               )}
             </>
           ) : createdCustomer ? (
-            <p className="field__hint" role="status">Customer <strong>{createdCustomer.name} ({createdCustomer.id})</strong> was created. The meter will be assigned to this account.</p>
+            <p className="field__hint" role="status">
+              {t("Customer {name} was created. The meter will be assigned to this account.", {
+                name: `${createdCustomer.name} (${createdCustomer.id})`,
+              })}
+            </p>
           ) : (
             <>
               <Input label="Full name" value={values.name} onChange={(e) => setField("name", e.target.value)} error={errors.name} autoComplete="off" />
@@ -259,7 +270,9 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
                 <Input label="Email" type="email" value={values.email} onChange={(e) => setField("email", e.target.value)} error={errors.email} autoComplete="off" />
                 <Input label="Phone" type="tel" value={values.phone} onChange={(e) => setField("phone", e.target.value)} error={errors.phone} autoComplete="off" />
               </div>
-              <p className="field__hint">The customer joins <strong>{zoneName}</strong> and sets their password through the existing account setup email.</p>
+              <p className="field__hint">
+                {t("The customer joins {zone} and sets their password through the existing account setup email.", { zone: zoneName })}
+              </p>
             </>
           )}
           <Input
@@ -307,15 +320,15 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
             />
           </div>
           <div className="mdms-location-picker" inert={saving}>
-            {meter && !hasCoordinates(meter) && <p className="field__hint">This meter has no mapped installation location.</p>}
+            {meter && !hasCoordinates(meter) && <p className="field__hint">{t("This meter has no mapped installation location.")}</p>}
             <Button onClick={() => setPickerOpen(!pickerOpen)} aria-expanded={pickerOpen}>
               {pickerOpen ? "Hide location picker" : "Choose on map"}
             </Button>
             {pickerOpen && (
               <>
-                <p className="field__hint">Click the map or drag the marker to set the coordinates.</p>
+                <p className="field__hint">{t("Click the map or drag the marker to set the coordinates.")}</p>
                 <LocationPicker
-                  label="Select meter installation location"
+                  label={t("Select meter installation location")}
                   initialCenter={zoneCenter}
                   point={hasCoordinates(point) ? point : null}
                   onPick={({ latitude, longitude }) => setFields({ latitude: String(latitude), longitude: String(longitude) })}
@@ -323,7 +336,7 @@ export default function MeterFormModal({ zoneId, zoneName, zoneCenter, meter, on
               </>
             )}
           </div>
-          <p className="field__hint">Assigned zone <strong>{zoneName}</strong></p>
+          <p className="field__hint">{t("Assigned zone")} <strong>{zoneName}</strong></p>
         </fieldset>
       </form>
     </Modal>

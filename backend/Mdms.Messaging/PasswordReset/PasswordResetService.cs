@@ -4,6 +4,7 @@ using Mdms.Messaging.Email;
 using Mdms.Security.Passwords;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace Mdms.Messaging.PasswordReset;
 
@@ -53,6 +54,7 @@ public sealed class PasswordResetService(
             CreatedAt = now,
             ExpiresAt = now + LinkLifetime,
         });
+        db.AuditLogs.Add(Audit(user, "Request password reset", AuditStatus.Success));
         await db.SaveChangesAsync(cancellationToken);
 
         await emailSender.SendPasswordResetAsync(user.Email, user.Name, rawToken, LinkLifetime, app, cancellationToken);
@@ -75,6 +77,12 @@ public sealed class PasswordResetService(
         (ResetLinkStatus status, PasswordResetToken? token) = await FindAsync(rawToken, cancellationToken);
         if (status != ResetLinkStatus.Valid || token is null)
         {
+            // A known account with an expired or used link: keep the attempt in the audit log.
+            if (token is not null)
+            {
+                db.AuditLogs.Add(Audit(token.User, "Reset password", AuditStatus.Failed));
+                await db.SaveChangesAsync(cancellationToken);
+            }
             return ResetPasswordResult.LinkProblem(status);
         }
 
@@ -104,6 +112,7 @@ public sealed class PasswordResetService(
         user.PasswordChangedAt = now;
         user.FailedLogins = 0;
         user.LockedUntil = null;
+        db.AuditLogs.Add(Audit(user, "Reset password", AuditStatus.Success));
         await db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -139,4 +148,15 @@ public sealed class PasswordResetService(
         }
         return (ResetLinkStatus.Valid, token);
     }
+
+    private AuditLog Audit(User user, string action, string status) => new()
+    {
+        UserId = user.UserId,
+        ZoneId = user.ZoneId,
+        LoggedAt = clock.GetUtcNow(),
+        ActionType = action,
+        ResourceType = "User",
+        ResourceId = user.UserId.ToString(CultureInfo.InvariantCulture),
+        Status = status,
+    };
 }

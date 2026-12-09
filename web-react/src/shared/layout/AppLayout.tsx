@@ -7,6 +7,9 @@ import type { AppRole } from "./menuConfig";
 import type { LayoutContext } from "./layout-context";
 import { useCurrentUser } from "../auth/auth-context";
 import { appRoleOf } from "../auth/types";
+import { useLocalisation } from "../hooks/useLocalisation";
+import Loader from "../components/feedback/Loader";
+import { useTranslation } from "../i18n/useTranslation";
 import "./layout.css";
 
 const COLLAPSED_KEY = "mdms.sidebarCollapsed";
@@ -38,6 +41,9 @@ export default function AppLayout({ role }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readStorage(COLLAPSED_KEY) === "true");
   const navigation = useNavigation();
+  const { t } = useTranslation();
+  // Enterprise time zone and currency for every date and amount on the pages.
+  const localisationReady = useLocalisation();
 
   const toggleMenu = () => {
     if (window.matchMedia(MOBILE_QUERY).matches) {
@@ -51,7 +57,7 @@ export default function AppLayout({ role }: AppLayoutProps) {
 
   return (
     <div className={`app ${collapsed ? "app--collapsed" : ""}`}>
-      {navigation.state === "loading" && <div className="app-progress" role="progressbar" aria-label="Loading page" />}
+      {navigation.state === "loading" && <div className="app-progress" role="progressbar" aria-label={t("Loading page")} />}
       <Header role={activeRole} onMenuClick={toggleMenu} />
       <Sidebar
         items={menuConfig[activeRole]}
@@ -61,7 +67,11 @@ export default function AppLayout({ role }: AppLayoutProps) {
       />
       <main className="app-main">
         {/* Pages read the role with useLayoutContext() (see layout-context.ts). */}
-        <Outlet context={{ role: activeRole } satisfies LayoutContext} />
+        {localisationReady ? (
+          <Outlet context={{ role: activeRole } satisfies LayoutContext} />
+        ) : (
+          <Loader label={t("Loading settings…")} />
+        )}
       </main>
     </div>
   );

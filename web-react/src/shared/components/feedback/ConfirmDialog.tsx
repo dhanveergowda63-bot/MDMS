@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Modal from "./Modal";
 import Button from "../ui/Button";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -23,22 +24,23 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t, tn } = useTranslation();
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      title={title}
+      title={t(title)}
       size="sm"
       footer={
         <>
-          <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button onClick={onCancel} disabled={busy}>{t("Cancel")}</Button>
           <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy}>
-            {confirmLabel}
+            {t(confirmLabel)}
           </Button>
         </>
       }
     >
-      <p className="confirm__message">{message}</p>
+      <p className="confirm__message">{tn(message)}</p>
     </Modal>
   );
 }

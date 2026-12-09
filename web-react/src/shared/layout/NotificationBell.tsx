@@ -4,6 +4,8 @@ import { Bell } from "lucide-react";
 import { useToast } from "../components/feedback/toast-context";
 import { useApi } from "../hooks/useApi";
 import { formatDateTime } from "../utils/format";
+import { useTranslation } from "../i18n/useTranslation";
+import { translateServerText } from "../i18n/serverText";
 import {
   getLatestNotifications,
   getUnreadNotificationCount,
@@ -22,6 +24,7 @@ interface NotificationBellProps {
 
 export default function NotificationBell({ userId, alertsPath }: NotificationBellProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // Changing this number makes the requests run again (after a change, or every minute).
@@ -79,7 +82,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
       <button
         type="button"
         className="icon-btn"
-        aria-label={`Notifications, ${unread} unread`}
+        aria-label={t("Notifications, {count} unread", { count: unread })}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -89,33 +92,33 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
       </button>
 
       {open && (
-        <div className="menu bell__panel" role="dialog" aria-label="Notifications">
+        <div className="menu bell__panel" role="dialog" aria-label={t("Notifications")}>
           <div className="bell__head">
-            <strong>Notifications</strong>
+            <strong>{t("Notifications")}</strong>
             <button
               type="button"
               className="bell__link"
               onClick={() => run(() => markAllNotificationsRead(userId))}
               disabled={busy || unread === 0}
             >
-              Mark all as read
+              {t("Mark all as read")}
             </button>
           </div>
 
           {latest.loading && items.length === 0 ? (
-            <p className="bell__empty">Loading…</p>
+            <p className="bell__empty">{t("Loading…")}</p>
           ) : latest.error ? (
-            <p className="bell__empty">Could not load notifications.</p>
+            <p className="bell__empty">{t("Could not load notifications.")}</p>
           ) : items.length === 0 ? (
-            <p className="bell__empty">You have no notifications.</p>
+            <p className="bell__empty">{t("You have no notifications.")}</p>
           ) : (
             <ul className="bell__list">
               {items.map((n) => (
                 <li key={n.id} className={`bell__item ${n.read ? "" : "bell__item--unread"}`}>
                   <div className="bell__text">
-                    <span className="bell__title">{n.title}</span>
-                    <span className="bell__message">{n.message}</span>
-                    {n.link && <Link to={n.link} onClick={() => setOpen(false)}>View alert details</Link>}
+                    <span className="bell__title">{translateServerText(n.title)}</span>
+                    <span className="bell__message">{translateServerText(n.message)}</span>
+                    {n.link && <Link to={n.link} onClick={() => setOpen(false)}>{t("View alert details")}</Link>}
                     <span className="bell__time">{formatDateTime(n.createdAt)}</span>
                   </div>
                   {!n.read && (
@@ -125,7 +128,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
                       onClick={() => run(() => markNotificationRead(n.id))}
                       disabled={busy}
                     >
-                      Mark as read
+                      {t("Mark as read")}
                     </button>
                   )}
                 </li>
@@ -134,7 +137,7 @@ export default function NotificationBell({ userId, alertsPath }: NotificationBel
           )}
 
           <Link to={alertsPath} className="bell__footer" onClick={() => setOpen(false)}>
-            View all alerts
+            {t("View all alerts")}
           </Link>
         </div>
       )}

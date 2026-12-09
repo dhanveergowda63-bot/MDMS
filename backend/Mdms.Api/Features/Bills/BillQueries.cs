@@ -43,6 +43,10 @@ public sealed class BillQueries(MdmsDbContext db, ICurrentUser user)
            Month = b.BillingMonth,
            UnitsKwh = b.UnitsKwh,
            Amount = b.Amount,
+           EnergyCharge = b.EnergyCharge,
+            FixedCharge = b.FixedCharge,
+            TaxAmount = b.TaxAmount,
+            LateFee = b.LateFee,
            // Same rule as BillAmounts.AmountDue (written out so EF can turn it into SQL).
            AmountDue = b.Amount + b.LateFee,
            GeneratedOn = b.GeneratedOn,

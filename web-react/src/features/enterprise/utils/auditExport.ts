@@ -1,5 +1,6 @@
+import { recordExport } from "../../../services/auditExports";
 import { downloadTextFile, toCsv } from "../../../shared/utils/download";
-import { formatDateTime } from "../../../shared/utils/format";
+import { formatFileDateTime as formatDateTime } from "../../../shared/utils/format";
 import type { UserRole } from "../../../shared/types/models";
 import type { AuditLog } from "../services/auditLogManagementService";
 import { roleLabels } from "./userLabels";
@@ -13,6 +14,7 @@ export function downloadAuditCsv(logs: AuditLog[]): void {
     logs.map((l) => [l.id, l.timestamp, l.userName, roleName(l.role), l.action, l.resource, l.status]),
   );
   downloadTextFile(csv, `MDMS-audit-logs-${today()}.csv`, "text/csv;charset=utf-8");
+  recordExport("Csv", "AuditLogs");
 }
 
 // `filters` describes what was exported, e.g. "Status: Failed, From 2026-11-01".
@@ -62,4 +64,5 @@ export async function downloadAuditPdf(logs: AuditLog[], filters: string): Promi
   }
 
   doc.save(`MDMS-audit-logs-${today()}.pdf`);
+  recordExport("Pdf", "AuditLogs");
 }

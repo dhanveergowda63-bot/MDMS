@@ -5,6 +5,7 @@ import type { TimeRange } from "./TimeRangeToggle";
 import EmptyState from "../feedback/EmptyState";
 import Skeleton from "../feedback/Skeleton";
 import "./charts.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 interface ChartCardProps {
   title: string;
@@ -36,18 +37,19 @@ export default function ChartCard({
   height = 280,
   children,
 }: ChartCardProps) {
+  const { t, tn } = useTranslation();
   let content: ReactNode = children;
   if (error)
-    content = <EmptyState tone="error" icon={<CircleAlert size={28} />} title="Could not load chart" message={error} />;
+    content = <EmptyState tone="error" icon={<CircleAlert size={28} />} title={t("Could not load chart")} message={tn(error)} />;
   else if (loading) content = <Skeleton height={height} radius={8} />;
-  else if (empty) content = <EmptyState title="No data" message={emptyMessage} />;
+  else if (empty) content = <EmptyState title={t("No data")} message={t(emptyMessage)} />;
 
   return (
     <section className="card chart-card">
       <header className="chart-card__header">
         <div>
-          <h2 className="chart-card__title">{title}</h2>
-          {subtitle && <p className="chart-card__subtitle">{subtitle}</p>}
+          <h2 className="chart-card__title">{t(title)}</h2>
+          {subtitle && <p className="chart-card__subtitle">{tn(subtitle)}</p>}
         </div>
         <div className="row">
           {actions}

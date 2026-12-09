@@ -15,6 +15,8 @@ import { roleLabels } from "../utils/userLabels";
 import type { UserRole } from "../../../shared/types/models";
 import { getAllAuditLogs, getAuditLogs, getAuditUsers } from "../services/auditLogManagementService";
 import type { AuditLog, AuditStatus } from "../services/auditLogManagementService";
+import { translate } from "../../../shared/i18n/i18n";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 const statusOptions = [
   { value: "Success", label: "Success" },
@@ -30,7 +32,7 @@ const columns: Column<AuditLog>[] = [
     sortable: true,
     render: (l) => (
       <>
-        {l.userName} <span className="muted">({roleLabels[l.role as UserRole] ?? l.role})</span>
+        {l.userName} <span className="muted">({translate(roleLabels[l.role as UserRole] ?? l.role)})</span>
       </>
     ),
   },
@@ -59,6 +61,7 @@ export default function AuditLogsPage() {
   const users = useApi(getAuditUsers, "ent-audit-users");
   
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
 
   // Exports every entry matching the current filters and search, not just this page.
@@ -83,7 +86,7 @@ export default function AuditLogsPage() {
         ].filter(Boolean);
         await downloadAuditPdf(all, parts.length > 0 ? parts.join(", ") : "none (all entries)");
       }
-      showToast(`Exported ${all.length} log entries as ${format.toUpperCase()}.`, "success");
+      showToast(t("Exported {count} log entries as {format}.", { count: all.length, format: format.toUpperCase() }), "success");
     } catch {
       showToast("Could not export the audit logs. Please try again.", "error");
     } finally {
@@ -149,7 +152,7 @@ export default function AuditLogsPage() {
               onChange={(e) => table.setFilter("status", e.target.value as AuditStatus | "")}
             />
             <label className="row">
-              <span className="muted">From</span>
+              <span className="muted">{t("From")}</span>
               <input
                 type="date"
                 className="field__input"
@@ -159,7 +162,7 @@ export default function AuditLogsPage() {
               />
             </label>
             <label className="row">
-              <span className="muted">To</span>
+              <span className="muted">{t("To")}</span>
               <input
                 type="date"
                 className="field__input"

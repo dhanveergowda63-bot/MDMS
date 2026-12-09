@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "./ui.css";
+import { useTranslation } from "../../i18n/useTranslation";
 
 export interface TabItem<K extends string> {
   id: K;
@@ -14,8 +15,9 @@ interface TabsProps<K extends string> {
 }
 
 export default function Tabs<K extends string>({ tabs, value, onChange, label }: TabsProps<K>) {
+  const { t, tn } = useTranslation();
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="tabs" role="tablist" aria-label={label && t(label)}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -25,7 +27,7 @@ export default function Tabs<K extends string>({ tabs, value, onChange, label }:
           className={`tabs__tab ${tab.id === value ? "tabs__tab--active" : ""}`}
           onClick={() => onChange(tab.id)}
         >
-          {tab.label}
+          {tn(tab.label)}
         </button>
       ))}
     </div>

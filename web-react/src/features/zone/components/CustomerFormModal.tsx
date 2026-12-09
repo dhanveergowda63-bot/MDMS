@@ -9,6 +9,7 @@ import { errorMessage } from "../../../shared/utils/format";
 import { createCustomer, updateUser } from "../services/customerService";
 import { validateCustomerForm } from "../utils/validation";
 import type { CustomerFormValues } from "../types/zone";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 interface CustomerFormModalProps {
   zoneName?: string; // shown when adding
@@ -21,9 +22,10 @@ interface CustomerFormModalProps {
 // Edit: PUT /users/{id}.
 export default function CustomerFormModal({ zoneName, user, onClose, onSaved }: CustomerFormModalProps) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
   const editing = user !== undefined;
-  const noun = user?.role === "zone_admin" ? "Zone admin" : "Customer";
+  const noun = t(user?.role === "zone_admin" ? "Zone admin" : "Customer");
   const { values, errors, setField, handleSubmit } = useForm<CustomerFormValues>(
     { name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "" },
     validateCustomerForm,
@@ -34,7 +36,7 @@ export default function CustomerFormModal({ zoneName, user, onClose, onSaved }: 
     try {
       const body = { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() };
       const saved = editing ? await updateUser(user.id, body) : await createCustomer(body);
-      showToast(`${noun} ${saved.name} ${editing ? "saved" : "added"}.`, "success");
+      showToast(t(editing ? "{noun} {name} saved." : "{noun} {name} added.", { noun, name: saved.name }), "success");
       onSaved();
       onClose();
     } catch (error) {
@@ -48,7 +50,7 @@ export default function CustomerFormModal({ zoneName, user, onClose, onSaved }: 
     <Modal
       open
       onClose={onClose}
-      title={editing ? `Edit ${noun.toLowerCase()} ${user.id}` : "Add customer"}
+      title={editing ? t("Edit {noun} {id}", { noun: noun.toLowerCase(), id: user.id }) : "Add customer"}
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
@@ -88,8 +90,10 @@ export default function CustomerFormModal({ zoneName, user, onClose, onSaved }: 
         </div>
         {!editing && (
           <p className="field__hint">
-            The customer is added to zone <strong>{zoneName}</strong> and sets a password from an email link (the
-            email comes in a later step). Assign meters from Meter Management.
+            {t(
+              "The customer is added to zone {zone} and sets a password from an email link (the email comes in a later step). Assign meters from Meter Management.",
+              { zone: zoneName ?? "" },
+            )}
           </p>
         )}
       </form>

@@ -19,6 +19,8 @@ import MeterFormModal from "../components/MeterFormModal";
 import CsvImportModal from "../components/CsvImportModal";
 import StatusChangeDialog from "../components/StatusChangeDialog";
 import type { StatusChangeTarget } from "../components/StatusChangeDialog";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { recordExport } from "../../../services/auditExports";
 
 const statusOptions = [
   { value: "Active", label: "Active" },
@@ -70,6 +72,7 @@ export default function MeterManagement() {
   const meters = useApi((s) => getZoneMeters(zoneId, params, s), `meters:${zoneId}:${version}:${JSON.stringify(params)}`);
   
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
 
   // Exports every meter matching the current search and filter, not just this page.
@@ -96,7 +99,8 @@ export default function MeterManagement() {
       );
       const today = new Date().toISOString().slice(0, 10);
       downloadTextFile(csv, `MDMS-meters-${zoneId}-${today}.csv`, "text/csv;charset=utf-8");
-      showToast(`Exported ${rows.length} meters.`, "success");
+      recordExport("Csv", "Meters", String(zoneId));
+      showToast(t("Exported {count} meters.", { count: rows.length }), "success");
     } catch {
       showToast("Could not export the meters. Please try again.", "error");
     } finally {
@@ -119,7 +123,7 @@ export default function MeterManagement() {
     <div className="page">
       <PageHeader
         title="Meter management"
-        subtitle={`Devices in zone ${zoneName}`}
+        subtitle={t("Devices in zone {zone}", { zone: zoneName })}
         actions={
           <>
             <Button
@@ -141,7 +145,7 @@ export default function MeterManagement() {
               Import CSV
             </Button>
             <Button icon={<FileSpreadsheet size={16} />} onClick={exportCsv} disabled={exporting}>
-              {exporting ? "Exporting…" : "Export CSV"}
+              {exporting ? t("Exporting…") : t("Export CSV")}
             </Button>
             <Button icon={<FileText size={16} />} onClick={() => navigate("/zone/reports")}>
               Generate report
@@ -153,7 +157,11 @@ export default function MeterManagement() {
       <MeterTable
         rows={meters.data?.data ?? []}
         loading={meters.loading}
-        error={meters.error ? `${lastSaved ? `Meter ${lastSaved} was saved. ` : ""}The meter list could not be refreshed. ${errorMessage(meters.error)}` : undefined}
+        error={
+          meters.error
+            ? `${lastSaved ? `${t("Meter {id} was saved.", { id: lastSaved })} ` : ""}${t("The meter list could not be refreshed.")} ${t(errorMessage(meters.error))}`
+            : undefined
+        }
         meterLink={(m) => `/zone/meters/${encodeURIComponent(m.id)}`}
         sort={table.sort}
         onSortChange={table.setSort}
@@ -169,19 +177,19 @@ export default function MeterManagement() {
               onChange={(e) => table.setFilter("status", e.target.value as MeterStatus | "")}
             />
             {Boolean(meters.error) && <Button size="sm" onClick={refreshMeters}>Retry meter list</Button>}
-            {lastSaved && <Link className="link" to={`/zone/meters/${encodeURIComponent(lastSaved)}`}>View {lastSaved}</Link>}
+            {lastSaved && <Link className="link" to={`/zone/meters/${encodeURIComponent(lastSaved)}`}>{t("View {id}", { id: lastSaved })}</Link>}
             {selected.size > 0 && (
               <>
                 <Button
                   onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: true })}
                 >
-                  Activate {selected.size}
+                  {t("Activate {count}", { count: selected.size })}
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => setStatusTarget({ kind: "meter", ids: [...selected], activate: false })}
                 >
-                  Deactivate {selected.size}
+                  {t("Deactivate {count}", { count: selected.size })}
                 </Button>
               </>
             )}
