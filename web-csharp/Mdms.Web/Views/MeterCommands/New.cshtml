@@ -13,17 +13,18 @@
         <partial name="_Search" model='(Model.Search, "Meter number or owner")' />
     </form>
 
+    @if (errors.Count > 0)
+    {
+        <div class="form-error" role="alert">@string.Join(" ", errors)</div>
+    }
+
     @if (list.Items.Count == 0)
     {
         <partial name="_EmptyState" model='new EmptyStateViewModel("No active meters found", "Only active meters can receive commands.", "gauge")' />
     }
     else
     {
-        <form method="post" action="/@Model.Workspace/meter-commands@(Context.Request.QueryString)" data-pick-form>
-            @if (errors.Count > 0)
-            {
-                <div class="form-error" role="alert">@string.Join(" ", errors)</div>
-            }
+        <form method="post" action="/@Model.Workspace/meter-commands@(Context.Request.QueryString)" asp-antiforgery="true" data-pick-form>
             <div class="filters">
                 <label class="field field--compact">
                     <span class="field__label">Command</span>

@@ -175,13 +175,18 @@
     var all = form.querySelector("[data-pick-all]");
     var hint = form.querySelector("[data-pick-hint]");
     var send = form.querySelector('button[type="submit"]');
+    var submitting = false;
     function updatePicked() {
       var picked = boxes.filter(function (box) { return box.checked; }).length;
       all.checked = boxes.length > 0 && picked === boxes.length;
       all.indeterminate = picked > 0 && picked < boxes.length;
-      hint.textContent = picked ? picked + " selected" : "";
-      send.disabled = picked === 0;
+      hint.textContent = picked ? picked + " selected" : "Select at least one meter.";
+      send.disabled = submitting || picked === 0;
     }
+    form.addEventListener("submit", function (event) {
+      if (submitting) event.preventDefault();
+      submitting = true;
+    });
     boxes.forEach(function (box) { box.addEventListener("change", updatePicked); });
     all.addEventListener("change", function () {
       boxes.forEach(function (box) { box.checked = all.checked; });
