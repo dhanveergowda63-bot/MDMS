@@ -354,6 +354,54 @@ namespace Mdms.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.BulkCommandRequest", b =>
+                {
+                    b.Property<int>("BulkCommandRequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("bulk_command_request_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("BulkCommandRequestId"));
+
+                    b.Property<string>("CommandType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("command_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("RequestedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("requested_by");
+
+                    b.Property<int?>("ZoneId")
+                        .HasColumnType("integer")
+                        .HasColumnName("zone_id");
+
+                    b.HasKey("BulkCommandRequestId")
+                        .HasName("pk_bulk_command_requests");
+
+                    b.HasIndex("CreatedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_bulk_command_requests_created_at");
+
+                    b.HasIndex("RequestedBy")
+                        .HasDatabaseName("ix_bulk_command_requests_requested_by");
+
+                    b.HasIndex("ZoneId")
+                        .HasDatabaseName("ix_bulk_command_requests_zone_id");
+
+                    b.ToTable("bulk_command_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bulk_command_requests_type", "command_type IN ('Ping', 'LatestReading')");
+                        });
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.EnterpriseSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -516,6 +564,70 @@ namespace Mdms.Data.Migrations
                             t.HasCheckConstraint("ck_meters_status", "status IN ('Active', 'Pending', 'Deactivated')");
 
                             t.HasCheckConstraint("ck_meters_tariff", "tariff_category IN ('Domestic', 'Commercial', 'Industrial')");
+                        });
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.MeterCommand", b =>
+                {
+                    b.Property<int>("MeterCommandId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("meter_command_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("MeterCommandId"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<int>("BulkCommandRequestId")
+                        .HasColumnType("integer")
+                        .HasColumnName("bulk_command_request_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer")
+                        .HasColumnName("meter_id");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("result");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("MeterCommandId")
+                        .HasName("pk_meter_commands");
+
+                    b.HasIndex("MeterId")
+                        .HasDatabaseName("ix_meter_commands_meter_id");
+
+                    b.HasIndex("BulkCommandRequestId", "MeterId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_meter_commands_bulk_command_request_id_meter_id");
+
+                    b.ToTable("meter_commands", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_meter_commands_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_meter_commands_status", "status IN ('Pending', 'Queued', 'Processing', 'Succeeded', 'Failed')");
                         });
                 });
 
@@ -1183,6 +1295,26 @@ namespace Mdms.Data.Migrations
                     b.Navigation("Meter");
                 });
 
+            modelBuilder.Entity("Mdms.Data.Entities.BulkCommandRequest", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bulk_command_requests_users_requested_by");
+
+                    b.HasOne("Mdms.Data.Entities.Zone", "Zone")
+                        .WithMany()
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bulk_command_requests_zones_zone_id");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("Mdms.Data.Entities.Message", b =>
                 {
                     b.HasOne("Mdms.Data.Entities.Notification", "Notification")
@@ -1222,6 +1354,27 @@ namespace Mdms.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.MeterCommand", b =>
+                {
+                    b.HasOne("Mdms.Data.Entities.BulkCommandRequest", "Request")
+                        .WithMany("Commands")
+                        .HasForeignKey("BulkCommandRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meter_commands_bulk_command_requests_bulk_command_request_id");
+
+                    b.HasOne("Mdms.Data.Entities.Meter", "Meter")
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meter_commands_meters_meter_id");
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.MeterReading", b =>
@@ -1331,6 +1484,11 @@ namespace Mdms.Data.Migrations
             modelBuilder.Entity("Mdms.Data.Entities.Bill", b =>
                 {
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("Mdms.Data.Entities.BulkCommandRequest", b =>
+                {
+                    b.Navigation("Commands");
                 });
 
             modelBuilder.Entity("Mdms.Data.Entities.Meter", b =>
