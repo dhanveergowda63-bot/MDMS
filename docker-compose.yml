@@ -65,7 +65,12 @@ services:
       Seed__DevPassword: ${Seed__DevPassword:-}
       Seed__DbJsonPath: /app/seed/db.json
       Cors__AllowedOrigins__0: http://localhost:5173
-      # Optional: SMTP for notification emails. Empty = emails are skipped.
+      # Optional: SMTP for emails (new-user credentials, password reset, notifications).
+      # Empty password = emails are skipped. The defaults match appsettings.Development.json.
+      Email__Host: ${Email__Host:-smtp.ethereal.email}
+      Email__Port: ${Email__Port:-587}
+      Email__UseSslOnConnect: ${Email__UseSslOnConnect:-false}
+      Email__FromAddress: ${Email__FromAddress:-no-reply@mdms.local}
       Email__Username: ${Email__Username:-}
       Email__Password: ${Email__Password:-}
       # RabbitMQ: the API publishes one message per meter command (see RabbitMqOptions).
