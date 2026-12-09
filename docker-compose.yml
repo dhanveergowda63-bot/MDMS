@@ -1,5 +1,5 @@
-# Local PostgreSQL for development. Values come from .env (see .env.example).
-# Start: docker compose up -d db
+# Local PostgreSQL and RabbitMQ for development. Values come from .env
+# Start: docker compose up -d db rabbitmq
 services:
   db:
     image: postgres:18
@@ -18,6 +18,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-mdms}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      # 5672 = the apps, 15672 = the web page. Bound to localhost only.
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   pgdata:
+  rabbitdata:
