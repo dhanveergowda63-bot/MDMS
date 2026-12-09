@@ -36,6 +36,9 @@ ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 USER $APP_UID
 
-# Migrate -> seed (only with Seed__DevPassword set; skipped when the database already has data)
-# -> reprice seeded bills (only bills without a breakdown) -> run. A failing step stops the container.
-ENTRYPOINT ["sh", "-c", "dotnet Mdms.Api.dll --migrate && if [ -n \"$Seed__DevPassword\" ]; then dotnet Mdms.Api.dll --seed; else echo 'Seed__DevPassword not set: seed skipped'; fi && dotnet Mdms.Api.dll --reprice-seeded-bills && exec dotnet Mdms.Api.dll"]
+# Compose db container (connection string starts with Host=db;):
+#   migrate -> seed (only with Seed__DevPassword set; skipped when the database already has data)
+#   -> reprice seeded bills (only bills without a breakdown) -> run. A failing step stops the container.
+# Any other database (DOCKER_DB_CONNECTION, for example the shared one) is never changed at start:
+#   the setup steps are skipped and the API just runs.
+ENTRYPOINT ["sh", "-c", "if [ \"${ConnectionStrings__Mdms#Host=db;}\" != \"$ConnectionStrings__Mdms\" ]; then dotnet Mdms.Api.dll --migrate && if [ -n \"$Seed__DevPassword\" ]; then dotnet Mdms.Api.dll --seed; else echo 'Seed__DevPassword not set: seed skipped'; fi && dotnet Mdms.Api.dll --reprice-seeded-bills; else echo 'External database (DOCKER_DB_CONNECTION): migrate, seed and reprice skipped'; fi && exec dotnet Mdms.Api.dll"]

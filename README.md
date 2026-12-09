@@ -125,7 +125,9 @@ One command starts the whole application in five containers: the C# web app (`we
 | `Jwt__SigningKey` | The API's token key (how to generate one is in `.env.example`) |
 | `Seed__DevPassword` | The password every demo account gets when the database is first filled |
 
-`ConnectionStrings__Mdms` is ignored here: the API container always uses the `db` container, never the shared database.
+`ConnectionStrings__Mdms` is ignored here. By default the API and Worker use the `db` container: on start the API migrates it, seeds the demo data (only when it is empty) and reprices the seeded bills, so a fresh `docker compose up` works with no extra steps. Each step does nothing when there is nothing to do.
+
+**Your own data in Docker (optional):** set `DOCKER_DB_CONNECTION` in `.env` to the shared database's `postgres://` URL, in single quotes. The API and Worker then use that database instead, and Docker **never** migrates, seeds or reprices it (the log says `External database ... skipped`): it behaves like `dotnet run` without arguments. Leave it empty for the demo database. Do not run the API with `dotnet run` at the same time: both use port 5184.
 
 **2. Start**
 

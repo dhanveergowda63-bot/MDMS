@@ -58,8 +58,9 @@ services:
     environment:
       # Development: the demo seed only runs in Development, and Scalar is served at /scalar.
       ASPNETCORE_ENVIRONMENT: Development
-      # Always the database in this compose file, never the shared one.
-      ConnectionStrings__Mdms: Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}
+      # The db container by default. DOCKER_DB_CONNECTION in .env = another database instead
+      # (for example the shared one); then migrate, seed and reprice are skipped (see the Dockerfile).
+      ConnectionStrings__Mdms: ${DOCKER_DB_CONNECTION:-Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}}
       Jwt__SigningKey: ${Jwt__SigningKey:-}
       # Password of every seeded demo account (used only when the database is empty).
       Seed__DevPassword: ${Seed__DevPassword:-}
@@ -96,8 +97,8 @@ services:
       api:
         condition: service_started
     environment:
-      # Same database and queue as the API in this compose file.
-      ConnectionStrings__Mdms: Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}
+      # Same database and queue as the API.
+      ConnectionStrings__Mdms: ${DOCKER_DB_CONNECTION:-Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}}
       RabbitMq__Host: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-mdms}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
