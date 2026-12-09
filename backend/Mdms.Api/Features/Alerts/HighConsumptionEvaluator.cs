@@ -87,7 +87,8 @@ internal sealed class HighConsumptionEvaluator(MdmsDbContext db, AutomaticAlertW
                 istDate = IstDate,
                 dailyKwh = DailyKwh,
                 thresholdKwh = HighConsumptionKwh,
-            })!.AsObject());
+            })!.AsObject(),
+            ObservedValue: DailyKwh);
     }
 }
 

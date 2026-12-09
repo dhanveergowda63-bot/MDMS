@@ -64,7 +64,9 @@ public sealed class AlertQueries(MdmsDbContext db, ICurrentUser user)
             StatusChangedAt = isAdministrator ? a.StatusChangedAt : null,
             StatusChangeNote = isAdministrator ? a.StatusChangeNote : null,
             ZoneId = a.Meter.ZoneId,
-            ZoneName = a.Meter.Zone.Name
+            ZoneName = a.Meter.Zone.Name,
+            ObservedValue = a.ObservedValue,
+            Threshold = a.Threshold,
         });
     }
 

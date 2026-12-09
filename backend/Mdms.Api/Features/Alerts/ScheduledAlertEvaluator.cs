@@ -172,7 +172,8 @@ internal sealed class ScheduledAlertEvaluator(
                 istDate = IstDate,
                 dailyKwh = DailyKwh,
                 thresholdKwh = Threshold,
-            })!.AsObject());
+            })!.AsObject(),
+            ObservedValue: DailyKwh);
     }
 
     internal sealed record InactivityStatus(

@@ -102,6 +102,7 @@ internal sealed class AbnormalReadingEvaluator(
                 eventCount = EventCount,
                 threshold = AbnormalReadingsPerDay,
                 effectiveMinimumIntervalSeconds = minimumSeconds,
-            })!.AsObject());
+            })!.AsObject(),
+            ObservedValue: EventCount);
     }
 }

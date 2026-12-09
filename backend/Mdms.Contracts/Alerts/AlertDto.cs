@@ -11,6 +11,8 @@ public sealed record AlertDto
     public string Severity { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
     public string Message { get; init; } = string.Empty;
+    public decimal? ObservedValue { get; init; }
+    public decimal? Threshold { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? ResolvedAt { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
