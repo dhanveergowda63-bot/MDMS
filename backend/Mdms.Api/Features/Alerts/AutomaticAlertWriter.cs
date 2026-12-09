@@ -7,8 +7,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Mdms.Api.Features.Alerts;
 
 internal sealed record AutomaticAlertCandidate(
-    int MeterId, int ZoneId, string Type, string Severity, decimal Threshold,
-    string OccurrenceResource, string OccurrenceId, string Message, JsonObject Details);
+    int MeterId, 
+    int ZoneId, 
+    string Type, 
+    string Severity, 
+    decimal Threshold,
+    string OccurrenceResource, 
+    string OccurrenceId, 
+    string Message, 
+    JsonObject Details, 
+    decimal? ObservedValue = null);
 
 internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
 {
@@ -41,15 +49,17 @@ internal sealed class AutomaticAlertWriter(MdmsDbContext db, TimeProvider clock)
         var types = candidates.Select(candidate => candidate.Type).ToArray();
         var severities = candidates.Select(candidate => candidate.Severity).ToArray();
         var thresholds = candidates.Select(candidate => candidate.Threshold).ToArray();
+        var observed = candidates.Select(candidate => candidate.ObservedValue).ToArray();
         var occurrences = candidates.Select(candidate => candidate.OccurrenceId).ToArray();
         var messages = candidates.Select(candidate => candidate.Message).ToArray();
 
         // Keep the conflict predicate literal so PostgreSQL can infer the D2.2 partial index.
         var inserted = await db.Database.SqlQuery<InsertedAlert>($"""
-            INSERT INTO alerts (meter_id, type, severity, status, message, created_at)
-            SELECT candidate.meter_id, candidate.type, candidate.severity, {AlertStatus.Open}, candidate.message, {now}
-            FROM unnest({meterIds}, {zoneIds}, {types}, {severities}, {thresholds}, {occurrences}, {messages})
-                 AS candidate(meter_id, zone_id, type, severity, threshold, occurrence_key, message)
+            INSERT INTO alerts (meter_id, type, severity, status, message, created_at, observed_value, threshold)
+            SELECT candidate.meter_id, candidate.type, candidate.severity, {AlertStatus.Open}, candidate.message, {now},
+                   candidate.observed_value, candidate.threshold
+            FROM unnest({meterIds}, {zoneIds}, {types}, {severities}, {thresholds}, {occurrences}, {messages}, {observed})
+                 AS candidate(meter_id, zone_id, type, severity, threshold, occurrence_key, message, observed_value)
             JOIN meters AS m ON m.meter_id = candidate.meter_id AND m.zone_id = candidate.zone_id
             JOIN zone_settings AS s ON s.zone_id = m.zone_id
             WHERE m.status = {MeterStatus.Active}

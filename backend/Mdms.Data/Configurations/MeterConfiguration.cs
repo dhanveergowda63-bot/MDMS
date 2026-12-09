@@ -63,6 +63,8 @@ internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
         b.Property(a => a.CreatedAt).HasDefaultValueSql("now()");
         b.HasOne(a => a.Meter).WithMany(m => m.Alerts).HasForeignKey(a => a.MeterId);
         b.Property(a => a.StatusChangeNote).HasMaxLength(500);
+        b.Property(a => a.ObservedValue).HasPrecision(12, 3);
+        b.Property(a => a.Threshold).HasPrecision(12, 3);
         // Keep the unfiltered meter index available for queries across all alerts.
         b.HasIndex(a => a.MeterId);
         b.HasIndex(a => new { a.Status, a.CreatedAt });

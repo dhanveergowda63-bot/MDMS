@@ -47,6 +47,11 @@ namespace Mdms.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("meter_id");
 
+                    b.Property<decimal?>("ObservedValue")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("observed_value");
+
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
@@ -75,6 +80,11 @@ namespace Mdms.Data.Migrations
                     b.Property<int?>("StatusChangedBy")
                         .HasColumnType("integer")
                         .HasColumnName("status_changed_by");
+
+                    b.Property<decimal?>("Threshold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("threshold");
 
                     b.Property<string>("Type")
                         .IsRequired()
