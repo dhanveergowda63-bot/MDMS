@@ -26,4 +26,5 @@ public sealed record MeterDataViewModel(
     BillDetailsDto? Selected,
     IReadOnlyList<StatCardViewModel> Cards);
 
-public sealed record AlertsViewModel(PagedResult<NotificationDto> Notifications, bool UnreadOnly, int UnreadCount);
+public sealed record AlertsViewModel(PagedResult<NotificationDto> Notifications, bool UnreadOnly, int UnreadCount,
+    PagedResult<Mdms.Contracts.Alerts.AlertDto>? MeterAlerts);

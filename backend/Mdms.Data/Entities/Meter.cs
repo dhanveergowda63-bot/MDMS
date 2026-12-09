@@ -17,6 +17,7 @@ public class Meter
     /// <summary>Where the meter is installed; both set or both null (older meters have none).</summary>
     public decimal? Latitude { get; set; }
     public decimal? Longitude { get; set; }
+    public DateTimeOffset? ActivatedAt { get; set; }
     public DateTimeOffset? DeactivatedAt { get; set; }
 
     public User Owner { get; set; } = null!;

@@ -6,6 +6,7 @@ export interface NotificationDto {
   type: string;
   title: string;
   message: string;
+  link?: string | null;
   createdAt: string;
   readAt: string | null;
   read: boolean;
@@ -19,6 +20,7 @@ export const mapNotification =
     type: n.type as NotificationType,
     title: n.title,
     message: n.message,
+    link: n.link,
     createdAt: n.createdAt,
     read: n.read,
   });

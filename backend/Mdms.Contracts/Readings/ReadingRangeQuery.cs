@@ -8,4 +8,7 @@ public sealed class ReadingRangeQuery
     public DateOnly? From {get;set;}
     [Required]
     public DateOnly? To {get;set;}
+
+    // Optional inclusive cutoff for a chart snapshot that will be followed by incremental reads.
+    public DateTimeOffset? Through { get; set; }
 }

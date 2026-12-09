@@ -10,7 +10,7 @@
             @(Model.Customer.ZoneName ?? "—") zone
             @if (meter is not null)
             {
-                <span> · Meter <strong>@meter.MeterNumber</strong> · last reading @Format.DateTime(meter.LastReadingAt)</span>
+                <span> · Meter <strong>@meter.MeterNumber</strong> · last reading <span data-latest-read-at>@Format.DateTime(meter.LastReadingAt)</span></span>
             }
         </p>
     </div>
@@ -19,6 +19,13 @@
         <a class="btn btn--secondary" href="/user/meter-data">Meter data</a>
     </div>
 </section>
+
+@if (meter is not null)
+{
+    <partial name="_DashboardSync" model='new DashboardSyncViewModel(
+        Url.Action("LatestReadings", "DashboardRefresh", new { meterId = meter.Id })!,
+        "meter", DateTimeOffset.UtcNow, meter.Id, meter.LastReadingAt)' />
+}
 
 <partial name="_StatCards" model="Model.Cards" />
 
@@ -59,7 +66,7 @@
                         <td class="mono">@m.MeterNumber</td>
                         <td>@m.Address</td>
                         <td>@m.TariffCategory</td>
-                        <td class="num">@Format.Kwh(m.LastReadingKwh, 2)</td>
+                        <td class="num" data-latest-register="@m.Id">@Format.Kwh(m.LastReadingKwh, 2)</td>
                         <td><partial name="_StatusBadge" model="m.Status" /></td>
                     </tr>
                 }

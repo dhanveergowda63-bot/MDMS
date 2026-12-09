@@ -34,6 +34,10 @@
                     <li class="bell__item @(n.Read ? "" : "bell__item--unread")">
                         <span class="bell__title">@n.Title</span>
                         <span class="bell__message">@n.Message</span>
+                        @if (n.Link is { } link)
+                        {
+                            <a href="@link">View alert details</a>
+                        }
                         <span class="bell__time">@Format.DateTime(n.CreatedAt)</span>
                     </li>
                 }

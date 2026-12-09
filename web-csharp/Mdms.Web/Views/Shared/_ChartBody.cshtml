@@ -1,11 +1,23 @@
 @model TrendChartViewModel
 @* The canvas Chart.js draws (wwwroot/js/charts.js), and the same numbers as a table for screen readers. *@
-<div class="chart">
-    <canvas data-chart="@ChartSpec.Create(Model.Type, Model.Labels, Model.Series, Model.Unit)" role="img" aria-label="@Model.Title, @Model.Caption"></canvas>
+@{
+    var live = Model.Live;
+    bool hideChart = live is { HasReadings: false } || live?.Error is not null;
+}
+@if (live is not null)
+{
+    <p class="field__error" role="status" data-live-chart-error="@live.Key" hidden="@(live.Error is null)">@live.Error</p>
+    <div data-live-chart-empty="@live.Key" hidden="@(live.HasReadings || live.Error is not null)">
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No readings", live.EmptyMessage, "chart")' />
+    </div>
+}
+<div class="chart" hidden="@hideChart">
+    <canvas data-chart="@ChartSpec.Create(Model.Type, Model.Labels, Model.Series, Model.Unit)"
+            data-live-chart="@live?.Key" data-chart-title="@Model.Title" role="img" aria-label="@Model.Title, @Model.Caption"></canvas>
 </div>
 <noscript><p class="muted">Turn on JavaScript to see the chart.</p></noscript>
-<div class="sr-only">
-    <table>
+<div class="sr-only" hidden="@hideChart">
+    <table data-live-chart-table="@live?.Key">
         <caption>@Model.Title, @Model.Caption (@Model.Unit)</caption>
         <thead>
             <tr><th scope="col">Period</th>@foreach (var s in Model.Series) { <th scope="col">@s.Label</th> }</tr>

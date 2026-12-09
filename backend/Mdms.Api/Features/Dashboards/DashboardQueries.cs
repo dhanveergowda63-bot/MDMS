@@ -93,8 +93,7 @@ public sealed class DashboardQueries(MdmsDbContext db, UserQueries users, ZoneQu
         var zoneMeters = db.Meters.Where(m => m.ZoneId == zoneId);
         int total = await zoneMeters.CountAsync(ct);
         int active = await zoneMeters.CountAsync(m => m.Status == MeterStatus.Active, ct);
-        int pendingAlerts = await db.Alerts
-            .CountAsync(a => a.Meter.ZoneId == zoneId && a.Status != AlertStatus.Resolved, ct);
+        var meterAlerts = await GetZoneMeterAlertsAsync(zoneId, ct);
 
         // 3. The last 90 days that have data.
         var lastReadAt = await db.MeterReadings
@@ -132,7 +131,10 @@ public sealed class DashboardQueries(MdmsDbContext db, UserQueries users, ZoneQu
             ZoneName = name, 
             TotalMeters = total, 
             ActiveMeters = active, 
-            PendingAlerts = pendingAlerts, 
+            PendingAlerts = meterAlerts.Sum(a => a.UnresolvedAlerts),
+            CriticalAlerts = meterAlerts.Sum(a => a.OpenCritical + a.AcknowledgedCritical),
+            MetersWithCriticalAlerts = meterAlerts.Count(a => a.OpenCritical > 0 || a.AcknowledgedCritical > 0),
+            MeterAlerts = meterAlerts,
             ThisMonthAvgKwhPerMeter = thisMonth, 
             BaselineAvgKwhPerMeter = baseline, 
             ChangePercent = change, 
@@ -140,27 +142,45 @@ public sealed class DashboardQueries(MdmsDbContext db, UserQueries users, ZoneQu
         };
     }
 
-        public async Task<EnterpriseDashboardDto> GetEnterpriseAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<ZoneMeterAlertDto>> GetZoneMeterAlertsAsync(int zoneId, CancellationToken ct) =>
+        await alerts.Unresolved()
+            .Where(a => a.Meter.ZoneId == zoneId)
+            .GroupBy(a => a.MeterId)
+            .Select(g => new ZoneMeterAlertDto
+            {
+                MeterId = g.Key,
+                UnresolvedAlerts = g.Count(),
+                OpenCritical = g.Count(a => a.Severity == AlertSeverity.Critical && a.Status == AlertStatus.Open),
+                AcknowledgedCritical = g.Count(a => a.Severity == AlertSeverity.Critical && a.Status == AlertStatus.Acknowledged),
+                Warnings = g.Count(a => a.Severity == AlertSeverity.Warning),
+                LatestAlert = g.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.AlertId)
+                    .Select(a => new LatestMeterAlertDto(a.Type, a.Message, a.Severity, a.Status, a.CreatedAt))
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+    public async Task<EnterpriseDashboardDto> GetEnterpriseAsync(CancellationToken ct, bool includeConsumption = true)
     {
         // 1. Counts.
-        int zoneCount = await db.Zones.CountAsync(ct);
-        int meterCount = await db.Meters.CountAsync(ct);
-        int criticalCount = await db.Alerts.CountAsync(
-            a => a.Severity == AlertSeverity.Critical && a.Status != AlertStatus.Resolved, ct);
+        var meterCounts = await db.Meters.GroupBy(_ => 1)
+            .Select(g => new { Total = g.Count(), Active = g.Count(m => m.Status == MeterStatus.Active) })
+            .SingleOrDefaultAsync(ct);
+        var byZone = await alerts.Unresolved().GroupBy(a => a.Meter.ZoneId)
+            .Select(g => new { ZoneId = g.Key, Total = g.Count(), Critical = g.Count(a => a.Severity == AlertSeverity.Critical) })
+            .ToDictionaryAsync(g => g.ZoneId, ct);
 
         // 2. The 5 newest unresolved critical alerts.
-        var recent = await alerts.Project()
-            .Where(a => a.Severity == AlertSeverity.Critical && a.Status != AlertStatus.Resolved)
+        var recent = await alerts.Project(alerts.UnresolvedCritical())
             .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
             .Take(5)
             .ToListAsync(ct);
 
         // 3. kWh per zone over the last 30 days with data, summed in SQL.
         var totals = new Dictionary<int, decimal>();
-        var lastReadAt = await db.MeterReadings.MaxAsync(r => (DateTimeOffset?)r.ReadAt, ct);
-        if (lastReadAt is not null)
+        if (includeConsumption && await db.MeterReadings.MaxAsync(r => (DateTimeOffset?)r.ReadAt, ct) is { } lastReadAt)
         {
-            var lastDay = DateOnly.FromDateTime(lastReadAt.Value.ToOffset(Ist).DateTime);
+            var lastDay = DateOnly.FromDateTime(lastReadAt.ToOffset(Ist).DateTime);
             var start = IstMidnightUtc(lastDay.AddDays(-29));
             var end = IstMidnightUtc(lastDay.AddDays(1));
 
@@ -174,23 +194,27 @@ public sealed class DashboardQueries(MdmsDbContext db, UserQueries users, ZoneQu
         // Every zone, also those without readings (0).
         var zones = await db.Zones
             .OrderBy(z => z.Name)
-            .Select(z => new { z.ZoneId, z.Name })
+            .Select(z => new { z.ZoneId, z.Name, z.Status })
             .ToListAsync(ct);
 
-        var averages = zones
+        var averages = includeConsumption ? zones
             .Select(z => new ZoneAverageDto
             {
                 ZoneId = z.ZoneId,
                 ZoneName = z.Name,
                 AvgDailyKwh = Math.Round(totals.GetValueOrDefault(z.ZoneId) / 30, 1),
             })
-            .ToList();
+            .ToList() : [];
 
         return new EnterpriseDashboardDto
         {
-            TotalZones = zoneCount,
-            TotalMeters = meterCount,
-            CriticalAlerts = criticalCount,
+            TotalZones = zones.Count,
+            TotalMeters = meterCounts?.Total ?? 0,
+            ActiveMeters = meterCounts?.Active ?? 0,
+            ActiveZones = zones.Count(z => z.Status == ActiveStatus.Active),
+            UnresolvedAlerts = byZone.Values.Sum(a => a.Total),
+            CriticalAlerts = byZone.Values.Sum(a => a.Critical),
+            UnresolvedCriticalByZone = zones.ToDictionary(z => z.ZoneId, z => byZone.GetValueOrDefault(z.ZoneId)?.Critical ?? 0),
             AverageDailyByZone = averages,
             RecentCriticalAlerts = recent,
         };

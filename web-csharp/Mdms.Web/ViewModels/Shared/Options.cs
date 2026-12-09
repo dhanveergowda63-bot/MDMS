@@ -13,7 +13,17 @@ public static class FilterOptions
 
     public static readonly SelectOption[] Severity = [new("Critical", "Critical"), new("Warning", "Warning"), new("Info", "Info")];
 
-    public static readonly SelectOption[] AlertStatus = [new("Open", "Open"), new("Acknowledged", "Acknowledged"), new("Resolved", "Resolved")];
+    public static readonly SelectOption[] AlertStatus =
+        [new(AlertLinks.Unresolved, "Unresolved"), new("Open", "Open"), new("Acknowledged", "Acknowledged"), new("Resolved", "Resolved")];
+
+    public static readonly SelectOption[] AlertType =
+    [
+        new("High consumption", "High consumption"),
+        new("Low consumption", "Low consumption"),
+        new("Abnormal reading", "Abnormal reading"),
+        new("Inactive meter", "Inactive meter"),
+        new("Tamper detected", "Tamper detected"),
+    ];
 
     public static readonly SelectOption[] AuditStatus = [new("Success", "Success"), new("Failed", "Failed")];
 

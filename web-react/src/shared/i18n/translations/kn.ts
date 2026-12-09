@@ -984,4 +984,7 @@ export const kn: Record<string, string> = {
   "Pay {amount} · bank approves": "{amount} ಪಾವತಿಸಿ · ಬ್ಯಾಂಕ್ ಅನುಮೋದಿಸುತ್ತದೆ",
   "Bank declines": "ಬ್ಯಾಂಕ್ ನಿರಾಕರಿಸುತ್ತದೆ",
   "Demo build: choose how the mock bank answers.": "ಡೆಮೊ ಬಿಲ್ಡ್: ನಕಲಿ ಬ್ಯಾಂಕ್ ಹೇಗೆ ಉತ್ತರಿಸಬೇಕು ಎಂದು ಆಯ್ಕೆಮಾಡಿ.",
+  "View alert details": "ಎಚ್ಚರಿಕೆ ವಿವರಗಳನ್ನು ನೋಡಿ",
+  "Zones will appear here as they are added.": "ವಲಯಗಳನ್ನು ಸೇರಿಸಿದಂತೆ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+  "<0.1 kWh": "<0.1 kWh",
 };

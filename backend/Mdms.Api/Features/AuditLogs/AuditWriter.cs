@@ -11,7 +11,8 @@ namespace Mdms.Api.Features.AuditLogs;
 /// </summary>
 public sealed class AuditWriter(MdmsDbContext db, ICurrentUser user, IHttpContextAccessor http, TimeProvider clock)
 {
-    public void Add(string action, string resourceType, string? resourceId, int? zoneId, string status = AuditStatus.Success, int? actorId = null)
+    public void Add(string action, string resourceType, string? resourceId, int? zoneId, string status = AuditStatus.Success,
+        int? actorId = null, string? detailsJson = null)
     {
         db.AuditLogs.Add(new AuditLog
         {
@@ -22,10 +23,12 @@ public sealed class AuditWriter(MdmsDbContext db, ICurrentUser user, IHttpContex
             ResourceType = resourceType,
             ResourceId   = resourceId,
             Status       = status,
+            DetailsJson  = detailsJson,
             IpAddress    = http.HttpContext?.Connection.RemoteIpAddress    
         });
         
     }
-    public void Add(string action, string resourceType, int resourceId, int? zoneId, string status = AuditStatus.Success) =>
-        Add(action, resourceType, resourceId.ToString(CultureInfo.InvariantCulture), zoneId, status);
+    public void Add(string action, string resourceType, int resourceId, int? zoneId, string status = AuditStatus.Success,
+        string? detailsJson = null) =>
+        Add(action, resourceType, resourceId.ToString(CultureInfo.InvariantCulture), zoneId, status, detailsJson: detailsJson);
 }

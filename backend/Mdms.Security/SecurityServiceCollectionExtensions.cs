@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Mdms.Security.Authentication;
 using Mdms.Security.Authorization;
 using Mdms.Security.Cors;
 using Mdms.Security.CurrentUser;
@@ -6,6 +7,7 @@ using Mdms.Security.Http;
 using Mdms.Security.Login;
 using Mdms.Security.Passwords;
 using Mdms.Security.Tokens;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -120,6 +122,8 @@ public static class SecurityServiceCollectionExtensions
             services.AddAuthentication();
         }
 
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, SimulatorApiKeyHandler>(SimulatorApiKeyHandler.SchemeName, null);
         services.AddAuthorization(options => Policies.Configure(options, requireAuth));
 
         services.AddCors();

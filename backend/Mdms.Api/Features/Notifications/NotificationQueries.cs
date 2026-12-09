@@ -11,6 +11,7 @@ public sealed class NotificationQueries(MdmsDbContext db, ICurrentUser user)
     public async Task<PagedResult<NotificationDto>> ListAsync(NotificationListQuery q, CancellationToken ct)
     {
          int userId = user.UserId;
+         string? alertLink = AlertNotificationLinks.ForRole(user.Role);
          var query = db.Notifications
             .AsNoTracking()
             .Where(n => n.UserId == userId)
@@ -20,6 +21,7 @@ public sealed class NotificationQueries(MdmsDbContext db, ICurrentUser user)
                 Type = n.Type,
                 Title = n.Title,
                 Message = n.Message,
+                Link = n.Type == NotificationTypes.Alert ? alertLink : null,
                 CreatedAt = n.CreatedAt,
                 ReadAt = n.ReadAt,
                 Read = n.ReadAt != null,

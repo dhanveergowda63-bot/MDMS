@@ -33,6 +33,17 @@ public static class TariffCategory
     public static readonly string[] All = [Domestic, Commercial, Industrial];
 }
 
+public static class AlertType
+{
+    public const string HighConsumption = "High consumption";
+    public const string LowConsumption = "Low consumption";
+    public const string AbnormalReading = "Abnormal reading";
+    public const string InactiveMeter = "Inactive meter";
+    public const string TamperDetected = "Tamper detected";
+
+    public static readonly string[] Automatic = [HighConsumption, LowConsumption, AbnormalReading, InactiveMeter];
+}
+
 public static class AlertSeverity
 {
     public const string Critical = "Critical";

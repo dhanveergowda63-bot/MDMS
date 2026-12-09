@@ -1,12 +1,16 @@
 @model TimeChartViewModel
 @{
     var period = Model.Period;
+    var baseline = Model.Baseline;
 }
-<section class="card chart-card" id="consumption">
+<section class="card chart-card" id="consumption" data-meter-chart-range="@(baseline is null ? null : period.Range)"
+         data-meter-chart-anchor="@(baseline is null ? null : period.Anchor.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))"
+         data-meter-chart-pinned="@(baseline?.Pinned == true ? "true" : null)"
+         data-meter-chart-start="@(baseline?.Cursor == DateTimeOffset.MinValue ? "true" : null)">
     <div class="chart-card__head chart-card__head--split">
         <div>
             <h2 class="card__title">@Model.Title</h2>
-            <p class="muted">@Model.Subtitle · @period.Description</p>
+            <p class="muted">@Model.Subtitle · <span data-meter-chart-period>@period.Description</span></p>
         </div>
         <nav class="segmented no-print" aria-label="Period">
             @foreach (var (value, label) in ConsumptionPeriod.Ranges)
@@ -18,7 +22,7 @@
             }
         </nav>
     </div>
-    @if (!Model.HasData)
+    @if (baseline is null && !Model.HasData)
     {
         <partial name="_EmptyState" model='new EmptyStateViewModel("No readings in this period", "Choose another period or check back later.", "chart")' />
     }

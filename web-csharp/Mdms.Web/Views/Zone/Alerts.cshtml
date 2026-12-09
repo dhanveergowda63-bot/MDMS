@@ -7,19 +7,30 @@
 
 <section class="card">
     <form method="get" class="filters">
-        <partial name="_Search" model='(Model.Search, "Meter, type or message")' />
+        <partial name="_Search" model='(Model.Search, "Meter number or alert type")' />
         <partial name="_Select" model='("severity", "Severity", "All severities", FilterOptions.Severity.AsEnumerable(), Model.Severity)' />
         <partial name="_Select" model='("status", "Status", "All statuses", FilterOptions.AlertStatus.AsEnumerable(), Model.Status)' />
+        <partial name="_Select" model='("type", "Alert type", "All types", FilterOptions.AlertType.AsEnumerable(), Model.Type)' />
         <input type="hidden" name="sort" value="@Model.Sort" />
+        @if (Model.MeterId is { } meterId)
+        {
+            <input type="hidden" name="meterId" value="@meterId" />
+            <span class="muted">Meter #@meterId</span>
+        }
+        <a class="btn filters__actions" href="@Url.Content("~/zone/alerts")">Reset filters</a>
     </form>
 
-    @if (list.Items.Count == 0)
+    @if (Model.AlertsUnavailable)
+    {
+        <p class="form-error" role="status">Alerts could not be loaded. <a class="link" href="@UrlState.With(Context.Request)">Try again</a>.</p>
+    }
+    else if (list.Items.Count == 0)
     {
         <partial name="_EmptyState" model='new EmptyStateViewModel("No alerts found", "No alerts match these filters.", "bell")' />
     }
     else
     {
-        <partial name="_AlertTable" model='(list.Items, false, (string?)Model.Sort)' />
+        <partial name="_AlertTable" model='new AlertTableViewModel(list.Items, false, Model.Sort, "zone", UrlState.With(Context.Request))' />
         <partial name="_Pager" model="new PagerViewModel(list.Page, list.PageSize, list.TotalCount)" />
     }
 </section>

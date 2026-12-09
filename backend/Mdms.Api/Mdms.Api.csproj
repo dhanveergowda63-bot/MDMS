@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Mdms.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Mdms.Data\Mdms.Data.csproj" />
     <ProjectReference Include="..\Mdms.Security\Mdms.Security.csproj" />
     <ProjectReference Include="..\Mdms.Contracts\Mdms.Contracts.csproj" />

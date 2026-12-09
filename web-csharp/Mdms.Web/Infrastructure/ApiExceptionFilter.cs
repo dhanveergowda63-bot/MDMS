@@ -19,6 +19,20 @@ public sealed class ApiExceptionFilter(IModelMetadataProvider metadata) : IAsync
     {
         if (context.Exception is not ApiException api) return;
 
+        bool background = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<DashboardRefreshAttribute>() is not null;
+        if (background)
+        {
+            if (api is ApiUnauthorizedException)
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            context.Result = new ObjectResult(new ProblemDetails { Status = api.StatusCode })
+            {
+                StatusCode = api.StatusCode
+            };
+            context.ExceptionHandled = true;
+            return;
+        }
+
         if (api is ApiUnauthorizedException)
         {
             // The API token expired (or was never there): sign out and come back here after logging in.

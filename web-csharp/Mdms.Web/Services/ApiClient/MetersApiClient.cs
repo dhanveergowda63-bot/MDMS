@@ -1,5 +1,7 @@
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
+using Mdms.Contracts.Readings;
+using System.Text.Json;
 
 namespace Mdms.Web.Services.ApiClient;
 
@@ -29,13 +31,25 @@ public sealed class MetersApiClient(HttpClient http, ILogger<MetersApiClient> lo
     public Task<UpdatedCount> SetStatusAsync(List<int> ids, string status, CancellationToken ct) =>
         PostAsync<UpdatedCount>("api/v1/meters/status", new ChangeMeterStatusRequest { MeterIds = ids, Status = status }, ct);
 
-    public Task<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>> ReadingsAsync(int id, DateOnly from, DateOnly to, CancellationToken ct) =>
+    public Task<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>> ReadingsAsync(int id, DateOnly from, DateOnly to,
+        CancellationToken ct, DateTimeOffset? through = null) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Readings.DailyReadingDto>>(
-            $"api/v1/meters/{id}/readings", new QueryParams().Add("from", from).Add("to", to), ct);
+            $"api/v1/meters/{id}/readings", new QueryParams().Add("from", from).Add("to", to)
+                .Add("through", through?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)), ct);
 
-    public Task<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>> HourlyAsync(int id, DateOnly date, CancellationToken ct) =>
+    public Task<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>> HourlyAsync(int id, DateOnly date,
+        CancellationToken ct, DateTimeOffset? through = null) =>
         GetAsync<IReadOnlyList<Mdms.Contracts.Readings.HourlyReadingDto>>(
-            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date), ct);
+            $"api/v1/meters/{id}/readings/hourly", new QueryParams().Add("date", date)
+                .Add("through", through?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)), ct);
+
+    public Task<JsonElement> LatestReadingsAsync(int id, LatestReadingsQuery query, CancellationToken ct)
+    {
+        string parameters = new QueryParams().Add("limit", query.Limit).ToQueryString();
+        if (query.Cursor is { } cursor) parameters += "&cursor=" + Uri.EscapeDataString(cursor);
+        // Keep the API's cursor string intact across the MVC hop.
+        return GetAsync<JsonElement>($"api/v1/meters/{id}/readings/latest{parameters}", null, ct);
+    }
 
     public Task<IReadOnlyList<MeterDto>> AllAsync(int? zoneId, int? ownerId, string? status, string? tariff, string? search, string sort, CancellationToken ct) =>
         ReadAllAsync(page => ListAsync(new MeterListQuery

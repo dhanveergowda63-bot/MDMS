@@ -30,6 +30,19 @@
     outline-offset: 2px;
     background: #8a1912;
 }
+.mdms-map__pin[data-critical-count]::after {
+    content: attr(data-critical-count);
+    position: absolute;
+    inset-block-start: -7px;
+    inset-inline-start: 75%;
+    padding: 1px 5px;
+    border: 1px solid white;
+    border-radius: 999px;
+    color: white;
+    background: #7f1d1d;
+    font-size: 12px;
+    font-weight: 600;
+}
 .mdms-map .maplibregl-popup-content {
     background: var(--surface);
     color: var(--text);

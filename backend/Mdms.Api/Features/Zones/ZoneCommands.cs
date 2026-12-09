@@ -161,6 +161,7 @@ public sealed class ZoneCommands(
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.ZoneId, (int?)null), ct);
         await db.AuditLogs.Where(a => a.UserId != null && adminIds.Contains(a.UserId.Value))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.UserId, (int?)null), ct);
+        await db.Messages.Where(message => adminIds.Contains(message.UserId)).ExecuteDeleteAsync(ct);
         await db.Notifications.Where(n => adminIds.Contains(n.UserId)).ExecuteDeleteAsync(ct);
         await db.PasswordResetTokens.Where(t => adminIds.Contains(t.UserId)).ExecuteDeleteAsync(ct);
         // password_history goes with the user (cascade).

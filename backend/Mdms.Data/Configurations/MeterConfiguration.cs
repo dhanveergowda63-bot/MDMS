@@ -62,7 +62,14 @@ internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
         b.Property(a => a.Status).HasDefaultValue(AlertStatus.Open);
         b.Property(a => a.CreatedAt).HasDefaultValueSql("now()");
         b.HasOne(a => a.Meter).WithMany(m => m.Alerts).HasForeignKey(a => a.MeterId);
+        b.Property(a => a.StatusChangeNote).HasMaxLength(500);
+        // Keep the unfiltered meter index available for queries across all alerts.
+        b.HasIndex(a => a.MeterId);
         b.HasIndex(a => new { a.Status, a.CreatedAt });
+        b.HasIndex(a => new { a.MeterId, a.Type })
+            .HasDatabaseName("ux_alerts_meter_type_unresolved")
+            .IsUnique()
+            .HasFilter($"status <> '{AlertStatus.Resolved}' AND {Sql.In("type", AlertType.Automatic)}");
 
         b.ToTable(t =>
         {
@@ -70,5 +77,16 @@ internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
             t.HasCheckConstraint("ck_alerts_status", Sql.In("status", AlertStatus.All));
             t.HasCheckConstraint("ck_alerts_resolved", "(status = 'Resolved') = (resolved_at IS NOT NULL)");
         });
+    }
+}
+
+internal sealed class AutomaticAlertOccurrenceConfiguration : IEntityTypeConfiguration<AutomaticAlertOccurrence>
+{
+    public void Configure(EntityTypeBuilder<AutomaticAlertOccurrence> b)
+    {
+        b.HasKey(o => new { o.MeterId, o.AlertType, o.OccurrenceKey });
+        b.Property(o => o.AlertType).HasMaxLength(32);
+        b.Property(o => o.OccurrenceKey).HasMaxLength(80);
+        b.ToTable(t => t.HasCheckConstraint("ck_automatic_alert_occurrences_type", Sql.In("alert_type", AlertType.Automatic)));
     }
 }
