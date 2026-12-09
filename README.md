@@ -16,7 +16,7 @@ The C# API (`backend/`) owns authentication, role and zone scope, PostgreSQL per
 
 ## Contents
 
-- [Set up and run](#set-up-and-run)
+- [Set up and run](#set-up-and-run) · [Run everything with Docker](#run-everything-with-docker)
 - [Email (Ethereal or real SMTP)](#email-ethereal-or-real-smtp)
 - [Demo accounts](#demo-accounts)
 - [Security checks](#security-checks)
@@ -111,6 +111,52 @@ Sign in to either frontend with a [demo account](#demo-accounts). Both frontends
 | http://localhost:5173 | The React app |
 
 ---
+
+## Run everything with Docker
+
+One command starts the whole application in five containers: the C# web app (`web`), the API (`api`), the meter command Worker (`worker`), PostgreSQL (`db`) and RabbitMQ (`rabbitmq`). They share the `mdms` Docker network and find each other by name: the web app calls `http://api:8080`; the API saves bulk meter commands in `db` and publishes them to `rabbitmq`; the Worker consumes them, runs the simulated command and saves the result in `db`.
+
+**1. Fill in `.env`** (copy `.env.example` if you have none). Docker needs:
+
+| Key | What |
+|---|---|
+| `POSTGRES_PASSWORD` | Password of the database in the `db` container |
+| `RABBITMQ_PASSWORD` | Password of RabbitMQ (user `RABBITMQ_USER`, default `mdms`) |
+| `Jwt__SigningKey` | The API's token key (how to generate one is in `.env.example`) |
+| `Seed__DevPassword` | The password every demo account gets when the database is first filled |
+
+`ConnectionStrings__Mdms` is ignored here: the API container always uses the `db` container, never the shared database.
+
+**2. Start**
+
+```powershell
+docker compose up --build
+```
+
+The first start takes a few minutes. The API container applies the migrations, fills an empty database with the demo data (only if `Seed__DevPassword` is set), recalculates the seeded bills, then starts. Wait for `Now listening on: http://[::]:8080` in the `api` output.
+
+| Open | Address |
+|---|---|
+| C# web app | http://localhost:5210 (log in with a [demo account](#demo-accounts) and your `Seed__DevPassword`) |
+| API reference (Scalar) | http://localhost:5184/scalar |
+| RabbitMQ management | http://localhost:15672 (`RABBITMQ_USER` / `RABBITMQ_PASSWORD`) |
+
+To keep your terminal free, use `docker compose up --build -d` and follow one service with `docker compose logs -f api`.
+
+**3. Stop**
+
+```powershell
+docker compose down        # stops and removes the containers; the data stays
+docker compose down -v     # also deletes the database and RabbitMQ data (next start seeds again)
+```
+
+**Check:** `docker compose ps` lists `db`, `rabbitmq`, `api`, `worker` and `web` as running (`db` and `rabbitmq` also as healthy).
+
+**End-to-end check (bulk meter commands):** log in to the C# app as the Enterprise or a Zone admin, open **Meter Commands**, select a few meters, send **Ping** or **Request latest reading**, then open the request and press Refresh. The commands go Queued → Succeeded/Failed. The queue `mdms.meter-commands` on the RabbitMQ page shows the messages arriving and being consumed, and `docker compose logs worker` shows each command processed.
+
+**A port is already in use?** Stop the app that uses it (for example a `dotnet run` of the API or the C# app), or pick other host ports in `.env`: `WEB_PORT`, `API_PORT`, `DB_PORT`, `RABBITMQ_PORT`, `RABBITMQ_UI_PORT`.
+
+**Only the database and RabbitMQ** (when you run the API and the frontends with `dotnet run` / `npm run dev`): `docker compose up -d db rabbitmq`.
 
 ## Tariff and billing commands
 

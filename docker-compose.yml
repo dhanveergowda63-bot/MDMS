@@ -1,5 +1,10 @@
-# Local PostgreSQL and RabbitMQ for development. Values come from .env
-# Start: docker compose up -d db rabbitmq
+# MDMS: the whole application in Docker. Values come from .env (see .env.example).
+#   Everything:            docker compose up --build      -> C# app http://localhost:5210
+#   Only DB + RabbitMQ:    docker compose up -d db rabbitmq   (when you run the API with dotnet run)
+#   Stop:                  docker compose down             (data stays in the named volumes)
+# Host ports can be changed in .env if one is taken: DB_PORT, RABBITMQ_PORT, RABBITMQ_UI_PORT, API_PORT, WEB_PORT.
+# The five services (web, api, worker, db, rabbitmq) share the "mdms" network and reach each
+# other by service name: web -> api -> db and rabbitmq; worker -> rabbitmq and db.
 services:
   db:
     image: postgres:18
@@ -10,14 +15,16 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       # Bound to localhost only, not exposed to the network.
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+    networks: [mdms]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+
   rabbitmq:
     image: rabbitmq:4-management
     restart: unless-stopped
@@ -26,15 +33,91 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     ports:
       # 5672 = the apps, 15672 = the web page. Bound to localhost only.
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
     volumes:
       - rabbitdata:/var/lib/rabbitmq
+    networks: [mdms]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Healthy only when it accepts connections (ping alone passes too early for the Worker).
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
       timeout: 5s
       retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Mdms.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      # Development: the demo seed only runs in Development, and Scalar is served at /scalar.
+      ASPNETCORE_ENVIRONMENT: Development
+      # Always the database in this compose file, never the shared one.
+      ConnectionStrings__Mdms: Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}
+      Jwt__SigningKey: ${Jwt__SigningKey:-}
+      # Password of every seeded demo account (used only when the database is empty).
+      Seed__DevPassword: ${Seed__DevPassword:-}
+      Seed__DbJsonPath: /app/seed/db.json
+      Cors__AllowedOrigins__0: http://localhost:5173
+      # Optional: SMTP for notification emails. Empty = emails are skipped.
+      Email__Username: ${Email__Username:-}
+      Email__Password: ${Email__Password:-}
+      # RabbitMQ: the API publishes one message per meter command (see RabbitMqOptions).
+      RabbitMq__Host: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-mdms}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    ports:
+      # Same port as `dotnet run`, so the React dev server works against it too.
+      - "127.0.0.1:${API_PORT:-5184}:8080"
+    networks: [mdms]
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Mdms.Worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # The API creates the tables on start; the Worker only reads and updates commands.
+      api:
+        condition: service_started
+    environment:
+      # Same database and queue as the API in this compose file.
+      ConnectionStrings__Mdms: Host=db;Port=5432;Database=${POSTGRES_DB:-mdms};Username=${POSTGRES_USER:-mdms};Password=${POSTGRES_PASSWORD}
+      RabbitMq__Host: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-mdms}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    # No ports: the Worker serves nothing, it only consumes RabbitMQ messages.
+    # Time to finish the current command and return unacknowledged messages on stop.
+    stop_grace_period: 30s
+    networks: [mdms]
+
+  web:
+    build:
+      context: .
+      dockerfile: web-csharp/Mdms.Web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # The API by its service name on the Docker network.
+      ApiSettings__BaseUrl: http://api:8080/
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5210}:8080"
+    networks: [mdms]
+
+networks:
+  mdms:
 
 volumes:
   pgdata:

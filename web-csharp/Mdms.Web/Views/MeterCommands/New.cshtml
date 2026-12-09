@@ -19,7 +19,7 @@
     }
     else
     {
-        <form method="post" action="/@Model.Workspace/meter-commands@(Context.Request.QueryString)" data-pick-form>
+        <form method="post" action="/@Model.Workspace/meter-commands@(Context.Request.QueryString)" asp-antiforgery="true" data-pick-form>
             @if (errors.Count > 0)
             {
                 <div class="form-error" role="alert">@string.Join(" ", errors)</div>

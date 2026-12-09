@@ -7,7 +7,8 @@ namespace Mdms.Web.Controllers;
 [AllowAnonymous]
 public sealed class ErrorsController : Controller
 {
-    [HttpGet("/error/{code:int}")]
+    // Route, not HttpGet: a failed POST is re-executed here as a POST too (it showed 405).
+    [Route("/error/{code:int}")]
     public IActionResult Status(int code) => code switch
     {
         404 => View("NotFound"),
@@ -15,7 +16,7 @@ public sealed class ErrorsController : Controller
         _ => View("ServerError"),
     };
 
-    [HttpGet("/error")]
+    [Route("/error")]
     public IActionResult ServerError() => View("ServerError");
 
     [HttpGet("/not-found")]
