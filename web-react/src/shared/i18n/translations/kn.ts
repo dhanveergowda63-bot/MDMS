@@ -987,4 +987,8 @@ export const kn: Record<string, string> = {
   "View alert details": "ಎಚ್ಚರಿಕೆ ವಿವರಗಳನ್ನು ನೋಡಿ",
   "Zones will appear here as they are added.": "ವಲಯಗಳನ್ನು ಸೇರಿಸಿದಂತೆ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
   "<0.1 kWh": "<0.1 kWh",
+  "Measured": "ಅಳತೆ",
+  "Threshold": "ಮಿತಿ",
+  "{count} events": "{count} ಘಟನೆಗಳು",
+  "{count} h": "{count} ಗಂಟೆಗಳು",
 };

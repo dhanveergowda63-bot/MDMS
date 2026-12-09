@@ -10,6 +10,7 @@ import StatusBadge from "../../../shared/components/data/StatusBadge";
 import { useApi } from "../../../shared/hooks/useApi";
 import { useTableState } from "../../../shared/hooks/useTableState";
 import { errorMessage, formatDateTime } from "../../../shared/utils/format";
+import { formatAlertValue } from "../../../shared/utils/alertValue";
 import type {
   Alert,
   AlertSeverity,
@@ -49,6 +50,18 @@ const columns: Column<Alert>[] = [
         {a.zoneName}
       </Link>
     ),
+  },
+  {
+    key: "observedValue",
+    header: "Measured",
+    align: "right",
+    render: (a) => formatAlertValue(a.type, a.observedValue),
+  },
+  {
+    key: "threshold",
+    header: "Threshold",
+    align: "right",
+    render: (a) => formatAlertValue(a.type, a.threshold),
   },
   {
     key: "severity",
