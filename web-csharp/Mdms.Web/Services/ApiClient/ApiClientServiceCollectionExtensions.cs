@@ -27,6 +27,7 @@ public static class ApiClientServiceCollectionExtensions
         Add<MetersApiClient>(services);
         Add<UsersApiClient>(services);
         Add<BillsApiClient>(services);
+        Add<PaymentsApiClient>(services);
         Add<AlertsApiClient>(services);
         Add<NotificationsApiClient>(services);
         Add<AuditLogsApiClient>(services);

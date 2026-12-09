@@ -3,6 +3,7 @@ using Mdms.Contracts.Alerts;
 using Mdms.Contracts.AuditLogs;
 using Mdms.Contracts.Bills;
 using Mdms.Contracts.Meters;
+using Mdms.Contracts.Payments;
 using Mdms.Contracts.Notifications;
 using Mdms.Web.Infrastructure.Auth;
 using Mdms.Web.Services;
@@ -16,16 +17,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Mdms.Web.Controllers;
 
-/// <summary>
+/// 
 /// The customer's pages. Every request uses the signed-in customer's id from the
 /// cookie, never an id from the URL, so a customer only ever sees their own data.
-/// </summary>
+/// 
 [Authorize(Policy = Policies.Customer)]
 [Route("user")]
 public sealed class EndUserController(
     UsersApiClient users,
     MetersApiClient meters,
     BillsApiClient bills,
+    PaymentsApiClient payments,
     NotificationsApiClient notifications,
     AlertsApiClient alerts,
     TimeProvider clock,
@@ -53,7 +55,7 @@ public sealed class EndUserController(
         var recent = recentTask.Result.Items;
         var latest = recent.FirstOrDefault();
         var overdue = overdueTask.Result.Items;
-        decimal outstanding = overdue.Sum(b => b.Amount) + pendingTask.Result.Items.Sum(b => b.Amount);
+        decimal outstanding = overdue.Sum(b => b.AmountDue) + pendingTask.Result.Items.Sum(b => b.AmountDue);
         var lastPaid = lastPaidTask.Result.Items.FirstOrDefault();
 
         var cards = new List<StatCardViewModel>
@@ -101,10 +103,10 @@ public sealed class EndUserController(
         return View(new BillDetailsViewModel(details, cards));
     }
 
-    /// <summary>
+    /// 
     /// The bill as a PDF. Same rule as the page: the API only returns the caller's own bills, and a bill
     /// of another customer is answered with 404 here as well.
-    /// </summary>
+    /// 
     [HttpGet("bills/{id:int:min(1)}/pdf")]
     public async Task<IActionResult> BillPdf(int id, CancellationToken ct)
     {
@@ -116,10 +118,60 @@ public sealed class EndUserController(
             $"MDMS-bill-{details.Bill.Id}-{details.Bill.Month:yyyy-MM}.pdf");
     }
 
-    /// <summary>
+
+    /// The Pay page for one of the customer's unpaid bills.
+    [HttpGet("bills/{id:int:min(1)}/pay")]
+    public async Task<IActionResult> PayBill(int id, CancellationToken ct)
+    {
+        BillDetailsDto details = await bills.GetAsync(id, ct);
+        if (details.Bill.CustomerId != User.Id()) return NotFound();
+        if (details.Bill.Status == "Paid")
+        {
+            TempData["Toast"] = "This bill is already paid.";
+            return Redirect($"/user/bills/{id}");
+        }
+        // A new key each time the page opens: the same form sent twice pays only once.
+        return View(new PayBillViewModel(details.Bill, Guid.NewGuid().ToString("N")));
+    }
+
+    /// Sends the payment to the API (mock gateway), then shows the result.
+    [HttpPost("bills/{id:int:min(1)}/pay")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PayBill(int id, string method, string idempotencyKey, CancellationToken ct)
+    {
+        try
+        {
+            PaymentDto payment = await payments.PayAsync(id, method, idempotencyKey, ct);
+            return Redirect($"/user/payments/{payment.Id}");
+        }
+        catch (ApiException ex) when (ex is ApiValidationException or ApiConflictException)
+        {
+            TempData["Toast"] = ex is ApiValidationException v
+                ? string.Join(" ", v.Errors.Values.SelectMany(e => e))
+                : ex.Message;
+            TempData["ToastTone"] = "error";
+            return Redirect($"/user/bills/{id}");
+        }
+    }
+
+    /// Every payment attempt of the customer (success and failed).
+    [HttpGet("payments")]
+    public async Task<IActionResult> Payments(CancellationToken ct) =>
+        View(new PaymentsViewModel(await payments.ListMineAsync(ct)));
+
+    /// The result of one payment. Only the customer's own payments are found.
+    [HttpGet("payments/{id:int:min(1)}")]
+    public async Task<IActionResult> PaymentResult(int id, CancellationToken ct)
+    {
+        var mine = await payments.ListMineAsync(ct);
+        PaymentDto? payment = mine.FirstOrDefault(p => p.Id == id);
+        return payment is null ? NotFound() : View(payment);
+    }
+
+    /// 
     /// The consumption chart of one meter (?meter=, ?range=day|week|month|year) and the
     /// daily readings of one bill month (?bill=), taken from that month's bill rows.
-    /// </summary>
+    /// 
     [HttpGet("meter-data")]
     public async Task<IActionResult> MeterData(int? bill = null, int? meter = null, string? range = null,
         CancellationToken ct = default, DateOnly? date = null)

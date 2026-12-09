@@ -2,6 +2,7 @@ using Mdms.Contracts.Bills;
 using Mdms.Contracts.Common;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Notifications;
+using Mdms.Contracts.Payments;
 using Mdms.Contracts.Users;
 using Mdms.Web.ViewModels.Shared;
 
@@ -17,6 +18,10 @@ public sealed record DashboardViewModel(
 public sealed record BillsViewModel(PagedResult<BillDto> Bills, string? Status, string? Sort);
 
 public sealed record BillDetailsViewModel(BillDetailsDto Details, IReadOnlyList<StatCardViewModel> Cards);
+
+public sealed record PayBillViewModel(BillDto Bill, string IdempotencyKey);
+
+public sealed record PaymentsViewModel(IReadOnlyList<PaymentDto> Payments);
 
 public sealed record MeterDataViewModel(
     IReadOnlyList<BillDto> Months,

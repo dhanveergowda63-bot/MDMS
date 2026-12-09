@@ -17,7 +17,7 @@
         <button type="button" class="btn btn--secondary" data-print>@Icons.Svg("printer", 16) Print</button>
         @if (b.Status != "Paid")
         {
-            <button type="button" class="btn btn--primary" disabled title="Payments come in a later phase">Pay now</button>
+            <a class="btn btn--primary" href="/user/bills/@b.Id/pay">Pay now @Format.Money(b.AmountDue, 2)</a>
         }
     </div>
 </div>

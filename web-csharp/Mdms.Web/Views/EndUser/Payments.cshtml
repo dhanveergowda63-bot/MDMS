@@ -1,0 +1,45 @@
+@model Mdms.Web.ViewModels.EndUser.PaymentsViewModel
+@{
+    ViewData["Title"] = "Payment history";
+}
+<partial name="_PageHeader" model='("Payment history", "Every payment attempt, newest first.")' />
+
+<section class="card">
+    @if (Model.Payments.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyStateViewModel("No payments yet", "Payments you make on your bills appear here.", "receipt")' />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <caption class="sr-only">Your payments</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Bill month</th>
+                        <th scope="col" class="num">Amount</th>
+                        <th scope="col">Method</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Transaction ID</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Payments)
+                    {
+                        <tr>
+                            <td>@Format.DateTime(p.CreatedAt)</td>
+                            <td>@Format.Month(p.BillMonth)</td>
+                            <td class="num">@Format.Money(p.Amount, 2)</td>
+                            <td>@p.Method</td>
+                            <td><partial name="_StatusBadge" model="p.Status" /></td>
+                            <td>@(p.TransactionId ?? "—")</td>
+                            <td class="actions"><a class="btn btn--secondary btn--sm" href="/user/payments/@p.Id">View</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
