@@ -5,11 +5,8 @@ using Mdms.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mdms.Api.Features.Readings;
-
-
 public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimeProvider clock)
-{     
-
+{
     private static readonly TimeSpan Ist = TimeSpan.FromHours(5.5);
 
     private static DateTimeOffset IstMidnightUtc(DateOnly day) =>
@@ -44,63 +41,100 @@ public sealed class ReadingQueries(MdmsDbContext db, MeterQueries meters, TimePr
         return new(meterId, page, page.LastOrDefault()?.ReadAt ?? cursor, hasMore, clock.GetUtcNow());
     }
 
-    
     public async Task<IReadOnlyList<DailyReadingDto>?> GetDailyAsync(
         int meterId, DateOnly from, DateOnly to, CancellationToken ct, DateTimeOffset? through = null)
     {
-        // 1. No such meter -> null -> 404 in the controller.
-        if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
-        {
-            return null;
-        }
-
-        // 2. Period borders in UTC, as in audit-logs.
-        var start = IstMidnightUtc(from);
-        var end = IstMidnightUtc(to.AddDays(1));
-
-        // 3. Load the rows of this period, oldest first.
-        var rows = await ChartReadings(meterId, start, end, through)
-            .OrderBy(r => r.ReadAt)
-            .Select(r => new { r.ReadAt, r.RegisterKwh, r.ConsumptionKwh })
-            .ToListAsync(ct);
-
-        // 4. Group by India date in C#.
-        return rows
-            .GroupBy(r => DateOnly.FromDateTime(r.ReadAt.ToOffset(Ist).DateTime))
-            .Select(g => new DailyReadingDto
+        var buckets = await ReadBucketsAsync(meterId, from, to, through, hourly: false, ct);
+        return buckets?.Select(bucket => new DailyReadingDto
             {
-                Date = g.Key,
-                ReadingKwh = g.Last().RegisterKwh,      // register at the end of the day
-                ConsumptionKwh = g.Sum(r => r.ConsumptionKwh),  // the whole day's consumption
+                Date = bucket.Date!.Value,
+                ReadingKwh = bucket.RegisterKwh!.Value,
+                ConsumptionKwh = bucket.ConsumptionKwh!.Value,
             })
             .ToList();
     }
 
     public async Task<IReadOnlyList<HourlyReadingDto>?> GetHourlyAsync(int meterId, DateOnly date, CancellationToken ct,
-        DateTimeOffset? through = null)
+        DateTimeOffset? through = null, bool aggregate = false)
     {
-        if (!await meters.Project().AnyAsync(m => m.Id == meterId, ct))
+        if (aggregate)
         {
-            return null;
+            var buckets = await ReadBucketsAsync(meterId, date, date, through, hourly: true, ct);
+            return buckets?.Select(bucket => new HourlyReadingDto
+            {
+                Hour = bucket.Hour!.Value,
+                ReadingKwh = bucket.RegisterKwh!.Value,
+                ConsumptionKwh = bucket.ConsumptionKwh!.Value,
+            }).ToList();
         }
 
         var start = IstMidnightUtc(date);
         var end = IstMidnightUtc(date.AddDays(1));
+        var window = ChartReadings(meterId, start, end, through);
+        var rows = await (
+            from meter in meters.InScope()
+            where meter.MeterId == meterId
+            join reading in window on meter.MeterId equals reading.MeterId into readings
+            from reading in readings.DefaultIfEmpty()
+            orderby reading.ReadAt
+            select new
+            {
+                ReadAt = (DateTimeOffset?)reading.ReadAt,
+                RegisterKwh = (decimal?)reading.RegisterKwh,
+                ConsumptionKwh = (decimal?)reading.ConsumptionKwh,
+            }).ToListAsync(ct);
 
-        var rows = await ChartReadings(meterId, start, end, through)
-            .OrderBy(r => r.ReadAt)
-            .Select(r => new { r.ReadAt, r.RegisterKwh, r.ConsumptionKwh })
-            .ToListAsync(ct);
+        if (rows.Count == 0) return null;
 
         return rows
-            .Select(g => new HourlyReadingDto
+            .Where(row => row.ReadAt.HasValue)
+            .Select(row => new HourlyReadingDto
             {
-                Hour = g.ReadAt.ToOffset(Ist).Hour,
-                ReadingKwh = g.RegisterKwh,      // register at the end of the day
-                ConsumptionKwh = g.ConsumptionKwh,  // the whole day's consumption
+                Hour = row.ReadAt!.Value.ToOffset(Ist).Hour,
+                ReadingKwh = row.RegisterKwh!.Value,
+                ConsumptionKwh = row.ConsumptionKwh!.Value,
             })
             .ToList();
     }
+
+    private async Task<ReadingBucket[]?> ReadBucketsAsync(
+        int meterId, DateOnly from, DateOnly to, DateTimeOffset? through, bool hourly, CancellationToken ct)
+    {
+        var window = ChartReadings(meterId, IstMidnightUtc(from), IstMidnightUtc(to.AddDays(1)), through);
+        var buckets = window
+            .Select(r => new { r.MeterId, r.ReadAt, r.ConsumptionKwh, Local = r.ReadAt.UtcDateTime.AddMinutes(Ist.TotalMinutes) })
+            .GroupBy(r => new { r.MeterId, Date = DateOnly.FromDateTime(r.Local), Hour = hourly ? r.Local.Hour : 0 })
+            .Select(g => new
+            {
+                g.Key.MeterId,
+                g.Key.Date,
+                g.Key.Hour,
+                LastAt = g.Max(r => r.ReadAt),
+                ConsumptionKwh = g.Sum(r => r.ConsumptionKwh),
+            });
+
+        // Get the actual last register for each bucket from the unique meter/timestamp index.
+        var summaries = from bucket in buckets
+                        join latest in db.MeterReadings.AsNoTracking()
+                            on new { bucket.MeterId, ReadAt = bucket.LastAt } equals new { latest.MeterId, latest.ReadAt }
+                        select new { bucket.MeterId, bucket.Date, bucket.Hour, latest.RegisterKwh, bucket.ConsumptionKwh };
+
+        // The scoped meter anchors the left join. No row means 404; an empty authorized meter
+        // returns one row with null bucket values. Authorization and data use the same snapshot.
+        var rows = await (
+            from meter in meters.InScope()
+            where meter.MeterId == meterId
+            join summary in summaries on meter.MeterId equals summary.MeterId into results
+            from summary in results.DefaultIfEmpty()
+            orderby summary.Date, summary.Hour
+            select new ReadingBucket((DateOnly?)summary.Date, (int?)summary.Hour,
+                (decimal?)summary.RegisterKwh, (decimal?)summary.ConsumptionKwh))
+            .ToListAsync(ct);
+
+        return rows.Count == 0 ? null : rows.Where(row => row.Date.HasValue).ToArray();
+    }
+
+    private sealed record ReadingBucket(DateOnly? Date, int? Hour, decimal? RegisterKwh, decimal? ConsumptionKwh);
 
     private IQueryable<MeterReading> ChartReadings(int meterId, DateTimeOffset start, DateTimeOffset end, DateTimeOffset? through)
     {

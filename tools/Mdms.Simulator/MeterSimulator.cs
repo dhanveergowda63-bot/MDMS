@@ -5,6 +5,7 @@ namespace Mdms.Simulator;
 internal sealed class MeterSimulator(SimulatorOptions options, ReadingApiClient api, ReadingGenerator generator,
     TimeProvider clock, TextWriter log)
 {
+    private static readonly TimeSpan InventoryRefreshInterval = TimeSpan.FromMinutes(1);
     private long cycles;
     private long generated;
     private long submitted;
@@ -21,45 +22,36 @@ internal sealed class MeterSimulator(SimulatorOptions options, ReadingApiClient 
         var meters = await api.DiscoverAsync(options, ct);
         ReportMissingSelections(meters);
         log.WriteLine($"Selected active meters: {meters.Count}");
-        if (meters.Count == 0) return 1;
+        if (!options.AllMeters && meters.Count == 0) return 1;
 
         var start = clock.GetUtcNow();
-        var states = meters.Select(meter => new MeterSimulationState(meter, start)).ToArray();
+        var states = meters.ToDictionary(meter => meter.MeterId, meter => new MeterSimulationState(meter, start));
+        long lastDiscovery = clock.GetTimestamp();
         var nextDelay = options.Interval;
         while (options.MaxCycles is null || cycles < options.MaxCycles)
         {
             await Task.Delay(nextDelay, clock, ct);
             long cycleStarted = clock.GetTimestamp();
             cycles++;
-            var now = clock.GetUtcNow();
-            var proposed = new List<Proposal>();
-            foreach (var state in states)
+            if (options.AllMeters && clock.GetElapsedTime(lastDiscovery) >= InventoryRefreshInterval)
             {
-                ct.ThrowIfCancellationRequested();
-                if (state.Paused) continue;
-
-                var sample = generator.Generate(state, now);
-                string meter = state.Meter.MeterNumber;
-                if (sample.Reading is not { } reading)
-                {
-                    log.WriteLine($"[{now:HH:mm:ss} UTC] {meter} | {sample.Condition}");
-                    continue;
-                }
-
-                generated++;
-                string action = options.DryRun ? "Dry-run proposed" : "Generated";
-                log.WriteLine(FormattableString.Invariant(
-                    $"[{now:HH:mm:ss} UTC] {action} | {meter} | Register {reading.RegisterKwh:0.000} kWh | {sample.Condition}"));
-                if (options.DryRun)
-                    state.Confirm(reading); // Advance the local preview without writing to the API.
-                else
-                    proposed.Add(new(state, reading));
+                var active = await api.DiscoverAsync(options, ct);
+                states = RefreshInventory(states, active, clock.GetUtcNow(), options.DryRun, log);
+                lastDiscovery = clock.GetTimestamp();
+                log.WriteLine($"Inventory refreshed | Selected {states.Count} active meter(s)");
             }
 
-            foreach (var batch in proposed.Chunk(IngestReadingsRequest.MaxBatchSize))
-                await SubmitAsync(batch, ct);
+            var before = (generated, submitted, accepted, skipped, rejected);
+            try
+            {
+                await RunCycleAsync(states, ct);
+            }
+            finally
+            {
+                log.WriteLine($"Cycle {cycles} | Generated {generated - before.generated} | Submitted {submitted - before.submitted} | Accepted {accepted - before.accepted} | Skipped {skipped - before.skipped} | Rejected {rejected - before.rejected}");
+            }
 
-            if (states.All(state => state.Paused))
+            if (!options.AllMeters && states.Values.All(state => state.Paused))
             {
                 log.WriteLine("No eligible meters remain in this run.");
                 break;
@@ -75,7 +67,58 @@ internal sealed class MeterSimulator(SimulatorOptions options, ReadingApiClient 
     public void PrintSummary() =>
         log.WriteLine($"Summary | Cycles {cycles} | Generated {generated} | Submitted {submitted} | Accepted {accepted} | Skipped {skipped} | Rejected {rejected} | Unconfirmed {submitted - accepted - skipped - rejected}");
 
-    private async Task SubmitAsync(Proposal[] batch, CancellationToken ct)
+    internal static Dictionary<int, MeterSimulationState> RefreshInventory(
+        IReadOnlyDictionary<int, MeterSimulationState> previous, IReadOnlyList<SimulatorMeter> active,
+        DateTimeOffset now, bool dryRun, TextWriter log)
+    {
+        var states = new Dictionary<int, MeterSimulationState>(active.Count);
+        foreach (var meter in active)
+        {
+            if (!previous.TryGetValue(meter.MeterId, out var state))
+                state = new MeterSimulationState(meter, now);
+            else if (!state.Refresh(meter, now, dryRun))
+                log.WriteLine($"{meter.MeterNumber} | Paused; discovery conflicts with the last confirmed reading");
+
+            states.Add(meter.MeterId, state);
+        }
+        return states;
+    }
+
+    private async Task RunCycleAsync(Dictionary<int, MeterSimulationState> states, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var proposed = new List<Proposal>();
+        foreach (var state in states.Values)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (state.Paused) continue;
+
+            var sample = generator.Generate(state, now);
+            string meter = state.Meter.MeterNumber;
+            if (sample.Reading is not { } reading)
+            {
+                log.WriteLine($"[{now:HH:mm:ss} UTC] {meter} | {sample.Condition}");
+                continue;
+            }
+
+            generated++;
+            if (options.DryRun || !options.AllMeters)
+            {
+                string action = options.DryRun ? "Dry-run proposed" : "Generated";
+                log.WriteLine(FormattableString.Invariant(
+                    $"[{now:HH:mm:ss} UTC] {action} | {meter} | Register {reading.RegisterKwh:0.000} kWh | {sample.Condition}"));
+            }
+            if (options.DryRun)
+                state.Confirm(reading);
+            else
+                proposed.Add(new(state, reading));
+        }
+
+        foreach (var batch in proposed.Chunk(IngestReadingsRequest.MaxBatchSize))
+            await SubmitAsync(batch, states, ct);
+    }
+
+    private async Task SubmitAsync(Proposal[] batch, Dictionary<int, MeterSimulationState> states, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var readings = batch.Select(item => item.Reading).ToArray();
@@ -96,6 +139,11 @@ internal sealed class MeterSimulator(SimulatorOptions options, ReadingApiClient 
             {
                 proposal.State.Confirm(proposal.Reading);
             }
+            else if (options.AllMeters && result.Status == IngestReadingStatus.Skipped &&
+                     result.Reason is "Meter is inactive." or "Meter was not found.")
+            {
+                states.Remove(proposal.State.Meter.MeterId);
+            }
             else
             {
                 refresh.Add(proposal.State);
@@ -113,11 +161,8 @@ internal sealed class MeterSimulator(SimulatorOptions options, ReadingApiClient 
         var latest = await api.FindMetersAsync(states.Select(state => state.Meter.MeterId).ToArray(), [], ct);
         foreach (var state in states)
         {
-            if (latest.TryGetValue(state.Meter.MeterId, out var meter) &&
-                meter.LatestReadAt is { } timestamp && (state.LastConfirmedReadAt is null || timestamp > state.LastConfirmedReadAt) &&
-                meter.LatestRegisterKwh is { } register && (state.LastConfirmedRegisterKwh is null || register >= state.LastConfirmedRegisterKwh))
+            if (latest.TryGetValue(state.Meter.MeterId, out var meter) && state.TryRebase(meter, clock.GetUtcNow()))
             {
-                state.Rebase(meter, clock.GetUtcNow());
                 log.WriteLine($"{meter.MeterNumber} | Resumed from the latest persisted register");
             }
             else

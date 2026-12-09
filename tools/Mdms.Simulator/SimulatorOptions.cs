@@ -37,7 +37,7 @@ internal sealed class SimulatorOptions
 
           --meter-ids <id,id>           Select active numeric meter IDs
           --meter-numbers <number,...>  Select active meter numbers
-          --all-meters                  Select active meters up to the limit
+          --all-meters                  Refresh active meter selection every minute
           --max-meters <1-5000>          Meter limit (25)
           --api-url <origin>            API origin (http://localhost:5184)
           --interval-seconds <10-30>     Time between cycles (20)
@@ -53,6 +53,7 @@ internal sealed class SimulatorOptions
           --live                         Submit readings to the API
 
         Supply the secret in the Simulator__ApiKey environment variable.
+        All-meter live operation stops if the active inventory exceeds --max-meters.
         See README.md for the environment equivalents and isolated test procedure.
         """;
 

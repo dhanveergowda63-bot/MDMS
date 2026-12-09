@@ -37,7 +37,7 @@ const listeners = new Set<() => void>();
 // Dates, months and numbers follow the language too (e.g. "12 दिस॰ 2026").
 function applyToPage(language: Language) {
   const locale = LANGUAGES.find((l) => l.value === language)!.locale;
-  document.documentElement.lang = language;
+  if (typeof document !== "undefined") document.documentElement.lang = language;
   setFormatLocale(locale);
 }
 applyToPage(current);

@@ -19,7 +19,7 @@ internal sealed class MeterSimulationState
         Rebase(meter, start);
     }
 
-    public void Rebase(SimulatorMeter meter, DateTimeOffset now)
+    private void Rebase(SimulatorMeter meter, DateTimeOffset now)
     {
         Meter = meter;
         RegisterKwh = meter.LatestRegisterKwh ?? 0m;
@@ -27,6 +27,30 @@ internal sealed class MeterSimulationState
         LastConfirmedRegisterKwh = meter.LatestRegisterKwh;
         LastSimulatedAt = meter.LatestReadAt is { } latest && latest > now ? latest : now;
         GapUntil = null;
+    }
+
+    public bool TryRebase(SimulatorMeter meter, DateTimeOffset now)
+    {
+        if (meter.LatestReadAt is not { } timestamp || timestamp <= LastConfirmedReadAt ||
+            meter.LatestRegisterKwh is not { } register || register < LastConfirmedRegisterKwh)
+        {
+            return false;
+        }
+
+        Rebase(meter, now);
+        Paused = false;
+        return true;
+    }
+
+    public bool Refresh(SimulatorMeter meter, DateTimeOffset now, bool dryRun)
+    {
+        Meter = meter;
+        if (dryRun || (meter.LatestReadAt == LastConfirmedReadAt && meter.LatestRegisterKwh == LastConfirmedRegisterKwh))
+            return true;
+        if (TryRebase(meter, now)) return true;
+
+        Paused = true;
+        return false;
     }
 
     public void Confirm(IngestReading reading)

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Mdms.Api\Mdms.Api.csproj" />
+    <ProjectReference Include="..\..\tools\Mdms.Simulator\Mdms.Simulator.csproj" />
   </ItemGroup>
 
 </Project>

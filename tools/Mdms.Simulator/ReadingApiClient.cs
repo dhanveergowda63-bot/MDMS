@@ -35,6 +35,13 @@ internal sealed class ReadingApiClient(HttpClient http, TimeProvider clock, Text
             var page = await GetPageAsync(after, limit, [], [], ct);
             meters.AddRange(page.Meters);
             if (page.NextAfterMeterId is not { } next) break;
+            if (meters.Count == options.MaxMeters)
+            {
+                if (!options.DryRun)
+                    throw new SimulatorApiException($"Active meter inventory exceeds --max-meters ({options.MaxMeters}). All-meter live simulation stopped before submitting this inventory.");
+                log.WriteLine($"Inventory exceeds --max-meters ({options.MaxMeters}); dry-run previews only the first {options.MaxMeters} active meters.");
+                break;
+            }
             after = next;
         }
         return meters;

@@ -10,7 +10,7 @@ A web app for an electricity provider to manage smart-meter data across three le
 
 **Built with:** ASP.NET Core 10 Web API · EF Core · PostgreSQL · JWT · ASP.NET Core MVC + Razor · Chart.js · MapLibre · QuestPDF · MailKit · React 19 · TypeScript · Vite
 
-> **Phase 2:** one C# API (`backend/`) with real sign-in (JWT), role and zone checks, saving, CSV import/export, PDFs and email. Two frontends use it: the C# MVC app (`web-csharp/`) and the React app (`web-react/`). See [Known limitations](#known-limitations) for what comes in Phase 3.
+The C# API (`backend/`) owns authentication, role and zone scope, PostgreSQL persistence, billing, payments, and automatic alert evaluation. MVC (`web-csharp/`) and React (`web-react/`) use the same API. The .NET simulator (`tools/Mdms.Simulator/`) sends cumulative readings through the authenticated ingestion endpoint. Phase 3 alert lifecycle and incremental chart updates are implemented in MVC. See [Known limitations](#known-limitations) for the remaining verification and React parity gaps.
 
 ---
 
@@ -20,10 +20,15 @@ A web app for an electricity provider to manage smart-meter data across three le
 - [Email (Ethereal or real SMTP)](#email-ethereal-or-real-smtp)
 - [Demo accounts](#demo-accounts)
 - [Security checks](#security-checks)
+- [Tariff and billing commands](#tariff-and-billing-commands)
+- [Simulator and reading ingestion](#simulator-reading-ingestion)
+- [Alerts and verification](#automatic-alert-verification-d27)
+- [Polling and live charts](#mvc-dashboard-polling-d42)
+- [Automated checks and safe demonstration](#automated-checks-and-safe-demonstration)
 - [Known limitations](#known-limitations)
 - [Pages](#pages) · [Project structure](#project-structure) · [CSV import](#csv-import-zone-admin--all-or-nothing)
 - [Troubleshooting](#troubleshooting) · [Working on the code](#working-on-the-code)
-- Demo script for the presentation: [docs/DEMO.md](docs/DEMO.md)
+- Earlier isolated demo script: [docs/DEMO.md](docs/DEMO.md)
 
 ---
 
@@ -45,6 +50,8 @@ Copy `.env.example` to `.env` in the repo root. `.env` is git-ignored: **never c
 | `Cors__AllowedOrigins__0` | The React dev server's origin, so the browser may call the API |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | The local Docker database and its user (Docker creates them) |
 | `ConnectionStrings__Mdms` | **The database the API and `dotnet ef` use.** A `Host=...;Port=...;Database=...;Username=...;Password=...` string or a `postgres://` URL |
+| `Simulator__ApiKey` | Shared secret for API ingestion and simulator meter discovery. Supply it privately to the API and simulator. |
+| `AlertEvaluation__Enabled`, `AlertEvaluation__AbnormalReadingEnabled`, `BillDueJob__Enabled` | Background job switches. Keep all three false in the shared review or read-only demo environment. |
 | `Email__Username`, `Email__Password` | SMTP login (see [Email](#email-ethereal-or-real-smtp)) |
 | `Email__AppBaseUrl` *(optional)* | Default frontend for email links: React `http://localhost:5173`. A "Forgot password" link opens the app it was requested from (C# app: `Email:AppBaseUrls:csharp`, `http://localhost:5210` in Development) |
 | `Security__RequireAuthentication` *(optional)* | Leave unset (= `true`). `false` is refused outside Development |
@@ -54,7 +61,7 @@ For the React app, copy `web-react/.env.example` to `web-react/.env.local` if yo
 **Which database?** One value decides it: `ConnectionStrings__Mdms`. The API logs `Database: <host>/<db>` at start-up, so you can always see which one it uses. A real environment variable wins over `.env`, and `.env` wins over user-secrets.
 
 - **Your own local database** (recommended for development and for the demo): steps 2–4 below.
-- **The shared cloud database** (Prisma Postgres): paste the URL from the team's password manager. It is already migrated and seeded. Only Alex applies migrations to it. It is a free tier shared by the whole team (200k queries a month), so stop the API when you are not using it.
+- **The shared cloud database** (Prisma Postgres) uses the connection from the team's password manager. Skip the local setup, migration, and seed commands below. Only Alex applies shared migrations. Confirm the startup database log, review the [Prisma connection settings](backend/Mdms.Data/README.md#shared-database-prisma-postgres), and coordinate any write testing with the team.
 
 ### 2. Start a local database
 
@@ -95,13 +102,31 @@ dotnet run --project web-csharp/Mdms.Web --launch-profile http     # C# app   ht
 cd web-react; npm install; npm run dev                             # React    http://localhost:5173
 ```
 
-Sign in to either frontend with a [demo account](#demo-accounts). Both frontends get all their data from the API; the C# app never connects to the database.
+Sign in to either frontend with a [demo account](#demo-accounts). Both frontends get their data from the API. For a non-default API URL, set `ApiSettings__BaseUrl` in the MVC terminal and `VITE_API_URL` in the React terminal before startup. For example, the controlled Phase 3 run used API port `5186` and MVC port `5212`. Those ports are specific to that run.
 
 | Runs on | What |
 |---|---|
 | http://localhost:5184 | The API (`/scalar` for the API docs, Development only) |
 | http://localhost:5210 | The C# MVC app (settings in `web-csharp/Mdms.Web/appsettings.json`, `ApiSettings:BaseUrl`) |
 | http://localhost:5173 | The React app |
+
+---
+
+## Tariff and billing commands
+
+The default tariff lives in the API's `Tariff` configuration and is applied by `BillCalculator`.
+
+| Component | Default |
+|---|---:|
+| First 100 kWh | ₹3.50/kWh |
+| Next 100 kWh | ₹4.80/kWh |
+| Above 200 kWh | ₹6.00/kWh |
+| Monthly fixed charge | ₹50 |
+| Tax on energy and fixed charges | 5% |
+| Due date | 12th of the following month |
+| Late fee | ₹25 |
+
+The 256 kWh worked example is ₹1,276.80 before the late fee. On an approved test database, `dotnet run --project backend/Mdms.Api -- --generate-bills 2026-11` generates bills for a finished month. `--process-due-bills` runs the due processing job once, and `--reprice-seeded-bills` recalculates seeded bills. These commands and `--seed` write database records. Use `--retention-cleanup --dry-run` to preview retention counts during a shared demo.
 
 ---
 
@@ -277,7 +302,7 @@ Dry-run is the default. It bootstraps and advances an in-memory preview while is
 
 ### Options
 
-Command-line values take precedence over environment values. Meter lists are comma-separated. Explicit selection supports IDs, numbers, or both. Select all active meters only by enabling all-meters mode. It uses at most the configured meter limit.
+Command-line values take precedence over environment values. Meter lists are comma-separated. Explicit selection supports IDs, numbers, or both. All-meter mode uses paginated active-meter discovery and refreshes its inventory every minute. A dry-run can preview a truncated inventory. An all-meter live run stops before submitting against an inventory larger than the configured meter cap.
 
 | CLI option | Environment variable | Default or range |
 |---|---|---|
@@ -310,7 +335,9 @@ Command-line values take precedence over environment values. Meter lists are com
 
 The simulator submits at most 500 readings in a request and verifies each response by batch index, meter ID, and timestamp. Matching duplicates confirm a previous write. For other skips or rejections, the simulator reloads the affected meters in bounded requests. It resumes an eligible meter from a newer persisted reading and pauses a meter whose eligibility or register cannot be recovered.
 
-Transient network failures, throttling, and invalid response bodies get up to three attempts with backoff. Retries send the same serialized batch, and long `Retry-After` values over one minute stop the run. Authentication or non-transient HTTP failures stop immediately. An unresolved batch stops the run with unconfirmed readings in the summary. Restart to discover the latest persisted state. Run one simulator per meter for predictable load generation. A meter at its register limit pauses for the run, and newly activated or added meters are discovered on restart.
+Transient network failures, throttling, and invalid response bodies get up to three attempts with backoff. Retries send the same serialized batch. Long `Retry-After` values, authorization failures, or an unconfirmed batch stop the run. Restart to reconcile from persisted registers. Run one simulator per meter. All-meter refresh keeps the working register for matching meters, picks up new or reactivated meters, and removes meters no longer returned as Active. A skipped inactive or deleted meter is removed from the current live inventory. Explicit selections are discovered at startup. Each cycle reports generated, submitted, accepted, skipped, and rejected counts.
+
+For continuous operation, omit `--cycles` and stop with Ctrl+C in the simulator terminal. Preview the inventory with `--all-meters --max-meters 200 --interval-seconds 30 --scenario normal --cycles 1 --dry-run`. Both bounded and continuous live runs require explicit `--live` and approval for the simulated population and write window. The backend queues accepted meter days after commit when evaluation is enabled. An MVC **Last synced** value confirms a poll completed. Verify transmission separately by comparing the active inventory with each meter's latest persisted `SmartMeter` timestamp.
 
 ---
 
@@ -587,7 +614,7 @@ Run the MVC JavaScript fixtures with `node --test web-csharp/scripts/dashboard-m
 
 The Customer Meter Data and admin Meter Details charts use the existing incremental poll. The page captures the meter's latest timestamp first, queries its chart with an inclusive `through` cutoff, and starts polling strictly after that same instant. A reading accepted between those two requests arrives via polling. A meter with no readings starts before the stream so a backlog can be drained from its first page. The existing hourly and daily routes keep their response shapes.
 
-The chart adds persisted interval consumption in exact milli-kWh buckets. It keeps 24 IST hour slots for Day, seven IST dates for Week, calendar-month week slots for Month, and twelve calendar months for Year. The latest reading controls rollover when no date is pinned. To pin a historical reporting date, use `date=YYYY-MM-DD` with the meter chart's existing `range` parameter. A meter or range change loads a new snapshot. The previous page's polling request is cancelled.
+The chart adds persisted interval consumption in exact milli-kWh buckets. It keeps 24 IST hour slots for Day, seven IST dates for Week, calendar-month week slots for Month, and twelve calendar months for Year. The snapshot uses SQL daily totals or the opt-in `aggregate=true` hourly view. Existing hourly callers receive the per-reading response by default. Meter scope, the IST window, and the inclusive cutoff apply in the same SQL statement as the readings. The latest reading controls rollover when no date is pinned. To pin a historical reporting date, use `date=YYYY-MM-DD` with the meter chart's existing `range` parameter. A meter or range change loads a new snapshot. The previous page's polling request is cancelled.
 
 Readings are applied in timestamp order, with a microsecond high-water mark and at most 100 recent identities for deduplication. Cursor strings stay unchanged. The existing Chart.js instance is updated without animation, and the accessible data table follows the same values. Failed batches retain their previous chart and cursor, and an empty response leaves the chart in place while advancing the sync indicator.
 
@@ -599,16 +626,33 @@ Run the chart and polling fixtures with `node --test web-csharp/scripts/live-cha
 
 ---
 
+## Automated checks and safe demonstration
+
+Run the checks from the repository root unless a working directory is shown. The xUnit suites and JavaScript fixtures run without a database. The EF model check compares the current model with its snapshot and does not apply migrations.
+
+```powershell
+dotnet test backend/Mdms.Tests/Mdms.Tests.csproj
+dotnet build backend/Mdms.Api/Mdms.Api.csproj
+dotnet build web-csharp/Mdms.Web/Mdms.Web.csproj
+dotnet build tools/Mdms.Simulator/Mdms.Simulator.csproj
+node --test web-csharp/scripts/chart-ticks.test.mjs web-csharp/scripts/dashboard-map.test.mjs web-csharp/scripts/dashboard-polling.test.mjs web-csharp/scripts/live-charts.test.mjs
+dotnet run --file backend/scripts/latest-readings-smoke.cs --no-launch-profile
+dotnet ef migrations has-pending-model-changes --project backend/Mdms.Data --startup-project backend/Mdms.Data
+```
+
+The latest-readings smoke fixture starts a loopback API and intercepts database commands. It checks HTTP authorization, cursor precision, cancellation, and snapshot cutoffs without connecting to PostgreSQL. From `web-react/`, run `npm run build`, `npm run lint`, `npm run i18n:check`, and `node --test scripts/meter-map.test.mjs`.
+
+For the shared Prisma demonstration, keep all three worker switches false and SMTP disabled. Verify the database target and sign in to MVC with an approved demo account. Show the persisted reading history, matching dashboard counts and map details, alert records `#41`, `#42`, and `#43`, the occurrence-backed replay result, and the audit and inbox entries. Use the simulator's dry-run mode to show the selected meter and proposed readings. Run live ingestion, lifecycle mutations, billing, or payment only in an approved test environment or a coordinated window with approval for the specific records. Rehearse the billing and payment portion on the integrated branch. This branch documents a local frontend demo against the approved API.
+
 ## Known limitations
 
-- **SMS is simulated.** Users and zones can choose SMS as a channel and the choice is saved, but no SMS is sent. Email is real (Ethereal in development).
-- **Phase 3 automation is in progress.** Automatic alert evaluation is available behind configuration switches. Notifications for newly committed alerts are best effort and have no restart-safe delivery recovery. Live polling and billing calculation are later tasks.
-- **Readings are daily.** The seed has about one reading per meter per day, so the charts' **Day** view (24 hours) shows one bar.
-- **Own login, no ASP.NET Identity.** Passwords are hashed with PBKDF2, logins lock after 5 wrong tries, and tokens last 60 minutes. There is no refresh token and no "log out everywhere".
-- **Login messages are specific** ("password is incorrect, 4 attempts left", "account is deactivated"). They help users but show whether an email exists.
-- **The map needs internet:** map tiles come from OpenFreeMap.
-- **The shared cloud database is a free tier** (3 connections, 200k queries a month).
-- **Translations:** the language menu (EN / हिन्दी / ಕನ್ನಡ) is layout only.
+- Live PostgreSQL Low Consumption alert generation remains unverified. Neither completed reporting day in the live assessment had sufficient reading coverage.
+- Database-free tests exercise rule logic and SQL construction. PostgreSQL locking, transaction handling, and persistence require database-backed tests.
+- Automatic evaluation uses bounded pages and has no strict meter allowlist. Shared database write tests need team coordination, approved records, and a preflight for every rule that can run.
+- Automatic notification delivery is best effort with no restart-safe retry. External SMTP delivery was untested in the controlled runs. SMS delivery is simulated.
+- React has partial parity with the MVC alert lifecycle and incremental live charts.
+- The controlled synthetic readings and alert records remain in shared Prisma. The seed contains mostly daily readings, so its hourly chart has sparse data. The map requires network access to load OpenFreeMap tiles.
+- Authentication uses hashed passwords, short-lived JWT access tokens and rotating refresh tokens. Enterprise settings determine inactivity expiry. Specific failed-login messages can disclose whether an account exists.
 
 ---
 

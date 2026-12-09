@@ -57,14 +57,10 @@ public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
         var start = IstMidnightUtc(date);
         var end = IstMidnightUtc(date.AddDays(1));
 
-        var rows = await db.MeterReadings
+        return await db.MeterReadings
             .AsNoTracking()
             .Where(r => r.Meter.ZoneId == zoneId && r.ReadAt >= start && r.ReadAt < end)
-            .Select(r => new { r.ReadAt, r.ConsumptionKwh, r.MeterId })
-            .ToListAsync(ct);
-
-        return rows
-            .GroupBy(r => r.ReadAt.ToOffset(Ist).Hour)
+            .GroupBy(r => r.ReadAt.UtcDateTime.AddMinutes(Ist.TotalMinutes).Hour)
             .OrderBy(g => g.Key)
             .Select(g => new ZoneHourlyConsumptionDto
             {
@@ -72,6 +68,6 @@ public sealed class ConsumptionQueries(MdmsDbContext db, ZoneQueries zones)
                 TotalKwh = g.Sum(r => r.ConsumptionKwh),
                 MeterCount = g.Select(r => r.MeterId).Distinct().Count(),
             })
-            .ToList();
+            .ToListAsync(ct);
     }
 }
