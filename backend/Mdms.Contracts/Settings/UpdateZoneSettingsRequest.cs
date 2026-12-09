@@ -5,10 +5,12 @@ namespace Mdms.Contracts.Settings;
 /// <summary>Body of PUT /api/v1/zones/{zoneId}/settings.</summary>
 public sealed class UpdateZoneSettingsRequest : IValidatableObject
 {
-    [Range(typeof(decimal), "0.5", "10000", ErrorMessage = "Enter a value between 0.5 and 10,000 kWh.")]
+    [Range(typeof(decimal), "0.5", "10000", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Enter a value between 0.5 and 10,000 kWh.")]
     public decimal HighConsumptionKwh { get; init; }
 
-    [Range(typeof(decimal), "0", "10000", ErrorMessage = "Enter a value between 0 and 10,000 kWh.")]
+    [Range(typeof(decimal), "0", "10000", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Enter a value between 0 and 10,000 kWh.")]
     public decimal LowConsumptionKwh { get; init; }
 
     [Range(1, 100, ErrorMessage = "Enter a whole number between 1 and 100.")]
