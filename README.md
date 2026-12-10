@@ -156,6 +156,14 @@ docker compose down -v     # also deletes the database and RabbitMQ data (next s
 
 **End-to-end check (bulk meter commands):** log in to the C# app as the Enterprise or a Zone admin, open **Meter Commands**, select a few meters, send **Ping** or **Request latest reading**, then open the request and press Refresh. The commands go Queued → Succeeded/Failed. The queue `mdms.meter-commands` on the RabbitMQ page shows the messages arriving and being consumed, and `docker compose logs worker` shows each command processed.
 
+**Live meter readings (optional simulator):** the [smart meter simulator](#smart-meter-simulator) runs as a sixth container only when you ask for it:
+
+```powershell
+docker compose --profile simulator up --build -d
+```
+
+Or put `COMPOSE_PROFILES=simulator` in `.env`, and `docker compose up -d` starts it every time. It needs `Simulator__ApiKey` in `.env` (any long random value; Docker gives the same key to the API). Every 30 seconds it sends one reading for every active meter (about 100) to the database the API uses, so dashboards and charts show live data. Follow it with `docker compose logs -f simulator`: each cycle prints `Accepted ...`. Stop only the simulator with `docker compose stop simulator`. Run it on one laptop at a time. Before the API has started, it may fail and restart a few times; that is expected. If you rebuild or recreate only the API, run `docker compose up -d` again so the simulator reconnects (it shares the API container's network, because it sends its key over plain HTTP only to `localhost`).
+
 **A port is already in use?** Stop the app that uses it (for example a `dotnet run` of the API or the C# app), or pick other host ports in `.env`: `WEB_PORT`, `API_PORT`, `DB_PORT`, `RABBITMQ_PORT`, `RABBITMQ_UI_PORT`.
 
 **Only the database and RabbitMQ** (when you run the API and the frontends with `dotnet run` / `npm run dev`): `docker compose up -d db rabbitmq`.

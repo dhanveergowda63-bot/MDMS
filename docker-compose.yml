@@ -74,6 +74,8 @@ services:
       Email__FromAddress: ${Email__FromAddress:-no-reply@mdms.local}
       Email__Username: ${Email__Username:-}
       Email__Password: ${Email__Password:-}
+      # Key the simulator sends with its readings. Empty = reading ingestion answers 401.
+      Simulator__ApiKey: ${Simulator__ApiKey:-}
       # RabbitMQ: the API publishes one message per meter command (see RabbitMqOptions).
       RabbitMq__Host: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-mdms}
@@ -121,6 +123,35 @@ services:
     ports:
       - "127.0.0.1:${WEB_PORT:-5210}:8080"
     networks: [mdms]
+
+  # Optional sixth service: the smart meter simulator (tools/Mdms.Simulator). Not started by
+  # default. Start it with:  docker compose --profile simulator up -d
+  # (or put COMPOSE_PROFILES=simulator in .env). It sends live readings for every active meter
+  # to the database the API uses: run it on one laptop only, and stop it after the demo.
+  simulator:
+    build:
+      context: .
+      dockerfile: tools/Mdms.Simulator/Dockerfile
+    profiles: [simulator]
+    restart: unless-stopped
+    depends_on:
+      - api
+    # Shares the API container's network, so the API is http://localhost:8080 for it. The
+    # simulator sends its key over plain HTTP only to a localhost address (its own safety rule).
+    network_mode: "service:api"
+    environment:
+      Simulator__ApiBaseUrl: http://localhost:8080
+      Simulator__ApiKey: ${Simulator__ApiKey:-}
+      # All active meters (about 100), refreshed every minute; at most 200.
+      Simulator__AllMeters: "true"
+      Simulator__MaxMeters: ${Simulator__MaxMeters:-200}
+      # One reading per meter every 30 s (allowed: 10-30). Scenario: random, normal, spike, low, gap.
+      Simulator__IntervalSeconds: ${Simulator__IntervalSeconds:-30}
+      Simulator__Scenario: ${Simulator__Scenario:-random}
+    # --live: really send the readings (without it the simulator only previews them).
+    command: ["--live"]
+    # Ctrl+C for the simulator: it finishes the current request and prints its totals.
+    stop_signal: SIGINT
 
 networks:
   mdms:
