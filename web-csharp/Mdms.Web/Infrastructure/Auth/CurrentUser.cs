@@ -77,6 +77,9 @@ public static class CurrentUser
         var claims = new List<Claim>
         {
             new(UserIdClaim, id.ToString(CultureInfo.InvariantCulture)),
+            // Stable id for the antiforgery tokens. Without it they hash every claim, and the
+            // last-seen time and API tokens below change every 15 s, so a form saved later got 400.
+            new(ClaimTypes.NameIdentifier, id.ToString(CultureInfo.InvariantCulture)),
             new(ClaimTypes.Name, name),
             new(ClaimTypes.Email, email),
             new(ClaimTypes.Role, role),
