@@ -9,6 +9,8 @@
 <partial name="_StatCards" model="Model.Cards" />
 <partial name="_StatCards" model="Model.BillingCards" />
 <partial name="_ZoneMap" model="Model.ZoneMap" />
+<partial name="_TodayConsumption" model='new TodayConsumptionViewModel(Url.Action("TodayConsumptionByZone", "DashboardRefresh")!,
+    "Today’s Enterprise Consumption", "All meters in all zones", ByZone: true)' />
 
 <div class="grid grid--2">
     <partial name="_BarChart" model="Model.ConsumptionByZone" />

@@ -28,6 +28,8 @@
         <div><dt>Coordinates</dt><dd>@Format.Number(zone.Latitude, 6), @Format.Number(zone.Longitude, 6)</dd></div>
     </dl>
 </section>
+<partial name="_TodayConsumption" model='new TodayConsumptionViewModel(Url.Action("ZoneTodayConsumption", "DashboardRefresh", new { zoneId = zone.Id })!,
+    "Today’s Zone Consumption", $"All meters in {zone.Name}")' />
 <section class="card">
     <nav class="segmented" aria-label="Zone details">
         <a class="segmented__item @(!customers ? "segmented__item--active" : "")" href="?tab=meters" aria-current="@(!customers ? "page" : null)">Meters (@zone.TotalMeters)</a>

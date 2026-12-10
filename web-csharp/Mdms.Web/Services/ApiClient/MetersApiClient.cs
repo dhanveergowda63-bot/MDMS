@@ -1,4 +1,5 @@
 using Mdms.Contracts.Common;
+using Mdms.Contracts.Consumption;
 using Mdms.Contracts.Meters;
 using Mdms.Contracts.Readings;
 using System.Text.Json;
@@ -62,4 +63,8 @@ public sealed class MetersApiClient(HttpClient http, ILogger<MetersApiClient> lo
         (await ListAsync(new MeterListQuery { ZoneId = zoneId, Sort = "-lastReadingAt", PageSize = 1 }, ct))
             .Items.FirstOrDefault()?.LastReadingAt is DateTimeOffset last
             ? DateOnly.FromDateTime(last.ToOffset(TimeSpan.FromMinutes(330)).DateTime) : null;
+
+    /// <summary>One meter's cumulative consumption today; the API answers 404 outside the caller's scope.</summary>
+    public Task<TodayConsumptionDto> TodayConsumptionAsync(int meterId, CancellationToken ct) =>
+        GetAsync<TodayConsumptionDto>($"api/v1/meters/{meterId}/consumption/today", null, ct);
 }

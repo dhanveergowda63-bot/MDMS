@@ -70,6 +70,7 @@ builder.Services.AddScoped<ReadingQueries>();
 builder.Services.AddScoped<ReadingCommands>();
 builder.Services.AddScoped<SimulatorMeterQueries>();
 builder.Services.AddScoped<ConsumptionQueries>();
+builder.Services.AddScoped<TodayConsumptionQueries>();
 builder.Services.AddScoped<DashboardQueries>();
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<LoginCommands>();

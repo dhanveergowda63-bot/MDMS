@@ -675,6 +675,14 @@ details > summary::-webkit-details-marker { display: none; }
 /* ---------- charts (Chart.js canvas, see wwwroot/js/charts.js) ---------- */
 .chart { position: relative; height: 260px; min-width: 0; }
 .chart canvas { display: block; max-width: 100%; }
+.chart--tall { height: 340px; }
+/* Today's cumulative consumption (_TodayConsumption): total, meters and last update above the chart. */
+.today-consumption { display: grid; gap: var(--space-4); }
+.today-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: var(--space-3) 0; }
+.today-stats div { display: grid; gap: 2px; }
+.today-stats dt { color: var(--text-muted); font-size: 13px; }
+.today-stats dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.today-note { margin: var(--space-2) 0 0; font-size: 13px; }
 .chart-card__head--split { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .segmented__item { padding: 4px 12px; border-radius: 6px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-decoration: none; }

@@ -76,6 +76,10 @@ services:
       Email__Password: ${Email__Password:-}
       # Key the simulator sends with its readings. Empty = reading ingestion answers 401.
       Simulator__ApiKey: ${Simulator__ApiKey:-}
+      # Automatic alerts (high/low consumption, inactive meter). Off unless .env turns them on.
+      # Lookback 1 = only today's readings are checked (2 = also yesterday).
+      AlertEvaluation__Enabled: ${AlertEvaluation__Enabled:-false}
+      AlertEvaluation__RecoveryLookbackDays: ${AlertEvaluation__RecoveryLookbackDays:-2}
       # RabbitMQ: the API publishes one message per meter command (see RabbitMqOptions).
       RabbitMq__Host: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-mdms}
@@ -145,9 +149,10 @@ services:
       # All active meters (about 100), refreshed every minute; at most 200.
       Simulator__AllMeters: "true"
       Simulator__MaxMeters: ${Simulator__MaxMeters:-200}
-      # One reading per meter every 30 s (allowed: 10-30). Scenario: random, normal, spike, low, gap.
-      Simulator__IntervalSeconds: ${Simulator__IntervalSeconds:-30}
-      Simulator__Scenario: ${Simulator__Scenario:-random}
+      # One reading per meter every 10 s (allowed: 10-30). Scenario: normal = everyday usage without
+      # spikes, so it does not keep raising high-consumption alerts (also: random, spike, low, gap).
+      Simulator__IntervalSeconds: ${Simulator__IntervalSeconds:-10}
+      Simulator__Scenario: ${Simulator__Scenario:-normal}
     # --live: really send the readings (without it the simulator only previews them).
     command: ["--live"]
     # Ctrl+C for the simulator: it finishes the current request and prints its totals.

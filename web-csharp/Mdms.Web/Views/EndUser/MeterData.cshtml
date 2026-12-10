@@ -50,6 +50,13 @@ else
     <partial name="_TimeChart" model="Model.Usage" />
 }
 
+@if (currentMeter is not null)
+{
+    @* The selected meter: choosing another meter above reloads the page with its id. *@
+    <partial name="_TodayConsumption" model='new TodayConsumptionViewModel(Url.Action("MeterTodayConsumption", "DashboardRefresh", new { meterId = currentMeter.Id })!,
+        "Today’s Cumulative Consumption", $"Meter {currentMeter.MeterNumber}")' />
+}
+
 <section class="card">
     <h2 class="card__title">Readings by bill month</h2>
     <form method="get" class="filters">
