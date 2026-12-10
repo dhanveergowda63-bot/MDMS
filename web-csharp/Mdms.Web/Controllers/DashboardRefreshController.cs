@@ -64,4 +64,28 @@ public sealed class DashboardRefreshController(DashboardsApiClient dashboards, M
     [Authorize(Roles = Roles.Enterprise + "," + Roles.ZoneAdmin + "," + Roles.Customer)]
     public async Task<IActionResult> LatestReadings(int meterId, [FromQuery] LatestReadingsQuery query, CancellationToken ct) =>
         Ok(await meters.LatestReadingsAsync(meterId, query, ct));
+
+    // Today's cumulative consumption charts (_TodayConsumption, js/today-consumption.js). The browser
+    // polls these every 10 s; the API checks the scope from the token in the cookie, never from the URL.
+
+    /// <summary>A customer's meters, a zone admin's zone, or the whole enterprise.</summary>
+    [HttpGet("/consumption/today")]
+    [Authorize(Roles = Roles.Enterprise + "," + Roles.ZoneAdmin + "," + Roles.Customer)]
+    public async Task<IActionResult> TodayConsumption(CancellationToken ct) =>
+        Ok(await dashboards.TodayConsumptionAsync(ct));
+
+    [HttpGet("/enterprise/consumption/today/by-zone")]
+    [Authorize(Policy = Policies.Enterprise)]
+    public async Task<IActionResult> TodayConsumptionByZone(CancellationToken ct) =>
+        Ok(await dashboards.TodayConsumptionByZoneAsync(ct));
+
+    [HttpGet("/enterprise/zones/{zoneId:int:min(1)}/consumption/today")]
+    [Authorize(Policy = Policies.Enterprise)]
+    public async Task<IActionResult> ZoneTodayConsumption(int zoneId, CancellationToken ct) =>
+        Ok(await dashboards.ZoneTodayConsumptionAsync(zoneId, ct));
+
+    [HttpGet("/meters/{meterId:int:min(1)}/consumption/today")]
+    [Authorize(Roles = Roles.Enterprise + "," + Roles.ZoneAdmin + "," + Roles.Customer)]
+    public async Task<IActionResult> MeterTodayConsumption(int meterId, CancellationToken ct) =>
+        Ok(await meters.TodayConsumptionAsync(meterId, ct));
 }

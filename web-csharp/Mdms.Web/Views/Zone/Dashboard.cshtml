@@ -31,3 +31,6 @@
     </div>
     <partial name="_ChartBody" model="Model.Consumption" />
 </section>
+
+<partial name="_TodayConsumption" model='new TodayConsumptionViewModel(Url.Action("TodayConsumption", "DashboardRefresh")!,
+    "Today’s Zone Consumption", $"All meters in {Model.Zone?.Name ?? Model.ZoneName ?? "your zone"}")' />

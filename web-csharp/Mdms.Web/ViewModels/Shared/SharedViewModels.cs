@@ -10,6 +10,13 @@ public sealed record StatCardViewModel(string Label, string Value, string? Hint 
 public sealed record DashboardSyncViewModel(string Url, string Kind, DateTimeOffset? SyncedAt,
     int? MeterId = null, DateTimeOffset? Cursor = null);
 
+/// <summary>
+/// The "Today's Cumulative Consumption" card (_TodayConsumption). The browser fetches RefreshUrl
+/// (a DashboardRefreshController action) and redraws every 10 s. ByZone = the enterprise layout:
+/// the enterprise total plus a second card with one line per zone, from the same request.
+/// </summary>
+public sealed record TodayConsumptionViewModel(string RefreshUrl, string Title, string Subtitle, bool ByZone = false);
+
 /// <summary>Page numbers under a table. The API did the paging; this only draws the links.</summary>
 public sealed record PagerViewModel(int Page, int PageSize, int TotalCount)
 {

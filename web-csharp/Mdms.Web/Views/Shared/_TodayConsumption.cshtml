@@ -1,0 +1,47 @@
+@model TodayConsumptionViewModel
+@* Today's cumulative consumption (India day). The numbers come from the API through RefreshUrl;
+   wwwroot/js/today-consumption.js loads them at once and then every 10 s, and updates the same chart. *@
+<div class="today-consumption" data-today-consumption data-refresh-url="@Model.RefreshUrl"
+     data-by-zone="@(Model.ByZone ? "true" : "false")">
+    <section class="card chart-card" id="today-consumption">
+        <div class="chart-card__head chart-card__head--split">
+            <div>
+                <h2 class="card__title">@Model.Title</h2>
+                <p class="muted">@Model.Subtitle · <span data-today-date>today (IST)</span></p>
+            </div>
+            <p class="dashboard-sync muted" aria-live="polite"><span data-today-state>Loading</span></p>
+        </div>
+        <dl class="today-stats">
+            <div><dt>Total consumption today</dt><dd data-today-total>—</dd></div>
+            <div><dt>Reporting meters</dt><dd data-today-meters>—</dd></div>
+            <div><dt>Last updated</dt><dd data-today-updated>—</dd></div>
+        </dl>
+        <p class="field__error" role="status" data-today-error hidden>Today's consumption could not be loaded. Retrying every 10 seconds.</p>
+        <div data-today-empty="total" hidden>
+            <partial name="_EmptyState" model='new EmptyStateViewModel("No readings yet today", "The chart starts with the first meter reading after midnight (IST).", "chart")' />
+        </div>
+        <div class="chart" data-today-plot="total" hidden>
+            <canvas data-today-chart="total" role="img" aria-label="@Model.Title"></canvas>
+        </div>
+        <p class="muted today-note">Cumulative kWh in 5-minute windows, India time. A dashed part of a line means no readings in those windows.</p>
+        <noscript><p class="muted">Turn on JavaScript to see the live chart.</p></noscript>
+    </section>
+
+    @if (Model.ByZone)
+    {
+        <section class="card chart-card" id="zone-comparison">
+            <div class="chart-card__head">
+                <h2 class="card__title">Zone-wise Consumption Comparison</h2>
+                <p class="muted">Cumulative consumption today for each zone · select a zone in the legend to hide or show its line</p>
+            </div>
+            <div data-today-empty="zones" hidden>
+                <partial name="_EmptyState" model='new EmptyStateViewModel("No readings yet today", "Each zone gets a line once its meters report today.", "chart")' />
+            </div>
+            <div class="chart chart--tall" data-today-plot="zones" hidden>
+                <canvas data-today-chart="zones" role="img" aria-label="Zone-wise cumulative consumption today"></canvas>
+            </div>
+            <p class="muted today-note" data-today-quiet-zones hidden></p>
+        </section>
+    }
+</div>
+<script type="module" src="~/js/today-consumption.js" asp-append-version="true"></script>
