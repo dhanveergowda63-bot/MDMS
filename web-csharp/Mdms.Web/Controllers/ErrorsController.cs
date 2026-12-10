@@ -9,7 +9,7 @@ public sealed class ErrorsController : Controller
 {
     // Route, not HttpGet: a failed POST is re-executed here as a POST too (it showed 405).
     [Route("/error/{code:int}")]
-    public IActionResult Status(int code) => code switch
+    public IActionResult Status(int code)
     {
         var result = code switch
         {
