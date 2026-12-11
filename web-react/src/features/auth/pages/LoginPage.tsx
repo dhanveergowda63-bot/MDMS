@@ -9,9 +9,10 @@ export default function LoginPage() {
   const { user } = useAuth();
   const [params] = useSearchParams();
 
-  // Already signed in: go where the user was heading, or to their dashboard.
+  // Already signed in: go where the user was heading, or to their dashboard. Pushed, not replaced,
+  // so /login stays behind the dashboard and Back keeps returning the user to it instead of leaving the site.
   if (user) {
-    return <Navigate to={safeReturnTo(params.get("returnTo")) ?? homePath(user.role)} replace />;
+    return <Navigate to={safeReturnTo(params.get("returnTo")) ?? homePath(user.role)} />;
   }
 
   return (
