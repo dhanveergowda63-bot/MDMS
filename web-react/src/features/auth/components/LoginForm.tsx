@@ -58,7 +58,8 @@ export default function LoginForm() {
     setFormError(null);
     try {
       const session = await login(values.email, values.password, values.remember);
-      navigate(safeReturnTo(params.get("returnTo")) ?? homePath(session.user.role), { replace: true });
+      // Push, not replace: Back from the dashboard lands on /login, which sends a signed-in user forward again.
+      navigate(safeReturnTo(params.get("returnTo")) ?? homePath(session.user.role));
     } catch (error) {
       setFormError(
         error instanceof LoginError ? (error.reason ?? loginMessages[error.kind]) : loginMessages.server,
