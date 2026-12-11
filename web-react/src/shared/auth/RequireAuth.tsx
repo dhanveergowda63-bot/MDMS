@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth-context";
 import { loginPathFor } from "./redirect";
+import { homePath } from "./types";
 import type { ApiRole } from "./types";
 
 interface RequireAuthProps {
@@ -29,7 +30,8 @@ export default function RequireAuth({ roles, children }: RequireAuthProps) {
     return <Navigate to={loginPathFor(location.pathname + location.search)} replace />;
   }
   if (roles && !roles.includes(user.role)) {
-    return <Navigate to="/access-denied" replace />;
+    // Another role's page, e.g. reached with Back after switching accounts: go to the user's own dashboard.
+    return <Navigate to={homePath(user.role)} replace />;
   }
   return children;
 }
